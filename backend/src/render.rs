@@ -42,6 +42,7 @@ pub fn extract_variables(content: &Value) -> Vec<String> {
     out.sort(); out.dedup(); out
 }
 
+pub fn cond_holds_pub(attrs: &Value, vars: &Map<String, Value>) -> bool { cond_holds(attrs, vars) }
 fn cond_holds(attrs: &Value, vars: &Map<String, Value>) -> bool {
     let var = attrs.get("variable").and_then(|v| v.as_str()).unwrap_or("");
     let val = vars.get(var);
@@ -71,7 +72,7 @@ pub fn to_blocks(doc: &Value, vars: &Map<String, Value>) -> Vec<Block> {
     fn walk(n: &Value, vars: &Map<String, Value>, out: &mut Vec<Block>) {
         let ty = n.get("type").and_then(|t| t.as_str()).unwrap_or("");
         match ty {
-            "doc" | "column" | "columns" | "section" | "blockquote" => children(n, vars, out),
+            "doc" | "column" | "columns" | "section" | "blockquote" | "coverPage" | "details" | "taskItem" | "listItem" => children(n, vars, out),
             "conditional" => { if cond_holds(n.get("attrs").unwrap_or(&Value::Null), vars) { children(n, vars, out) } }
             "heading" => out.push(Block::Heading(n.pointer("/attrs/level").and_then(|l| l.as_u64()).unwrap_or(2).min(4) as u8, inline_text(n, vars))),
             "paragraph" => { let t = inline_text(n, vars); out.push(Block::Paragraph(t)); }
@@ -97,20 +98,21 @@ pub fn to_blocks(doc: &Value, vars: &Map<String, Value>) -> Vec<Block> {
                 if let Some(t) = n.pointer("/attrs/total").and_then(|t| t.as_str()) { rows.push(vec!["Total".into(), "".into(), "".into(), t.into()]); }
                 out.push(Block::Table(rows));
             }
-            "signatureField" => {
+            "signatureField" | "initialsField" => {
                 let role = substitute(n.pointer("/attrs/role").and_then(|r| r.as_str()).unwrap_or("Signer"), vars);
                 match (n.pointer("/attrs/signedBy").and_then(|v| v.as_str()), n.pointer("/attrs/signedDetail").and_then(|v| v.as_str())) {
                     (Some(by), Some(det)) => out.push(Block::Signature(format!("{role}\u{1}{by}\u{1}{det}"))),
                     _ => out.push(Block::Signature(role)),
                 }
             }
-            "pageBreak" => out.push(Block::PageBreak),
+            "pageBreak" | "sectionBreak" => out.push(Block::PageBreak),
+            "approvalBlock" => out.push(Block::Paragraph(match n.pointer("/attrs/decision").and_then(|d| d.as_str()) { Some(d) => format!("Approval: {d}"), None => format!("[Internal approval: {}]", n.pointer("/attrs/approver").and_then(|a| a.as_str()).unwrap_or("Approver")) })),
             "horizontalRule" => out.push(Block::Rule),
-            "image" | "video" | "paymentBlock" | "formField" => {
+            "image" | "video" | "youtube" | "paymentBlock" | "formField" => {
                 let label = match ty { "image" => n.pointer("/attrs/alt").and_then(|a| a.as_str()).map(|a| format!("[Image: {a}]")).unwrap_or_else(|| "[Image]".into()),
-                    "video" => format!("[Video: {}]", n.pointer("/attrs/src").and_then(|a| a.as_str()).unwrap_or("")),
+                    "video" | "youtube" => format!("[Video: {}]", n.pointer("/attrs/src").and_then(|a| a.as_str()).unwrap_or("")),
                     "paymentBlock" => "[Payment collected online at signing]".into(),
-                    _ => format!("[{}: ________]", n.pointer("/attrs/label").and_then(|a| a.as_str()).unwrap_or("Field")) };
+                    _ => { let l = n.pointer("/attrs/label").and_then(|a| a.as_str()).unwrap_or("Field"); match n.pointer("/attrs/value").and_then(|a| a.as_str()).filter(|v| !v.is_empty()) { Some(v) => format!("{l}: {v}"), None => format!("[{l}: ________]") } } };
                 out.push(Block::Paragraph(label));
             }
             _ => children(n, vars, out),
@@ -132,32 +134,8 @@ pub fn to_plain_text(doc: &Value, vars: &Map<String, Value>) -> String {
 }
 
 pub fn to_html(title: &str, doc: &Value, vars: &Map<String, Value>, page: &Value, brand: &str, watermark: Option<&str>) -> String {
-    let size = match page.get("size").and_then(|s| s.as_str()).unwrap_or("A4") { "Letter" => "8.5in 11in".to_string(), "A4" => "210mm 297mm".to_string(),
-        _ => format!("{}mm {}mm", page.get("width_mm").and_then(|w| w.as_u64()).unwrap_or(210), page.get("height_mm").and_then(|w| w.as_u64()).unwrap_or(297)) };
-    let margin = page.get("margin_mm").and_then(|m| m.as_u64()).unwrap_or(20);
-    let mut body = String::new();
-    for b in to_blocks(doc, vars) {
-        match b {
-            Block::Heading(l, t) => body.push_str(&format!("<h{l}>{}</h{l}>", esc(&t))),
-            Block::Paragraph(t) => body.push_str(&format!("<p>{}</p>", esc(&t).replace('\n', "<br>"))),
-            Block::Bullet(t) => body.push_str(&format!("<ul><li>{}</li></ul>", esc(&t))),
-            Block::Table(rows) => { body.push_str("<table>"); for (i, r) in rows.iter().enumerate() { body.push_str("<tr>"); for c in r { if i == 0 { body.push_str(&format!("<th>{}</th>", esc(c))) } else { body.push_str(&format!("<td>{}</td>", esc(c))) } } body.push_str("</tr>"); } body.push_str("</table>"); }
-            Block::Signature(r) => { let p: Vec<&str> = r.split('\u{1}').collect(); if p.len() == 3 { body.push_str(&format!("<div class=\"sig\"><div class=\"sig-name\">{}</div><span>{} — {}</span></div>", esc(p[1]), esc(p[0]), esc(p[2]))); } else { body.push_str(&format!("<div class=\"sig\"><span>{}</span></div>", esc(&r))); } }
-            Block::PageBreak => body.push_str("<div style=\"page-break-after:always\"></div>"),
-            Block::Rule => body.push_str("<hr>"),
-        }
-    }
-    let wm = watermark.map(|w| format!("<div class=\"wm\">{}</div>", esc(w))).unwrap_or_default();
-    format!(r#"<!doctype html><html><head><meta charset="utf-8"><title>{t}</title><style>
-@page {{ size: {size}; margin: {margin}mm; @bottom-right {{ content: counter(page) " / " counter(pages); }} }}
-body {{ font-family: 'Inter', Helvetica, Arial, sans-serif; color:#1b1d1c; font-size:10.5pt; line-height:1.55 }}
-h1 {{ font-size:22pt; letter-spacing:-.01em; color:{brand} }} h2 {{ font-size:14pt; margin-top:18pt }} h3 {{ font-size:11.5pt }}
-table {{ width:100%; border-collapse:collapse; margin:10pt 0; page-break-inside:auto }} tr {{ page-break-inside:avoid }}
-th {{ text-align:left; font-weight:600; border-bottom:1.5px solid #1b1d1c; padding:5pt 4pt }} td {{ border-bottom:1px solid #e3e3df; padding:5pt 4pt }}
-.sig {{ margin-top:28pt; border-top:1px solid #1b1d1c; width:60%; padding-top:4pt; font-size:9pt; color:#55595a }}
-.sig .sig-name {{ font-family: "Brush Script MT","Segoe Script",cursive; font-size:17pt; color:#111; margin:-34pt 0 14pt; }}
-.wm {{ position:fixed; top:40%; left:10%; font-size:48pt; color:rgba(0,0,0,.06); transform:rotate(-30deg) }}
-</style></head><body>{wm}{body}</body></html>"#, t = esc(title))
+    let assets = std::collections::HashMap::new();
+    crate::richhtml::document_html(title, doc, &crate::richhtml::Ctx { vars, assets: &assets }, page, brand, watermark)
 }
 
 #[cfg(test)]

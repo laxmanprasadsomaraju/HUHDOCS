@@ -8,6 +8,7 @@ pub mod error;
 pub mod lifecycle;
 pub mod pdf;
 pub mod render;
+pub mod richhtml;
 pub mod routes;
 pub mod security;
 pub mod seed;

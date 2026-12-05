@@ -98,6 +98,8 @@ pub fn sniff_mime(bytes: &[u8]) -> Option<&'static str> {
     if bytes.starts_with(b"%PDF-") { return Some("application/pdf"); }
     if bytes.starts_with(&[0x89, b'P', b'N', b'G']) { return Some("image/png"); }
     if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) { return Some("image/jpeg"); }
+    if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") { return Some("image/gif"); }
+    if bytes.len() > 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP" { return Some("image/webp"); }
     if bytes.starts_with(b"PK\x03\x04") { return Some("application/vnd.openxmlformats-officedocument.wordprocessingml.document"); }
     None
 }
