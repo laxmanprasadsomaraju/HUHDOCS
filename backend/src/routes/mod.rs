@@ -1,6 +1,7 @@
 pub mod admin;
 pub mod ai;
 pub mod automation;
+pub mod collab;
 pub mod catalogue;
 pub mod contracts;
 pub mod crm;
@@ -29,6 +30,7 @@ pub fn router() -> Router<AppState> {
             .merge(crm::routes())
             .merge(catalogue::routes())
             .merge(documents::routes())
+            .merge(collab::routes())
             .merge(signing::routes())
             .merge(contracts::routes())
             .merge(automation::routes())

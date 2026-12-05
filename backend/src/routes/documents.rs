@@ -131,7 +131,7 @@ async fn save(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>, Json(b)
     let (status, rev, old_content, old_vars) = row.ok_or(AppError::NotFound)?;
     let touches_content = b.get("content").is_some() || b.get("variables").is_some() || b.get("page_settings").is_some();
     if touches_content && !lifecycle::editable(&status) { return Err(AppError::Conflict(format!("document is {status} and locked for editing"))); }
-    if let Some(base) = b.get("base_revision").and_then(|x| x.as_i64()) { if base as i32 != rev && touches_content { return Err(AppError::Conflict(format!("document changed (server revision {rev}); reload to merge"))); } }
+    if let Some(base) = b.get("base_revision").and_then(|x| x.as_i64()) { if base as i32 != rev && b.get("content").is_some() { return Err(AppError::Conflict(format!("document changed (server revision {rev}); reload to merge"))); } }
     let content = b.get("content").cloned().unwrap_or(old_content);
     let vars = b.get("variables").cloned().unwrap_or(old_vars);
     if serde_json::to_vec(&content).map(|v| v.len()).unwrap_or(0) > 5_000_000 { return Err(AppError::BadRequest("document too large".into())); }
@@ -141,9 +141,10 @@ async fn save(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>, Json(b)
     let expires: Option<chrono::DateTime<chrono::Utc>> = s(&b, "expires_at").map(|e| e.parse()).transpose().map_err(|_| AppError::BadRequest("expires_at must be RFC 3339".into()))?;
     let text = render::to_plain_text(&content, vars.as_object().unwrap_or(&Default::default()));
     sqlx::query("UPDATE documents SET content=$3, variables=$4, revision=$5, title=coalesce($6,title), tags=coalesce($7,tags), folder_id=coalesce($8,folder_id), page_settings=coalesce($9,page_settings),
-        signing_mode=coalesce($10,signing_mode), signature_level=coalesce($11,signature_level), expires_at=coalesce($12,expires_at), search=to_tsvector('simple', coalesce($6,title) || ' ' || $13), updated_at=now() WHERE id=$1 AND org_id=$2")
+        signing_mode=coalesce($10,signing_mode), signature_level=coalesce($11,signature_level), expires_at=coalesce($12,expires_at), search=to_tsvector('simple', coalesce($6,title) || ' ' || $13), updated_at=now(),
+        ydoc=CASE WHEN $14 THEN NULL ELSE ydoc END WHERE id=$1 AND org_id=$2")
         .bind(id).bind(a.org_id).bind(&content).bind(&vars).bind(new_rev).bind(s(&b, "title")).bind(tags).bind(folder).bind(b.get("page_settings").cloned())
-        .bind(s(&b, "signing_mode")).bind(s(&b, "signature_level")).bind(expires).bind(&text).execute(&mut *tx).await
+        .bind(s(&b, "signing_mode")).bind(s(&b, "signature_level")).bind(expires).bind(&text).bind(b.get("content").is_some()).execute(&mut *tx).await
         .map_err(|e| match e { sqlx::Error::Database(d) if d.is_check_violation() => AppError::BadRequest("invalid signing_mode or signature_level".into()), o => o.into() })?;
     if touches_content && b.get("checkpoint").and_then(|c| c.as_bool()).unwrap_or(true) {
         sqlx::query("INSERT INTO document_versions (org_id, document_id, revision, content, variables, content_hash, author_id) VALUES ($1,$2,$3,$4,$5,$6,$7)")
