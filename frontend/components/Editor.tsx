@@ -1,92 +1,207 @@
 "use client";
-import React, { useEffect, useImperativeHandle, forwardRef } from "react";
-import { EditorContent, useEditor, Node, mergeAttributes, NodeViewWrapper, NodeViewContent, ReactNodeViewRenderer } from "@tiptap/react";
+// Wigmore document editor: Tiptap 3 (MIT) + official MIT extensions + Wigmore business nodes.
+// No paid Tiptap packages are used (see docs/TIPTAP_LICENSE_MATRIX.md).
+import React, { useEffect, useImperativeHandle, forwardRef, useMemo, useRef, useState } from "react";
+import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
+import { BubbleMenu } from "@tiptap/react/menus";
 import StarterKit from "@tiptap/starter-kit";
 import { TableKit } from "@tiptap/extension-table";
 import TextAlign from "@tiptap/extension-text-align";
-import Image from "@tiptap/extension-image";
-import Placeholder from "@tiptap/extension-placeholder";
-import { TextStyle } from "@tiptap/extension-text-style";
-import { Color } from "@tiptap/extension-color";
+import { TextStyleKit } from "@tiptap/extension-text-style";
 import Highlight from "@tiptap/extension-highlight";
-import { Bold, Italic, Underline as U, Strikethrough, Heading1, Heading2, Heading3, List, ListOrdered, AlignLeft, AlignCenter, AlignRight, Undo2, Redo2, Table as TableIcon, Minus, Quote, Highlighter } from "lucide-react";
+import Subscript from "@tiptap/extension-subscript";
+import Superscript from "@tiptap/extension-superscript";
+import Typography from "@tiptap/extension-typography";
+import { TaskList, TaskItem } from "@tiptap/extension-list";
+import { CharacterCount, Placeholder, Focus, Dropcursor } from "@tiptap/extensions";
+import DragHandle from "@tiptap/extension-drag-handle-react";
+import FileHandler from "@tiptap/extension-file-handler";
+import Collaboration from "@tiptap/extension-collaboration";
+import CollaborationCaret from "@tiptap/extension-collaboration-caret";
+import { Bold, Italic, Underline as U, Strikethrough, List, ListOrdered, ListChecks, AlignLeft, AlignCenter, AlignRight, AlignJustify, Undo2, Redo2, Table as TableIcon, Minus, Quote, Highlighter, Link2, Image as ImageIcon, Search, Subscript as SubI, Superscript as SupI, RemoveFormatting, GripVertical, Code, Plus } from "lucide-react";
+import { SignatureField, InitialsField, FormField, PricingTable, PaymentBlock, ApprovalBlock, Video, Columns, Column, Conditional, Variable, PageBreak, SectionBreak, CoverPage, Figure, uploadImage, MERGE_FIELDS } from "./editor/nodes";
+import { SearchReplace } from "./editor/search";
+import { slashExtension, SlashItem } from "./editor/slash";
+export { SignatureField, PricingTable, PageBreak, PaymentBlock, FormField, Video, Columns, Column, Conditional, Variable } from "./editor/nodes";
 
-// ── Custom block nodes (schema mirrors the backend renderer in render.rs) ──
-const card = (kind: string, render: (p: any) => React.ReactNode) => (props: any) => <NodeViewWrapper><div className={`node-card ${props.selected ? "sel" : ""}`} contentEditable={false} data-drag-handle><div className="k">{kind}</div>{render(props)}</div></NodeViewWrapper>;
-
-export const SignatureField = Node.create({ name: "signatureField", group: "block", atom: true, draggable: true,
-  addAttributes: () => ({ role: { default: "Signer" } }), parseHTML: () => [{ tag: "div[data-signature]" }], renderHTML: ({ HTMLAttributes }) => ["div", mergeAttributes(HTMLAttributes, { "data-signature": "" })],
-  addNodeView() { return ReactNodeViewRenderer(card("Signature", p => <><div className="sig-line" /><input className="input" style={{ height: 26, width: 240, marginTop: 6 }} value={p.node.attrs.role} onChange={e => p.updateAttributes({ role: e.target.value })} aria-label="Signer role" /></>)); } });
-export const PricingTable = Node.create({ name: "pricingTable", group: "block", atom: true, draggable: true,
-  addAttributes: () => ({ rows: { default: [] }, total: { default: "" }, quote_id: { default: null } }), parseHTML: () => [{ tag: "div[data-pricing]" }], renderHTML: ({ HTMLAttributes }) => ["div", mergeAttributes(HTMLAttributes, { "data-pricing": "" })],
-  addNodeView() { return ReactNodeViewRenderer(card("Pricing table · calculated by the quote engine", p => (p.node.attrs.rows || []).length === 0 ? <div className="muted">Link an approved quote to fill this table. Prices are never typed by hand.</div> :
-    <table style={{ width: "100%", borderCollapse: "collapse" }}><thead><tr>{["Item", "Qty", "Unit", "Amount"].map(h => <th key={h} style={{ textAlign: "left", borderBottom: "1px solid #ccc", padding: 4 }}>{h}</th>)}</tr></thead><tbody>{p.node.attrs.rows.map((r: string[], i: number) => <tr key={i}>{r.map((c, j) => <td key={j} style={{ padding: 4, borderBottom: "1px solid #eee" }}>{c}</td>)}</tr>)}<tr><td colSpan={3} style={{ padding: 4, fontWeight: 600 }}>Total</td><td style={{ padding: 4, fontWeight: 600 }}>{p.node.attrs.total}</td></tr></tbody></table>)); } });
-export const PageBreak = Node.create({ name: "pageBreak", group: "block", atom: true, parseHTML: () => [{ tag: "div[data-page-break]" }], renderHTML: () => ["div", { "data-page-break": "", class: "page-break" }] });
-export const PaymentBlock = Node.create({ name: "paymentBlock", group: "block", atom: true, draggable: true, addAttributes: () => ({ amount: { default: null } }), parseHTML: () => [{ tag: "div[data-payment]" }], renderHTML: ({ HTMLAttributes }) => ["div", mergeAttributes(HTMLAttributes, { "data-payment": "" })],
-  addNodeView() { return ReactNodeViewRenderer(card("Payment", () => <div>Recipient pays online after signing. Amount comes from the linked quote's payment schedule.</div>)); } });
-export const FormField = Node.create({ name: "formField", group: "block", atom: true, draggable: true, addAttributes: () => ({ label: { default: "Field" }, kind: { default: "text" }, options: { default: "" } }), parseHTML: () => [{ tag: "div[data-form-field]" }], renderHTML: ({ HTMLAttributes }) => ["div", mergeAttributes(HTMLAttributes, { "data-form-field": "" })],
-  addNodeView() { return ReactNodeViewRenderer(card("Fillable field", p => <div className="row"><select className="select" style={{ width: 130, height: 26 }} value={p.node.attrs.kind} onChange={e => p.updateAttributes({ kind: e.target.value })}>{["text", "date", "checkbox", "dropdown", "attachment"].map(k => <option key={k}>{k}</option>)}</select><input className="input" style={{ height: 26 }} value={p.node.attrs.label} onChange={e => p.updateAttributes({ label: e.target.value })} aria-label="Field label" /></div>)); } });
-export const Video = Node.create({ name: "video", group: "block", atom: true, draggable: true, addAttributes: () => ({ src: { default: "" } }), parseHTML: () => [{ tag: "div[data-video]" }], renderHTML: ({ HTMLAttributes }) => ["div", mergeAttributes(HTMLAttributes, { "data-video": "" })],
-  addNodeView() { return ReactNodeViewRenderer(card("Video (web & deal rooms only)", p => <input className="input" style={{ height: 26 }} placeholder="https://…" value={p.node.attrs.src} onChange={e => p.updateAttributes({ src: e.target.value })} />)); } });
-export const Columns = Node.create({ name: "columns", group: "block", content: "column{2,3}", draggable: true, parseHTML: () => [{ tag: "div[data-columns]" }], renderHTML: ({ HTMLAttributes }) => ["div", mergeAttributes(HTMLAttributes, { "data-columns": "", style: "display:grid;grid-template-columns:1fr 1fr;gap:24px" }), 0] });
-export const Column = Node.create({ name: "column", content: "block+", parseHTML: () => [{ tag: "div[data-column]" }], renderHTML: ({ HTMLAttributes }) => ["div", mergeAttributes(HTMLAttributes, { "data-column": "" }), 0] });
-export const Conditional = Node.create({ name: "conditional", group: "block", content: "block+", draggable: true, addAttributes: () => ({ variable: { default: "include_section" }, equals: { default: "yes" } }), parseHTML: () => [{ tag: "div[data-conditional]" }], renderHTML: ({ HTMLAttributes }) => ["div", mergeAttributes(HTMLAttributes, { "data-conditional": "" }), 0],
-  addNodeView() { return ReactNodeViewRenderer((p: any) => <NodeViewWrapper><div className="node-card" style={{ borderStyle: "dashed" }}><div className="k" contentEditable={false}>Shown only when <input value={p.node.attrs.variable} onChange={e => p.updateAttributes({ variable: e.target.value })} style={{ width: 120, border: "1px solid #ddd", borderRadius: 3, fontSize: 11 }} /> = <input value={p.node.attrs.equals} onChange={e => p.updateAttributes({ equals: e.target.value })} style={{ width: 70, border: "1px solid #ddd", borderRadius: 3, fontSize: 11 }} /></div><NodeViewContent /></div></NodeViewWrapper>); } });
-export const Variable = Node.create({ name: "variable", group: "inline", inline: true, atom: true, addAttributes: () => ({ name: { default: "client.company" } }), parseHTML: () => [{ tag: "span[data-variable]" }],
-  renderHTML: ({ node, HTMLAttributes }) => ["span", mergeAttributes(HTMLAttributes, { "data-variable": "", class: "var" }), `{{${node.attrs.name}}}`] });
-
-export const BLOCKS: { key: string; label: string; content: any }[] = [
-  { key: "h2", label: "Heading", content: { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Section heading" }] } },
-  { key: "p", label: "Paragraph", content: { type: "paragraph", content: [{ type: "text", text: "Write something…" }] } },
-  { key: "list", label: "Bullet list", content: { type: "bulletList", content: [{ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "Item" }] }] }] } },
-  { key: "table", label: "Table", content: { type: "table", content: [0, 1, 2].map(r => ({ type: "tableRow", content: [0, 1, 2].map(c => ({ type: r === 0 ? "tableHeader" : "tableCell", content: [{ type: "paragraph", content: r === 0 ? [{ type: "text", text: `Column ${c + 1}` }] : [] }] })) })) } },
-  { key: "columns", label: "Two columns", content: { type: "columns", content: [0, 1].map(i => ({ type: "column", content: [{ type: "paragraph", content: [{ type: "text", text: `Column ${i + 1}` }] }] })) } },
-  { key: "image", label: "Image", content: { type: "image", attrs: { src: "https://images.unsplash.com/photo-1497366216548-37526070297c?w=1200", alt: "Office" } } },
-  { key: "video", label: "Video embed", content: { type: "video", attrs: { src: "" } } },
-  { key: "pricing", label: "Pricing table", content: { type: "pricingTable", attrs: { rows: [], total: "" } } },
-  { key: "signature", label: "Signature", content: { type: "signatureField", attrs: { role: "Client signature" } } },
-  { key: "field", label: "Fillable field", content: { type: "formField", attrs: { label: "PO number", kind: "text" } } },
-  { key: "payment", label: "Payment", content: { type: "paymentBlock" } },
-  { key: "conditional", label: "Conditional section", content: { type: "conditional", attrs: { variable: "include_case_study", equals: "yes" }, content: [{ type: "paragraph", content: [{ type: "text", text: "Visible only when the condition matches." }] }] } },
-  { key: "var", label: "Merge field", content: { type: "paragraph", content: [{ type: "variable", attrs: { name: "client.company" } }] } },
-  { key: "hr", label: "Divider", content: { type: "horizontalRule" } },
-  { key: "break", label: "Page break", content: { type: "pageBreak" } },
+const para = (text: string) => ({ type: "paragraph", content: text ? [{ type: "text", text }] : [] });
+const col = (i: number) => ({ type: "column", content: [para(`Column ${i + 1}`)] });
+export const BLOCKS: { key: string; label: string; group: string; content: any }[] = [
+  { key: "h1", label: "Title", group: "Text", content: { type: "heading", attrs: { level: 1 }, content: [{ type: "text", text: "Title" }] } },
+  { key: "h2", label: "Heading", group: "Text", content: { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Section heading" }] } },
+  { key: "h3", label: "Subheading", group: "Text", content: { type: "heading", attrs: { level: 3 }, content: [{ type: "text", text: "Subheading" }] } },
+  { key: "p", label: "Paragraph", group: "Text", content: para("Write something…") },
+  { key: "list", label: "Bullet list", group: "Text", content: { type: "bulletList", content: [{ type: "listItem", content: [para("Item")] }] } },
+  { key: "olist", label: "Numbered list", group: "Text", content: { type: "orderedList", content: [{ type: "listItem", content: [para("Step")] }] } },
+  { key: "tasks", label: "Checklist", group: "Text", content: { type: "taskList", content: [{ type: "taskItem", attrs: { checked: false }, content: [para("To do")] }] } },
+  { key: "quote", label: "Quote", group: "Text", content: { type: "blockquote", content: [para("Quote")] } },
+  { key: "table", label: "Table", group: "Layout", content: { type: "table", content: [0, 1, 2].map(r => ({ type: "tableRow", content: [0, 1, 2].map(c => ({ type: r === 0 ? "tableHeader" : "tableCell", content: [para(r === 0 ? `Column ${c + 1}` : "")] })) })) } },
+  { key: "columns", label: "Two columns", group: "Layout", content: { type: "columns", content: [0, 1].map(col) } },
+  { key: "columns3", label: "Three columns", group: "Layout", content: { type: "columns", content: [0, 1, 2].map(col) } },
+  { key: "cover", label: "Cover page", group: "Layout", content: { type: "coverPage", attrs: { background: "#f6f3ec" }, content: [{ type: "heading", attrs: { level: 1 }, content: [{ type: "text", text: "Proposal title" }] }, { type: "paragraph", content: [{ type: "text", text: "Prepared for " }, { type: "variable", attrs: { name: "client.company" } }] }] } },
+  { key: "break", label: "Page break", group: "Layout", content: { type: "pageBreak" } },
+  { key: "section", label: "Section break (landscape)", group: "Layout", content: { type: "sectionBreak", attrs: { orientation: "landscape" } } },
+  { key: "hr", label: "Divider", group: "Layout", content: { type: "horizontalRule" } },
+  { key: "video", label: "Video embed", group: "Media", content: { type: "video", attrs: { src: "" } } },
+  { key: "pricing", label: "Pricing table", group: "Commerce", content: { type: "pricingTable", attrs: { rows: [], total: "" } } },
+  { key: "payment", label: "Payment", group: "Commerce", content: { type: "paymentBlock" } },
+  { key: "signature", label: "Signature", group: "Fields", content: { type: "signatureField", attrs: { role: "Client", required: true } } },
+  { key: "initials", label: "Initials", group: "Fields", content: { type: "initialsField", attrs: { role: "Client", required: true } } },
+  { key: "field", label: "Text field", group: "Fields", content: { type: "formField", attrs: { label: "PO number", kind: "text", role: "Client" } } },
+  { key: "date", label: "Date field", group: "Fields", content: { type: "formField", attrs: { label: "Start date", kind: "date", role: "Client", required: true } } },
+  { key: "checkbox", label: "Checkbox", group: "Fields", content: { type: "formField", attrs: { label: "I accept the terms", kind: "checkbox", role: "Client", required: true } } },
+  { key: "dropdown", label: "Dropdown", group: "Fields", content: { type: "formField", attrs: { label: "Billing frequency", kind: "dropdown", options: "Monthly, Quarterly, Annually", role: "Client" } } },
+  { key: "approval", label: "Approval block", group: "Workflow", content: { type: "approvalBlock", attrs: { approver: "Sales manager" } } },
+  { key: "conditional", label: "Conditional section", group: "Workflow", content: { type: "conditional", attrs: { variable: "include_case_study", equals: "yes" }, content: [para("Visible only when the condition matches.")] } },
+  { key: "var", label: "Merge field", group: "Workflow", content: { type: "paragraph", content: [{ type: "variable", attrs: { name: "client.company" } }] } },
 ];
 
-export type EditorHandle = { insert: (content: any, pos?: number) => void; editor: any };
+export const FONTS = [["Default", ""], ["Inter", "Inter, sans-serif"], ["Georgia", "Georgia, serif"], ["Times", "'Times New Roman', serif"], ["Helvetica", "Helvetica, Arial, sans-serif"], ["Garamond", "Garamond, serif"], ["Mono", "'JetBrains Mono', monospace"]];
+export const SIZES = ["", "9pt", "10pt", "11pt", "12pt", "14pt", "16pt", "18pt", "24pt", "32pt"];
+export const LINE_HEIGHTS = ["", "1", "1.15", "1.5", "2"];
 
-export const DocEditor = forwardRef<EditorHandle, { content: any; editable: boolean; onChange: (json: any) => void; pageSize: string; margin: number; bg?: string }>(function DocEditor({ content, editable, onChange, pageSize, margin, bg }, ref) {
+export type Collab = { doc: any; provider: any; user: { name: string; color: string } };
+export type PageSettings = { size?: string; orientation?: string; margin_mm?: number; background?: string; header_text?: string; footer_text?: string; page_numbers?: boolean; watermark_text?: string; font_family?: string };
+export type EditorHandle = { insert: (content: any, pos?: number) => void; editor: any };
+export type Outline = { level: number; text: string; pos: number }[];
+
+const MM = 3.7795; // CSS px per mm at 96 dpi
+export function pageDims(p: PageSettings) {
+  const base = p.size === "Letter" ? [215.9, 279.4] : p.size === "Legal" ? [215.9, 355.6] : [210, 297];
+  return p.orientation === "landscape" ? { w: base[1] * MM, h: base[0] * MM } : { w: base[0] * MM, h: base[1] * MM };
+}
+
+export const DocEditor = forwardRef<EditorHandle, { content: any; editable: boolean; onChange: (json: any) => void; page?: PageSettings; zoom?: number; collab?: Collab | null; onOutline?: (o: Outline) => void; onStats?: (s: { words: number; characters: number }) => void; pageSize?: string; margin?: number; bg?: string }>(function DocEditor(props, ref) {
+  const { content, editable, onChange, collab, onOutline, onStats } = props;
+  const page: PageSettings = props.page || { size: props.pageSize, margin_mm: props.margin, background: props.bg };
+  const zoom = props.zoom || 1;
+  const [findOpen, setFindOpen] = useState(false);
+  const editorRef = useRef<any>(null);
+  const items = useMemo<SlashItem[]>(() => [
+    ...BLOCKS.map(b => ({ key: b.key, label: b.label, group: b.group, run: (e: any) => e.chain().focus().insertContent(b.content).run() })),
+    { key: "image", label: "Image (upload)", group: "Media", run: (e: any) => pickImage(e) },
+  ], []);
   const editor = useEditor({
     immediatelyRender: false,
-    extensions: [StarterKit.configure({ link: { openOnClick: false } }), TableKit.configure({ table: { resizable: true } }), TextAlign.configure({ types: ["heading", "paragraph"] }), Image, Placeholder.configure({ placeholder: "Start writing, or drag a block from the left…" }), TextStyle, Color, Highlight,
-      SignatureField, PricingTable, PageBreak, PaymentBlock, FormField, Video, Columns, Column, Conditional, Variable],
-    content, editable,
+    extensions: [
+      StarterKit.configure({ link: { openOnClick: false, autolink: true, defaultProtocol: "https" }, undoRedo: collab ? false : undefined, dropcursor: false }),
+      Dropcursor.configure({ color: "#1f3a2e", width: 2 }),
+      TableKit.configure({ table: { resizable: true, lastColumnResizable: true, allowTableNodeSelection: true } }),
+      TextAlign.configure({ types: ["heading", "paragraph"] }),
+      TextStyleKit, Highlight.configure({ multicolor: true }), Subscript, Superscript, Typography,
+      TaskList, TaskItem.configure({ nested: true }),
+      CharacterCount, Focus.configure({ className: "has-focus", mode: "shallowest" }),
+      Placeholder.configure({ placeholder: ({ node }) => node.type.name === "heading" ? "Heading" : "Type / for blocks, or start writing…", includeChildren: false }),
+      FileHandler.configure({ allowedMimeTypes: ["image/png", "image/jpeg", "image/gif", "image/webp"],
+        onDrop: (e: any, files: File[], pos: number) => files.forEach(async f => { const url = await uploadImage(f); e.chain().insertContentAt(pos, { type: "image", attrs: { src: url, alt: f.name } }).focus().run(); }),
+        onPaste: (e: any, files: File[]) => files.forEach(async f => { const url = await uploadImage(f); e.chain().focus().insertContent({ type: "image", attrs: { src: url, alt: f.name } }).run(); }) }),
+      SearchReplace, slashExtension(() => items),
+      SignatureField, InitialsField, FormField, PricingTable, PaymentBlock, ApprovalBlock, Video, Columns, Column, Conditional, Variable, PageBreak, SectionBreak, CoverPage, Figure,
+      ...(collab ? [Collaboration.configure({ document: collab.doc }), CollaborationCaret.configure({ provider: collab.provider, user: collab.user })] : []),
+    ],
+    content: collab ? undefined : content, editable,
     onUpdate: ({ editor, transaction }) => { if (editor.isEditable && transaction.docChanged) onChange(editor.getJSON()); },
-    editorProps: { handleDrop: (view, event) => {
-      const key = event.dataTransfer?.getData("application/x-wigmore-block"); if (!key) return false;
-      const b = BLOCKS.find(x => x.key === key); const pos = view.posAtCoords({ left: event.clientX, top: event.clientY });
-      if (b && pos) { event.preventDefault(); editorRef.current?.chain().focus().insertContentAt(pos.pos, b.content).run(); return true; } return false; } },
-  });
-  const editorRef = React.useRef<any>(null); editorRef.current = editor;
+    editorProps: {
+      attributes: { "aria-label": "Document body", spellcheck: "true" },
+      handleDrop: (view, event) => {
+        const key = event.dataTransfer?.getData("application/x-wigmore-block"); const lib = event.dataTransfer?.getData("application/x-wigmore-content");
+        const c = key ? BLOCKS.find(x => x.key === key)?.content : lib ? JSON.parse(lib) : null; if (!c) return false;
+        const pos = view.posAtCoords({ left: event.clientX, top: event.clientY });
+        if (pos) { event.preventDefault(); editorRef.current?.chain().focus().insertContentAt(pos.pos, c).run(); return true; } return false; } },
+  }, [collab?.doc]);
+  editorRef.current = editor;
   useEffect(() => { editor?.setEditable(editable); }, [editable, editor]);
+  useEffect(() => { const f = () => setFindOpen(true); window.addEventListener("wigmore:find", f); return () => window.removeEventListener("wigmore:find", f); }, []);
+  // outline + statistics
+  useEffect(() => { if (!editor) return; const upd = () => {
+    const o: Outline = []; editor.state.doc.descendants((n: any, pos: number) => { if (n.type.name === "heading") o.push({ level: n.attrs.level, text: n.textContent, pos }); return n.type.name !== "heading"; });
+    onOutline?.(o); onStats?.({ words: editor.storage.characterCount.words(), characters: editor.storage.characterCount.characters() }); };
+    upd(); editor.on("update", upd); return () => { editor.off("update", upd); }; }, [editor]);
   useImperativeHandle(ref, () => ({ editor, insert: (c: any, pos?: number) => { if (!editor) return; pos !== undefined ? editor.chain().focus().insertContentAt(pos, c).run() : editor.chain().focus().insertContent(c).run(); } }), [editor]);
-  if (!editor) return <div className={`sheet ${pageSize === "Letter" ? "letter" : "a4"}`} style={{ padding: margin * 3.78 }}><div className="skeleton" style={{ width: "60%" }} /></div>;
-  const B = ({ on, cmd, children, label }: any) => <button type="button" className={on ? "on" : ""} onMouseDown={e => { e.preventDefault(); cmd(); }} title={label} aria-label={label}>{children}</button>;
-  return <div>
-    {editable && <div className="etoolbar" role="toolbar" aria-label="Formatting">
-      <B label="Undo" cmd={() => editor.chain().focus().undo().run()}><Undo2 /></B><B label="Redo" cmd={() => editor.chain().focus().redo().run()}><Redo2 /></B><span className="sep" />
-      <B label="Heading 1" on={editor.isActive("heading", { level: 1 })} cmd={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}><Heading1 /></B>
-      <B label="Heading 2" on={editor.isActive("heading", { level: 2 })} cmd={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}><Heading2 /></B>
-      <B label="Heading 3" on={editor.isActive("heading", { level: 3 })} cmd={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}><Heading3 /></B><span className="sep" />
-      <B label="Bold" on={editor.isActive("bold")} cmd={() => editor.chain().focus().toggleBold().run()}><Bold /></B><B label="Italic" on={editor.isActive("italic")} cmd={() => editor.chain().focus().toggleItalic().run()}><Italic /></B>
-      <B label="Underline" on={editor.isActive("underline")} cmd={() => editor.chain().focus().toggleUnderline().run()}><U /></B><B label="Strike" on={editor.isActive("strike")} cmd={() => editor.chain().focus().toggleStrike().run()}><Strikethrough /></B>
-      <B label="Highlight" on={editor.isActive("highlight")} cmd={() => editor.chain().focus().toggleHighlight().run()}><Highlighter /></B><span className="sep" />
-      <B label="Bullet list" on={editor.isActive("bulletList")} cmd={() => editor.chain().focus().toggleBulletList().run()}><List /></B><B label="Numbered list" on={editor.isActive("orderedList")} cmd={() => editor.chain().focus().toggleOrderedList().run()}><ListOrdered /></B>
-      <B label="Quote" on={editor.isActive("blockquote")} cmd={() => editor.chain().focus().toggleBlockquote().run()}><Quote /></B><span className="sep" />
-      <B label="Align left" on={editor.isActive({ textAlign: "left" })} cmd={() => editor.chain().focus().setTextAlign("left").run()}><AlignLeft /></B><B label="Align centre" on={editor.isActive({ textAlign: "center" })} cmd={() => editor.chain().focus().setTextAlign("center").run()}><AlignCenter /></B><B label="Align right" on={editor.isActive({ textAlign: "right" })} cmd={() => editor.chain().focus().setTextAlign("right").run()}><AlignRight /></B><span className="sep" />
-      <B label="Insert table" cmd={() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}><TableIcon /></B><B label="Divider" cmd={() => editor.chain().focus().setHorizontalRule().run()}><Minus /></B>
-      <input type="color" aria-label="Text colour" title="Text colour" style={{ width: 28, height: 28, border: 0, background: "transparent", cursor: "pointer" }} onChange={e => editor.chain().focus().setColor(e.target.value).run()} />
-    </div>}
-    <div className={`sheet ${pageSize === "Letter" ? "letter" : "a4"}`} style={{ padding: `${margin * 3.78}px`, background: bg || "#fff" }}><EditorContent editor={editor} /></div>
+  const dims = pageDims(page); const pad = (page.margin_mm ?? 20) * MM;
+  if (!editor) return <div className="sheet" style={{ width: dims.w, minHeight: dims.h, padding: pad }}><div className="skeleton" style={{ width: "60%" }} /></div>;
+  return <div className="doc-editor">
+    {editable && <Toolbar editor={editor} onFind={() => setFindOpen(o => !o)} />}
+    {findOpen && <FindBar editor={editor} onClose={() => setFindOpen(false)} />}
+    {editable && <DragHandle editor={editor}><div className="drag-handle" title="Drag to move · click for options" aria-label="Drag block"><GripVertical size={14} /></div></DragHandle>}
+    {editable && <BubbleMenu editor={editor} shouldShow={({ editor: e, state }) => !state.selection.empty && !e.isActive("image") && !e.isActive("table") && e.isEditable} options={{ placement: "top" }}>
+      <div className="bubble" role="toolbar" aria-label="Selection formatting">
+        <B label="Bold" on={editor.isActive("bold")} cmd={() => editor.chain().focus().toggleBold().run()}><Bold /></B>
+        <B label="Italic" on={editor.isActive("italic")} cmd={() => editor.chain().focus().toggleItalic().run()}><Italic /></B>
+        <B label="Underline" on={editor.isActive("underline")} cmd={() => editor.chain().focus().toggleUnderline().run()}><U /></B>
+        <B label="Highlight" on={editor.isActive("highlight")} cmd={() => editor.chain().focus().toggleHighlight({ color: "#fde68a" }).run()}><Highlighter /></B>
+        <B label="Link" on={editor.isActive("link")} cmd={() => setLink(editor)}><Link2 /></B>
+        <B label="Comment" cmd={() => window.dispatchEvent(new CustomEvent("wigmore:comment", { detail: { text: editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to, " ") } }))}><Plus /></B>
+      </div></BubbleMenu>}
+    {editable && <BubbleMenu editor={editor} pluginKey="tableMenu" shouldShow={({ editor: e }) => e.isActive("table") && e.isEditable} options={{ placement: "top-start" }}>
+      <div className="bubble" role="toolbar" aria-label="Table">
+        {[["+ Row", () => editor.chain().focus().addRowAfter().run()], ["− Row", () => editor.chain().focus().deleteRow().run()], ["+ Col", () => editor.chain().focus().addColumnAfter().run()], ["− Col", () => editor.chain().focus().deleteColumn().run()],
+          ["Merge", () => editor.chain().focus().mergeCells().run()], ["Split", () => editor.chain().focus().splitCell().run()], ["Header row", () => editor.chain().focus().toggleHeaderRow().run()],
+          ["Shade", () => editor.chain().focus().setCellAttribute("backgroundColor", "#f1ede4").run()], ["Clear shade", () => editor.chain().focus().setCellAttribute("backgroundColor", null).run()], ["Delete table", () => editor.chain().focus().deleteTable().run()]].map(([l, f]: any) =>
+          <button key={l} type="button" className="txt" onMouseDown={e => { e.preventDefault(); f(); }}>{l}</button>)}
+      </div></BubbleMenu>}
+    <div className="page-zoom" style={{ zoom }}>
+      <div className="sheet" data-testid="sheet" style={{ width: dims.w, minHeight: dims.h, padding: pad, background: page.background || "#fff", fontFamily: page.font_family || undefined, ["--page-h" as any]: `${dims.h}px` }}>
+        {page.watermark_text && <div className="sheet-wm" aria-hidden>{page.watermark_text}</div>}
+        {page.header_text && <div className="sheet-hf top" style={{ left: pad, right: pad }}>{page.header_text}</div>}
+        <EditorContent editor={editor} />
+        <div className="sheet-hf bottom" style={{ left: pad, right: pad }}>{page.footer_text ? page.footer_text.replace("{page}", "1").replace("{pages}", "n") : page.page_numbers === false ? "" : "Page 1 of n"}</div>
+      </div>
+    </div>
   </div>;
 });
+
+const B = ({ on, cmd, children, label, disabled }: any) => <button type="button" className={on ? "on" : ""} disabled={disabled} onMouseDown={e => { e.preventDefault(); cmd(); }} title={label} aria-label={label} aria-pressed={!!on}>{children}</button>;
+function setLink(editor: any) { const prev = editor.getAttributes("link").href || ""; const url = window.prompt("Link URL (leave empty to remove)", prev); if (url === null) return; if (!url) editor.chain().focus().unsetLink().run(); else if (/^(https?:|mailto:|tel:)/i.test(url) || !/^[a-z]+:/i.test(url)) editor.chain().focus().extendMarkRange("link").setLink({ href: /^[a-z]+:/i.test(url) ? url : `https://${url}` }).run(); }
+function pickImage(editor: any) { const i = document.createElement("input"); i.type = "file"; i.accept = "image/png,image/jpeg,image/gif,image/webp"; i.onchange = async () => { const f = i.files?.[0]; if (!f) return; try { const url = await uploadImage(f); editor.chain().focus().insertContent({ type: "image", attrs: { src: url, alt: f.name.replace(/\.[^.]+$/, "") } }).run(); } catch (e: any) { alert(e.message); } }; i.click(); }
+
+function Toolbar({ editor, onFind }: { editor: any; onFind: () => void }) {
+  const s = useEditorState({ editor, selector: ({ editor: e }) => ({
+    block: e.isActive("heading", { level: 1 }) ? "h1" : e.isActive("heading", { level: 2 }) ? "h2" : e.isActive("heading", { level: 3 }) ? "h3" : e.isActive("heading", { level: 4 }) ? "h4" : "p",
+    font: e.getAttributes("textStyle").fontFamily || "", size: e.getAttributes("textStyle").fontSize || "", lh: e.getAttributes("paragraph").lineHeight || e.getAttributes("textStyle").lineHeight || "",
+    bold: e.isActive("bold"), italic: e.isActive("italic"), underline: e.isActive("underline"), strike: e.isActive("strike"), sub: e.isActive("subscript"), sup: e.isActive("superscript"), code: e.isActive("code"), hl: e.isActive("highlight"), link: e.isActive("link"),
+    ul: e.isActive("bulletList"), ol: e.isActive("orderedList"), task: e.isActive("taskList"), quote: e.isActive("blockquote"),
+    al: ["left", "center", "right", "justify"].find(a => e.isActive({ textAlign: a })) || "", undo: e.can().undo?.() ?? true, redo: e.can().redo?.() ?? true }) });
+  const setBlock = (v: string) => { const c = editor.chain().focus(); v === "p" ? c.setParagraph().run() : c.toggleHeading({ level: Number(v[1]) as any }).run(); };
+  return <div className="etoolbar" role="toolbar" aria-label="Formatting">
+    <B label="Undo (Ctrl+Z)" disabled={!s.undo} cmd={() => editor.chain().focus().undo().run()}><Undo2 /></B><B label="Redo (Ctrl+Shift+Z)" disabled={!s.redo} cmd={() => editor.chain().focus().redo().run()}><Redo2 /></B><span className="sep" />
+    <select className="tsel" aria-label="Text style" value={s.block} onChange={e => setBlock(e.target.value)}><option value="p">Paragraph</option><option value="h1">Title</option><option value="h2">Heading</option><option value="h3">Subheading</option><option value="h4">Heading 4</option></select>
+    <select className="tsel" aria-label="Font" value={s.font} onChange={e => e.target.value ? editor.chain().focus().setFontFamily(e.target.value).run() : editor.chain().focus().unsetFontFamily().run()}>{FONTS.map(([l, v]) => <option key={l} value={v}>{l}</option>)}</select>
+    <select className="tsel narrow" aria-label="Font size" value={s.size} onChange={e => e.target.value ? editor.chain().focus().setFontSize(e.target.value).run() : editor.chain().focus().unsetFontSize().run()}>{SIZES.map(v => <option key={v} value={v}>{v || "Size"}</option>)}</select>
+    <span className="sep" />
+    <B label="Bold (Ctrl+B)" on={s.bold} cmd={() => editor.chain().focus().toggleBold().run()}><Bold /></B><B label="Italic (Ctrl+I)" on={s.italic} cmd={() => editor.chain().focus().toggleItalic().run()}><Italic /></B>
+    <B label="Underline (Ctrl+U)" on={s.underline} cmd={() => editor.chain().focus().toggleUnderline().run()}><U /></B><B label="Strikethrough" on={s.strike} cmd={() => editor.chain().focus().toggleStrike().run()}><Strikethrough /></B>
+    <B label="Subscript" on={s.sub} cmd={() => editor.chain().focus().toggleSubscript().run()}><SubI /></B><B label="Superscript" on={s.sup} cmd={() => editor.chain().focus().toggleSuperscript().run()}><SupI /></B><B label="Inline code" on={s.code} cmd={() => editor.chain().focus().toggleCode().run()}><Code /></B>
+    <label className="tcolor" title="Text colour"><span style={{ borderBottomColor: editor.getAttributes("textStyle").color || "#1b1d1c" }}>A</span><input type="color" aria-label="Text colour" onChange={e => editor.chain().focus().setColor(e.target.value).run()} /></label>
+    <label className="tcolor" title="Highlight colour"><Highlighter size={14} /><input type="color" aria-label="Highlight colour" defaultValue="#fde68a" onChange={e => editor.chain().focus().setHighlight({ color: e.target.value }).run()} /></label>
+    <B label="Clear formatting" cmd={() => editor.chain().focus().unsetAllMarks().clearNodes().run()}><RemoveFormatting /></B>
+    <span className="sep" />
+    <B label="Align left" on={s.al === "left"} cmd={() => editor.chain().focus().setTextAlign("left").run()}><AlignLeft /></B><B label="Align centre" on={s.al === "center"} cmd={() => editor.chain().focus().setTextAlign("center").run()}><AlignCenter /></B>
+    <B label="Align right" on={s.al === "right"} cmd={() => editor.chain().focus().setTextAlign("right").run()}><AlignRight /></B><B label="Justify" on={s.al === "justify"} cmd={() => editor.chain().focus().setTextAlign("justify").run()}><AlignJustify /></B>
+    <select className="tsel narrow" aria-label="Line spacing" value={s.lh} onChange={e => e.target.value ? editor.chain().focus().setLineHeight(e.target.value).run() : editor.chain().focus().unsetLineHeight().run()}>{LINE_HEIGHTS.map(v => <option key={v} value={v}>{v ? `${v}×` : "Spacing"}</option>)}</select>
+    <span className="sep" />
+    <B label="Bullet list" on={s.ul} cmd={() => editor.chain().focus().toggleBulletList().run()}><List /></B><B label="Numbered list" on={s.ol} cmd={() => editor.chain().focus().toggleOrderedList().run()}><ListOrdered /></B>
+    <B label="Checklist" on={s.task} cmd={() => editor.chain().focus().toggleTaskList().run()}><ListChecks /></B><B label="Quote" on={s.quote} cmd={() => editor.chain().focus().toggleBlockquote().run()}><Quote /></B>
+    <span className="sep" />
+    <B label="Link (Ctrl+K)" on={s.link} cmd={() => setLink(editor)}><Link2 /></B><B label="Image" cmd={() => pickImage(editor)}><ImageIcon /></B>
+    <B label="Insert table" cmd={() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}><TableIcon /></B><B label="Divider" cmd={() => editor.chain().focus().setHorizontalRule().run()}><Minus /></B>
+    <select className="tsel" aria-label="Insert merge field" value="" onChange={e => e.target.value && editor.chain().focus().insertContent({ type: "variable", attrs: { name: e.target.value } }).run()}><option value="">{"{{ }} Field"}</option>{MERGE_FIELDS.map(f => <option key={f} value={f}>{f}</option>)}</select>
+    <span className="sep" /><B label="Find and replace (Ctrl+F)" cmd={onFind}><Search /></B>
+  </div>;
+}
+
+function FindBar({ editor, onClose }: { editor: any; onClose: () => void }) {
+  const [term, setTerm] = useState(""); const [rep, setRep] = useState(""); const [cs, setCs] = useState(false); const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => { ref.current?.focus(); return () => { editor.commands.setSearch(""); }; }, []);
+  useEffect(() => { editor.commands.setSearch(term, cs); }, [term, cs]);
+  const { n, idx } = useEditorState({ editor, selector: ({ editor: e }) => { const st: any = (e.storage as any).searchReplace; return { n: st?.matches?.length || 0, idx: st?.index || 0 }; } });
+  return <div className="findbar" role="search" aria-label="Find and replace">
+    <input ref={ref} className="input xs" placeholder="Find" value={term} onChange={e => setTerm(e.target.value)} onKeyDown={e => { if (e.key === "Enter") e.shiftKey ? editor.commands.searchPrev() : editor.commands.searchNext(); if (e.key === "Escape") onClose(); }} aria-label="Find" />
+    <span className="tiny muted" data-testid="find-count">{term ? `${n ? idx + 1 : 0} / ${n}` : ""}</span>
+    <input className="input xs" placeholder="Replace with" value={rep} onChange={e => setRep(e.target.value)} aria-label="Replace with" />
+    <label className="tiny row gap-4"><input type="checkbox" checked={cs} onChange={e => setCs(e.target.checked)} /> Aa</label>
+    <button type="button" className="btn xs" onClick={() => editor.commands.searchPrev()}>Prev</button><button type="button" className="btn xs" onClick={() => editor.commands.searchNext()}>Next</button>
+    <button type="button" className="btn xs" disabled={!editor.isEditable} onClick={() => editor.commands.replaceCurrent(rep)}>Replace</button><button type="button" className="btn xs" disabled={!editor.isEditable} onClick={() => editor.commands.replaceAll(rep)}>Replace all</button>
+    <button type="button" className="btn xs ghost" onClick={onClose} aria-label="Close find">✕</button>
+  </div>;
+}

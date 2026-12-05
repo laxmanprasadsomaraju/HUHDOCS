@@ -1,16 +1,19 @@
 "use client";
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Send, Download, Copy, History, MessageSquare, Users, Settings2, Braces, ShieldCheck, CheckCircle2, AlertTriangle, GripVertical, Lock, Eye, Ban, Bell, Stamp } from "lucide-react";
+import { Send, Download, Copy, History, MessageSquare, Users, Settings2, Braces, ShieldCheck, CheckCircle2, AlertTriangle, GripVertical, Lock, Eye, Ban, Bell, Stamp, ListTree, FileDown, FileUp, ZoomIn, ZoomOut } from "lucide-react";
 import { api, ago, fmtDateTime } from "@/lib/api";
 import { useApi, Status, useToast, Modal, Field, ErrorBox } from "@/components/ui";
-import { DocEditor, BLOCKS, EditorHandle } from "@/components/Editor";
+import { DocEditor, BLOCKS, EditorHandle, Outline } from "@/components/Editor";
+import { exportDocx, importDocx } from "@/lib/docx";
+import { uploadImage } from "@/components/editor/nodes";
 
 export default function DocumentPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params); const router = useRouter(); const toast = useToast();
   const { data: doc, error, reload, setData } = useApi<any>(`/documents/${id}`);
   const [tab, setTab] = useState("vars"); const [saving, setSaving] = useState<"idle" | "saving" | "saved" | "conflict">("idle");
   const [modal, setModal] = useState<string | null>(null); const [recovery, setRecovery] = useState<any>(null);
+  const [outline, setOutline] = useState<Outline>([]); const [stats, setStats] = useState({ words: 0, characters: 0 }); const [zoom, setZoom] = useState(1);
   const ed = useRef<EditorHandle>(null); const rev = useRef<number>(0); const pending = useRef<any>(null); const timer = useRef<any>(null); const title = useRef<string>("");
   useEffect(() => { if (doc) { rev.current = doc.revision; title.current = doc.title;
     const local = localStorage.getItem(`wd-draft-${id}`); if (local) { const l = JSON.parse(local); if (l.revision === doc.revision && JSON.stringify(l.content) !== JSON.stringify(doc.content) && doc.editable) setRecovery(l); else localStorage.removeItem(`wd-draft-${id}`); } } }, [doc?.id]);
@@ -38,7 +41,9 @@ export default function DocumentPage({ params }: { params: Promise<{ id: string 
         {doc.status === "completed" && <button className="btn sm" onClick={() => setModal("verify")}><ShieldCheck /> Verify integrity</button>}
         <button className="btn sm" onClick={async () => { const d: any = await api(`/documents/${id}/duplicate`, { body: {} }); router.push(`/documents/${d.id}`); }}><Copy /> Duplicate</button>
         <a className="btn sm" href={`/api/v1/documents/${id}/export.pdf`} onClick={() => flush()}><Download /> PDF</a>
-        <button className="btn sm" onClick={() => window.open(`/api/v1/documents/${id}/export.html`, "_blank")}><Eye /> Preview</button>
+        <button className="btn sm" title="Download as Word" onClick={async () => { await flush(); const b = await exportDocx(doc.title, ed.current?.editor?.getJSON() || doc.content, doc.page_settings || {}, doc.variables || {}); const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `${doc.title}.docx`; a.click(); }}><FileDown /> DOCX</button>
+        {editable && <label className="btn sm" title="Import a Word document into this draft"><FileUp /> Import<input type="file" hidden accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={async e => { const f = e.target.files?.[0]; if (!f) return; try { const r = await importDocx(f, uploadImage); ed.current?.editor?.chain().focus().insertContent(r.html).run(); toast(r.messages.length ? `Imported with ${r.messages.length} note(s)` : "Imported"); } catch (er: any) { toast(er.message, true); } e.target.value = ""; }} /></label>}
+        <button className="btn sm" onClick={() => window.open(`/api/v1/documents/${id}/export.html`, "_blank")}><Eye /> Print preview</button>
         {(doc.status === "draft" || doc.status === "approved") && <button className="btn sm primary" onClick={() => { flush(); setModal("send"); }}><Send /> Send for signature</button>}
       </div>
     </div>
@@ -47,16 +52,19 @@ export default function DocumentPage({ params }: { params: Promise<{ id: string 
     <div className="editor-layout">
       <aside className="editor-rail">
         <div className="nav-section" style={{ paddingTop: 0 }}>Blocks</div>
-        {BLOCKS.map(b => <div key={b.key} className="block-tile" draggable={editable} onDragStart={e => e.dataTransfer.setData("application/x-wigmore-block", b.key)} onClick={() => editable && ed.current?.insert(b.content)} role="button" tabIndex={0}><GripVertical />{b.label}</div>)}
+        {Array.from(new Set(BLOCKS.map(b => b.group))).map(g => <div key={g}><div className="rail-group">{g}</div>{BLOCKS.filter(b => b.group === g).map(b => <div key={b.key} className="block-tile" draggable={editable} onDragStart={e => e.dataTransfer.setData("application/x-wigmore-block", b.key)} onClick={() => editable && ed.current?.insert(b.content)} onKeyDown={e => { if (e.key === "Enter" && editable) ed.current?.insert(b.content); }} role="button" tabIndex={0} aria-label={`Insert ${b.label}`}><GripVertical />{b.label}</div>)}</div>)}
         <LibraryBlocks editable={editable} onInsert={c => ed.current?.insert(c)} />
       </aside>
       <main className="editor-canvas">
-        <DocEditor ref={ed} content={doc.content} editable={editable} pageSize={page.size || "A4"} margin={page.margin_mm ?? 20} bg={page.background}
+        <DocEditor ref={ed} content={doc.content} editable={editable} page={page} zoom={zoom} onOutline={setOutline} onStats={setStats}
           onChange={c => queue({ content: c })} />
+        <div className="statusbar" role="status"><span>{stats.words.toLocaleString()} words · {stats.characters.toLocaleString()} characters</span><span className="row gap-4"><button className="btn xs ghost" aria-label="Zoom out" onClick={() => setZoom(z => Math.max(.5, +(z - .1).toFixed(2)))}><ZoomOut size={13} /></button><span data-testid="zoom">{Math.round(zoom * 100)}%</span><button className="btn xs ghost" aria-label="Zoom in" onClick={() => setZoom(z => Math.min(2, +(z + .1).toFixed(2)))}><ZoomIn size={13} /></button></span></div>
       </main>
       <aside className="editor-side">
-        <div className="seg mb-16" style={{ width: "100%" }}>{[["vars", <Braces key="v" size={14} />, "Fields"], ["people", <Users key="p" size={14} />, "Signers"], ["page", <Settings2 key="s" size={14} />, "Page"], ["chat", <MessageSquare key="c" size={14} />, "Comments"], ["hist", <History key="h" size={14} />, "History"]].map(([k, icon, l]) =>
+        <div className="seg mb-16" style={{ width: "100%" }}>{[["outline", <ListTree key="o" size={14} />, "Outline"], ["vars", <Braces key="v" size={14} />, "Fields"], ["people", <Users key="p" size={14} />, "Signers"], ["page", <Settings2 key="s" size={14} />, "Page"], ["chat", <MessageSquare key="c" size={14} />, "Comments"], ["hist", <History key="h" size={14} />, "History"]].map(([k, icon, l]) =>
           <button key={k as string} className={tab === k ? "on" : ""} style={{ flex: 1, padding: 0 }} title={l as string} aria-label={l as string} onClick={() => setTab(k as string)}>{icon}</button>)}</div>
+        {tab === "outline" && <div><div className="panel-title mb-8">Outline</div>{outline.length === 0 && <div className="small faint">Add headings to build the outline.</div>}
+          {outline.map((o, i) => <button key={i} className="outline-item" style={{ paddingLeft: (o.level - 1) * 12 + 6 }} onClick={() => { const e = ed.current?.editor; if (!e) return; e.chain().focus().setTextSelection(o.pos + 1).scrollIntoView().run(); }}>{o.text || "Untitled heading"}</button>)}</div>}
         {tab === "vars" && <VariablesPanel doc={doc} editable={editable} onSave={v => { setData({ ...doc, variables: v }); queue({ variables: v }); }} />}
         {tab === "people" && <RecipientsPanel doc={doc} reload={reload} />}
         {tab === "page" && <PagePanel doc={doc} editable={editable} onChange={p => { setData({ ...doc, page_settings: p }); queue({ page_settings: p }); }} onMeta={m => queue(m)} />}
@@ -72,7 +80,7 @@ export default function DocumentPage({ params }: { params: Promise<{ id: string 
 function LibraryBlocks({ editable, onInsert }: { editable: boolean; onInsert: (c: any) => void }) {
   const { data } = useApi<any[]>("/content-blocks");
   if (!data || data.length === 0) return null;
-  return <><div className="nav-section">Content library</div>{data.map(b => <div key={b.id} className="block-tile" onClick={() => editable && onInsert(b.content.content)} role="button" tabIndex={0}>{b.approved ? <CheckCircle2 color="var(--ok)" /> : <AlertTriangle />}<span className="ellipsis">{b.name}</span></div>)}</>;
+  return <><div className="nav-section">Content library</div>{data.map(b => <div key={b.id} className="block-tile" draggable={editable} onDragStart={e => e.dataTransfer.setData("application/x-wigmore-content", JSON.stringify(b.content.content))} onClick={() => editable && onInsert(b.content.content)} role="button" tabIndex={0}>{b.approved ? <CheckCircle2 color="var(--ok)" /> : <AlertTriangle />}<span className="ellipsis">{b.name}</span></div>)}</>;
 }
 
 function VariablesPanel({ doc, editable, onSave }: { doc: any; editable: boolean; onSave: (v: any) => void }) {
@@ -107,8 +115,14 @@ function PagePanel({ doc, editable, onChange, onMeta }: { doc: any; editable: bo
   return <div><div className="panel-title mb-8">Page setup</div>
     <Field label="Size"><select className="select" disabled={!editable} value={p.size || "A4"} onChange={e => set("size", e.target.value)}><option>A4</option><option>Letter</option><option value="custom">Custom</option></select></Field>
     {p.size === "custom" && <div className="row"><Field label="Width (mm)"><input className="input" type="number" value={p.width_mm || 210} onChange={e => set("width_mm", +e.target.value)} /></Field><Field label="Height (mm)"><input className="input" type="number" value={p.height_mm || 297} onChange={e => set("height_mm", +e.target.value)} /></Field></div>}
+    <Field label="Orientation"><select className="select" disabled={!editable} value={p.orientation || "portrait"} onChange={e => set("orientation", e.target.value)}><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></Field>
     <Field label="Margins (mm)"><input className="input" type="number" disabled={!editable} value={p.margin_mm ?? 20} onChange={e => set("margin_mm", +e.target.value)} /></Field>
     <Field label="Background"><input type="color" disabled={!editable} value={p.background || "#ffffff"} onChange={e => set("background", e.target.value)} /></Field>
+    <Field label="Body font"><select className="select" disabled={!editable} value={p.font_family || ""} onChange={e => set("font_family", e.target.value)}><option value="">Brand default (Inter)</option><option value="Georgia, serif">Georgia</option><option value="'Times New Roman', serif">Times</option><option value="Helvetica, Arial, sans-serif">Helvetica</option></select></Field>
+    <Field label="Header" hint="Shown on every page except a cover page."><input className="input" disabled={!editable} value={p.header_text || ""} onChange={e => set("header_text", e.target.value)} placeholder="e.g. Acme Ltd · Confidential" /></Field>
+    <Field label="Footer" hint="Use {page} and {pages} for numbering."><input className="input" disabled={!editable} value={p.footer_text || ""} onChange={e => set("footer_text", e.target.value)} placeholder="Page {page} of {pages}" /></Field>
+    <label className="small row gap-4 mb-8"><input type="checkbox" disabled={!editable} checked={p.page_numbers !== false} onChange={e => set("page_numbers", e.target.checked)} /> Page numbers</label>
+    <Field label="Watermark"><input className="input" disabled={!editable} value={p.watermark_text || ""} onChange={e => set("watermark_text", e.target.value)} placeholder="e.g. DRAFT" /></Field>
     <div className="divider" /><div className="panel-title mb-8">Signing</div>
     <Field label="Signature level" hint="SES by default. QES requires a configured Qualified Trust Service Provider."><select className="select" disabled={!editable} defaultValue={doc.signature_level} onChange={e => onMeta({ signature_level: e.target.value })}><option value="SES">Simple electronic signature (SES)</option><option value="AES">Advanced-grade controls (AES)</option><option value="QES">Qualified (QES) — needs QTSP</option></select></Field>
     <Field label="Expires"><input className="input" type="date" disabled={!editable} defaultValue={doc.expires_at?.slice(0, 10)} onChange={e => onMeta({ expires_at: new Date(e.target.value).toISOString() })} /></Field>

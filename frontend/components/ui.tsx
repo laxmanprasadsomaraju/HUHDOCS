@@ -39,7 +39,12 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
     <div className="modal-body">{children}</div>{footer && <div className="modal-foot">{footer}</div>}</div></div>;
 }
 
-export function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) { return <div className="field"><label className="label">{label}</label>{children}{hint && <div className="hint">{hint}</div>}</div>; }
+/** Labelled form field. The label is programmatically associated with a single child control (a11y). */
+export function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  const auto = React.useId(); const single = React.isValidElement(children) && typeof children.type === "string" ? children as React.ReactElement<any> : null;
+  const id = single?.props.id || auto;
+  return <div className="field"><label className="label" htmlFor={single ? id : undefined}>{label}</label>{single ? React.cloneElement(single, { id }) : children}{hint && <div className="hint">{hint}</div>}</div>;
+}
 
 /** Generic form modal driven by a field list. */
 export function FormModal({ title, fields, initial = {}, onSubmit, onClose, submitLabel = "Save" }: { title: string; fields: { key: string; label: string; type?: string; options?: (string | { value: string; label: string })[]; hint?: string; required?: boolean }[]; initial?: any; onSubmit: (v: any) => Promise<any>; onClose: () => void; submitLabel?: string }) {

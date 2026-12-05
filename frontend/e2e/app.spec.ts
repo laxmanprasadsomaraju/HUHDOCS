@@ -83,7 +83,7 @@ test.describe("documents & e-signature (real browser)", () => {
       await expect(sp.frameLocator("iframe.doc-frame").locator("body")).toContainText("PW GmbH"); // variables resolved in the frozen revision shown to signers
       await expect(sp.getByRole("button", { name: "Sign document" })).toBeDisabled();
       await sp.locator("label.check input[type=checkbox]").last().check();
-      await sp.getByRole("button", { name: "Sign document" }).click(); await expect(sp.getByText(/Thank you/)).toBeVisible();
+      await sp.getByRole("button", { name: "Sign document" }).click(); await expect(sp.getByText(/Thank you/)).toBeVisible({ timeout: 30_000 }); // final signature renders the signed PDF through Gotenberg
     }
     const d = (await api("GET", `/documents/${doc.id}`)).body; expect(d.status).toBe("completed");
     const v = (await api("GET", `/documents/${doc.id}/verify`)).body; expect(v.valid).toBe(true);
@@ -96,7 +96,7 @@ test.describe("documents & e-signature (real browser)", () => {
     await api("POST", `/documents/${doc.id}/recipients`, { recipients: [{ name: "Rachel Reuse", email: `r${Date.now()}@pw.example` }] });
     const link = new URL((await api("POST", `/documents/${doc.id}/send`, {})).body.links[0].url).pathname;
     const sp = await (await browser.newContext()).newPage(); await sp.goto(link);
-    await sp.locator("label.check input[type=checkbox]").last().check(); await sp.getByRole("button", { name: "Sign document" }).click(); await expect(sp.getByText(/Thank you/)).toBeVisible();
+    await sp.locator("label.check input[type=checkbox]").last().check(); await sp.getByRole("button", { name: "Sign document" }).click(); await expect(sp.getByText(/Thank you/)).toBeVisible({ timeout: 30_000 }); // final signature renders the signed PDF through Gotenberg
     await sp.goto(link); await expect(sp.getByText("Link unavailable")).toBeVisible();
   });
   test("typed signature shorter than 2 characters is rejected by the server", async ({ page, browser }) => {
