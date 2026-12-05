@@ -42,3 +42,11 @@ The brief targets ≥500 scenarios. **403 is below that target.** Test count is 
 
 ## Run 2026-12-05 (Phase 2 code)
 `cargo test` on PostgreSQL 17: **312 passed, 0 failed** — unit 190, api_core 44, api_clm 28, api_commerce 21, api_signing 22, cpq_golden 1 (130 scenarios, all matching), scenarios 6. Log: `evidence/test-runs/cargo-test-full-2026-12-05.log`. Vitest, Playwright and MCP suites were not re-run.
+
+## Baseline 2026-12-05 (single revision, branch phase2-recovery)
+All four suites run against the same source on 2026-12-05 between 20:31 and 20:45 GMT:
+- Rust `cargo test`: 312 passed, 0 failed (`evidence/test-runs/cargo-test-full-2026-12-05.log`)
+- Vitest: 42 passed (`vitest-baseline-2026-12-05.log`). Fix: added `vitest.config.mts` so Vitest no longer tries to load Playwright specs.
+- Playwright (Chromium): 43 passed (`playwright-baseline-2026-12-05.log`). Fix: the public-form test typed before React hydration and was flaky (failed 1 of 2 full runs); it now waits for network idle.
+- MCP stdio: 17/17 (`mcp-baseline-2026-12-05.log`).
+Total 414 tests on one revision.

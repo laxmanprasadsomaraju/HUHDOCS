@@ -127,7 +127,7 @@ test.describe("documents & e-signature (real browser)", () => {
 
 test.describe("public form, deal room, payment", () => {
   test("public form submission is stored", async ({ page, browser }) => {
-    const pub = await (await browser.newContext()).newPage(); await pub.goto("/f/demo-request");
+    const pub = await (await browser.newContext()).newPage(); await pub.goto("/f/demo-request"); await pub.waitForLoadState("networkidle"); // wait for hydration before typing
     const inputs = pub.locator("form input:not([name=website]):not([type=checkbox])");
     const n = await inputs.count(); for (let i = 0; i < n; i++) { const t = await inputs.nth(i).getAttribute("type"); await inputs.nth(i).fill(t === "email" ? `lead${Date.now()}@pw.example` : "Playwright"); }
     for (const sel of await pub.locator("form select").all()) { const opts = await sel.locator("option").allTextContents(); if (opts[1]) await sel.selectOption({ label: opts[1] }); }
