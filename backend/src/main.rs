@@ -1,0 +1,44 @@
+use wigmore_api::{app, connect, seed, worker, AppState, Config};
+
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
+    dotenvy::dotenv().ok();
+    tracing_subscriber::fmt().with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info,sqlx=warn".into())).json().init();
+    let url = std::env::var("DATABASE_URL").unwrap_or_else(|_| "postgres://wigmore:wigmore@localhost:5432/wigmore".into());
+    let pool = connect(&url).await?;
+    let cfg = Config::from_env();
+    let st = AppState::new(pool.clone(), cfg);
+    st.storage.ensure_ready().await?;
+    if let Err(e) = wigmore_api::production_preflight(&st.cfg) { eprintln!("refusing to start: {e}"); std::process::exit(2); }
+    let args: Vec<String> = std::env::args().collect();
+    match args.get(1).map(|s| s.as_str()).unwrap_or("serve") {
+        "migrate" => { println!("migrations applied"); }
+        "seed" => {
+            if wigmore_api::is_production() && std::env::var("ALLOW_DEMO_SEED").as_deref() != Ok("true") { anyhow::bail!("demo seed is disabled when APP_ENV=production (demo accounts use a published password)"); }
+            seed::seed_demo(&pool).await?; println!("demo data seeded (password: {})", seed::DEMO_PASSWORD); }
+        "seed-scale" => {
+            let n = |i: usize, d: i64| args.get(i).and_then(|s| s.parse().ok()).unwrap_or(d);
+            let t = std::time::Instant::now();
+            let org = seed::seed_scale(&pool, n(2, 10_000), n(3, 100_000), n(4, 1_000_000)).await?;
+            println!("scale dataset created for org {org} in {:.1}s", t.elapsed().as_secs_f64());
+        }
+        "worker" => { worker::spawn(st); shutdown().await; }
+        _ => {
+            seed::seed_templates(&pool).await?;
+            if std::env::var("RUN_WORKER").map(|v| v != "false").unwrap_or(true) { worker::spawn(st.clone()); }
+            let addr = std::env::var("BIND_ADDR").unwrap_or_else(|_| "0.0.0.0:8080".into());
+            let listener = tokio::net::TcpListener::bind(&addr).await?;
+            tracing::info!(%addr, "wigmore-api listening");
+            axum::serve(listener, app(st).into_make_service_with_connect_info::<std::net::SocketAddr>()).with_graceful_shutdown(shutdown()).await?;
+        }
+    }
+    Ok(())
+}
+
+async fn shutdown() {
+    #[cfg(unix)] {
+        let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()).expect("sigterm");
+        tokio::select! { _ = tokio::signal::ctrl_c() => {}, _ = term.recv() => {} }
+    }
+    #[cfg(not(unix))] { let _ = tokio::signal::ctrl_c().await; }
+}

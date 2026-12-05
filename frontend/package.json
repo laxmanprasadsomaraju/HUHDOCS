@@ -1,0 +1,36 @@
+{
+  "name": "wigmore-doc-web",
+  "version": "0.1.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "scripts": {
+    "dev": "next dev -p 3000",
+    "build": "next build",
+    "start": "next start -p 3000",
+    "test": "vitest run",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "next": "16.0.7",
+    "react": "19.2.1",
+    "react-dom": "19.2.1",
+    "@tiptap/react": "^3.35.1",
+    "@tiptap/pm": "^3.35.1",
+    "@tiptap/starter-kit": "^3.35.1",
+    "@tiptap/extension-table": "^3.35.1",
+    "@tiptap/extension-text-align": "^3.35.1",
+    "@tiptap/extension-image": "^3.35.1",
+    "@tiptap/extension-placeholder": "^3.35.1",
+    "@tiptap/extension-text-style": "^3.35.1",
+    "@tiptap/extension-color": "^3.35.1",
+    "@tiptap/extension-highlight": "^3.35.1",
+    "lucide-react": "^1.87.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "@types/react": "^19.2.7",
+    "@types/node": "^24.10.1",
+    "vitest": "^5.1.2",
+    "@playwright/test": "^1.57.0"
+  }
+}

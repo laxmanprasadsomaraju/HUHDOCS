@@ -1,0 +1,3592 @@
+openapi: 3.1.0
+info:
+  title: Wigmore Doc API
+  version: 1.0.0
+  description: |
+    REST API for Wigmore Doc (Huhbyte AI). Generated from the Axum router by scripts/gen_openapi.py.
+    Authenticate with a session cookie (wd_session + x-csrf-token header for mutations) or `Authorization: Bearer wd_live_…` API keys.
+    Money values are decimal strings computed by the CPQ engine (cpq-1.0.0); never compute them client-side.
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Local development
+security:
+  - bearer: []
+  - cookie: []
+tags:
+  - name: "Identity & access"
+  - name: "CRM"
+  - name: "Catalogue & CPQ"
+  - name: "Documents"
+  - name: "E-signature"
+  - name: "Contracts (CLM)"
+  - name: "Forms & workflows"
+  - name: "Deal rooms"
+  - name: "Reports"
+  - name: "Payments"
+  - name: "AI gateway"
+  - name: "Integrations"
+  - name: "Settings & administration"
+paths:
+  "/ai/capabilities":
+    get:
+      operationId: ai_capabilities_get
+      tags: ["AI gateway"]
+      summary: "Capabilities"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/ai/usage":
+    get:
+      operationId: ai_usage_get
+      tags: ["AI gateway"]
+      summary: "Usage"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/ai/{capability}":
+    post:
+      operationId: ai_invoke_post
+      tags: ["AI gateway"]
+      summary: "Invoke"
+      parameters:
+        - name: capability
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/api-keys":
+    get:
+      operationId: identity_list_keys_get
+      tags: ["Identity & access"]
+      summary: "List keys"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: identity_create_key_post
+      tags: ["Identity & access"]
+      summary: "Create key"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object", "required": ["name"], "properties": {"name": {"type": "string"}, "scopes": {"type": "array", "items": {"type": "string", "enum": ["read", "write", "send", "admin"]}}}}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/api-keys/{id}":
+    delete:
+      operationId: identity_revoke_key_delete
+      tags: ["Identity & access"]
+      summary: "Revoke key"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/approvals":
+    get:
+      operationId: catalogue_list_approvals_get
+      tags: ["Catalogue & CPQ"]
+      summary: "List approvals"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/auth/login":
+    post:
+      operationId: identity_login_post
+      tags: ["Identity & access"]
+      summary: "Login"
+      security: []
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object", "required": ["email", "password"], "properties": {"email": {"type": "string", "format": "email"}, "password": {"type": "string"}, "totp": {"type": "string"}}}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/auth/logout":
+    post:
+      operationId: identity_logout_post
+      tags: ["Identity & access"]
+      summary: "Logout"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/auth/me":
+    get:
+      operationId: identity_me_get
+      tags: ["Identity & access"]
+      summary: "Me"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/auth/mfa/enable":
+    post:
+      operationId: identity_mfa_enable_post
+      tags: ["Identity & access"]
+      summary: "Mfa enable"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/auth/mfa/setup":
+    post:
+      operationId: identity_mfa_setup_post
+      tags: ["Identity & access"]
+      summary: "Mfa setup"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/auth/mfa/verify":
+    post:
+      operationId: identity_mfa_verify_post
+      tags: ["Identity & access"]
+      summary: "Mfa verify"
+      security: []
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/auth/register":
+    post:
+      operationId: identity_register_post
+      tags: ["Identity & access"]
+      summary: "Register"
+      security: []
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object", "required": ["email", "password", "name", "organization"], "properties": {"email": {"type": "string"}, "password": {"type": "string", "minLength": 12}, "name": {"type": "string"}, "organization": {"type": "string"}, "accept_terms": {"type": "boolean"}}}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/auth/sessions":
+    get:
+      operationId: identity_sessions_get
+      tags: ["Identity & access"]
+      summary: "Sessions"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/auth/sessions/revoke-others":
+    post:
+      operationId: identity_revoke_others_post
+      tags: ["Identity & access"]
+      summary: "Revoke others"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/auth/switch":
+    post:
+      operationId: identity_switch_org_post
+      tags: ["Identity & access"]
+      summary: "Switch org"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/companies":
+    get:
+      operationId: crm_list_companies_get
+      tags: ["CRM"]
+      summary: "List companies"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: crm_create_company_post
+      tags: ["CRM"]
+      summary: "Create company"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object", "required": ["name"], "properties": {"name": {"type": "string"}, "domain": {"type": "string"}, "country": {"type": "string"}, "industry": {"type": "string"}}}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/companies/{id}":
+    get:
+      operationId: crm_get_company_get
+      tags: ["CRM"]
+      summary: "Get company"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    put:
+      operationId: crm_update_company_put
+      tags: ["CRM"]
+      summary: "Update company"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: crm_delete_company_delete
+      tags: ["CRM"]
+      summary: "Delete company"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/contacts":
+    get:
+      operationId: crm_list_contacts_get
+      tags: ["CRM"]
+      summary: "List contacts"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: crm_create_contact_post
+      tags: ["CRM"]
+      summary: "Create contact"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object", "required": ["first_name", "email"], "properties": {"first_name": {"type": "string"}, "last_name": {"type": "string"}, "email": {"type": "string", "format": "email"}, "phone": {"type": "string"}, "title": {"type": "string"}, "company_id": {"type": "string"}, "marketing_consent": {"type": "boolean"}}}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/contacts/{id}":
+    get:
+      operationId: crm_get_contact_get
+      tags: ["CRM"]
+      summary: "Get contact"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    put:
+      operationId: crm_update_contact_put
+      tags: ["CRM"]
+      summary: "Update contact"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: crm_delete_contact_delete
+      tags: ["CRM"]
+      summary: "Delete contact"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/contacts/{id}/erase":
+    post:
+      operationId: crm_erase_contact_post
+      tags: ["CRM"]
+      summary: "Erase contact"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/contacts/{id}/export":
+    get:
+      operationId: crm_export_contact_get
+      tags: ["CRM"]
+      summary: "Export contact"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/content-blocks":
+    get:
+      operationId: documents_blocks_get
+      tags: ["Documents"]
+      summary: "Blocks"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: documents_create_block_post
+      tags: ["Documents"]
+      summary: "Create block"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/content-blocks/{id}":
+    put:
+      operationId: documents_update_block_put
+      tags: ["Documents"]
+      summary: "Update block"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/contracts":
+    get:
+      operationId: contracts_list_get
+      tags: ["Contracts (CLM)"]
+      summary: "List"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: contracts_create_post
+      tags: ["Contracts (CLM)"]
+      summary: "Create"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/contracts/import":
+    post:
+      operationId: contracts_import_post
+      tags: ["Contracts (CLM)"]
+      summary: "Import"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object", "required": ["text"], "properties": {"title": {"type": "string"}, "text": {"type": "string"}}}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/contracts/renewals":
+    get:
+      operationId: contracts_renewals_get
+      tags: ["Contracts (CLM)"]
+      summary: "Renewals"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/contracts/{id}":
+    get:
+      operationId: contracts_get_one_get
+      tags: ["Contracts (CLM)"]
+      summary: "Get one"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    put:
+      operationId: contracts_update_put
+      tags: ["Contracts (CLM)"]
+      summary: "Update"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/contracts/{id}/amendments":
+    post:
+      operationId: contracts_add_amendment_post
+      tags: ["Contracts (CLM)"]
+      summary: "Add amendment"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/contracts/{id}/extractions/{eid}/confirm":
+    post:
+      operationId: contracts_confirm_post
+      tags: ["Contracts (CLM)"]
+      summary: "Confirm"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+        - name: eid
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/contracts/{id}/obligations":
+    post:
+      operationId: contracts_add_obligation_post
+      tags: ["Contracts (CLM)"]
+      summary: "Add obligation"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/contracts/{id}/reminders":
+    post:
+      operationId: contracts_add_reminder_post
+      tags: ["Contracts (CLM)"]
+      summary: "Add reminder"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/contracts/{id}/renew":
+    post:
+      operationId: contracts_renew_post
+      tags: ["Contracts (CLM)"]
+      summary: "Renew"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/contracts/{id}/risk-review":
+    post:
+      operationId: contracts_risk_review_post
+      tags: ["Contracts (CLM)"]
+      summary: "Risk review"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/deal-room-milestones/{id}":
+    put:
+      operationId: dealrooms_toggle_milestone_put
+      tags: ["Deal rooms"]
+      summary: "Toggle milestone"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/deal-rooms":
+    get:
+      operationId: dealrooms_list_get
+      tags: ["Deal rooms"]
+      summary: "List"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: dealrooms_create_post
+      tags: ["Deal rooms"]
+      summary: "Create"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/deal-rooms/{id}":
+    get:
+      operationId: dealrooms_get_one_get
+      tags: ["Deal rooms"]
+      summary: "Get one"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    put:
+      operationId: dealrooms_update_put
+      tags: ["Deal rooms"]
+      summary: "Update"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/deal-rooms/{id}/comments":
+    post:
+      operationId: dealrooms_internal_comment_post
+      tags: ["Deal rooms"]
+      summary: "Internal comment"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/deal-rooms/{id}/documents":
+    post:
+      operationId: dealrooms_add_document_post
+      tags: ["Deal rooms"]
+      summary: "Add document"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/deal-rooms/{id}/milestones":
+    post:
+      operationId: dealrooms_add_milestone_post
+      tags: ["Deal rooms"]
+      summary: "Add milestone"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/deal-rooms/{id}/stakeholders":
+    post:
+      operationId: dealrooms_add_stakeholder_post
+      tags: ["Deal rooms"]
+      summary: "Add stakeholder"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/dev/mailbox":
+    get:
+      operationId: admin_mailbox_get
+      tags: ["Settings & administration"]
+      summary: "Mailbox"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/documents":
+    get:
+      operationId: documents_list_get
+      tags: ["Documents"]
+      summary: "List"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: documents_create_post
+      tags: ["Documents"]
+      summary: "Create"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object", "required": ["title"], "properties": {"title": {"type": "string"}, "template_id": {"type": "string", "format": "uuid"}, "content": {"$ref": "#/components/schemas/ProseMirrorDoc"}, "variables": {"type": "object", "additionalProperties": {"type": "string"}}, "folder_id": {"type": "string"}, "tags": {"type": "array", "items": {"type": "string"}}}}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/documents/bulk":
+    post:
+      operationId: documents_bulk_post
+      tags: ["Documents"]
+      summary: "Bulk"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/documents/upload":
+    post:
+      operationId: documents_upload_post
+      tags: ["Documents"]
+      summary: "Upload"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/documents/{id}":
+    get:
+      operationId: documents_get_one_get
+      tags: ["Documents"]
+      summary: "Get one"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    put:
+      operationId: documents_save_put
+      tags: ["Documents"]
+      summary: "Save"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object", "properties": {"base_revision": {"type": "integer", "description": "Required when content changes; 409 on mismatch"}, "title": {"type": "string"}, "content": {"$ref": "#/components/schemas/ProseMirrorDoc"}, "variables": {"type": "object"}, "page_settings": {"type": "object"}, "checkpoint": {"type": "boolean"}}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: documents_trash_delete
+      tags: ["Documents"]
+      summary: "Trash"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/documents/{id}/activity":
+    get:
+      operationId: documents_activity_timeline_get
+      tags: ["Documents"]
+      summary: "Activity timeline"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/documents/{id}/approval-decision":
+    post:
+      operationId: documents_approval_decision_post
+      tags: ["Documents"]
+      summary: "Approval decision"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/documents/{id}/archive":
+    post:
+      operationId: documents_archive_post
+      tags: ["Documents"]
+      summary: "Archive"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/documents/{id}/certificate":
+    get:
+      operationId: signing_certificate_get
+      tags: ["E-signature"]
+      summary: "Certificate"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/documents/{id}/collab-auth":
+    get:
+      operationId: documents_collab_auth_get
+      tags: ["Documents"]
+      summary: "Collab auth"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/documents/{id}/comments":
+    get:
+      operationId: documents_comments_get
+      tags: ["Documents"]
+      summary: "Comments"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: documents_add_comment_post
+      tags: ["Documents"]
+      summary: "Add comment"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/documents/{id}/comments/{cid}/resolve":
+    post:
+      operationId: documents_resolve_comment_post
+      tags: ["Documents"]
+      summary: "Resolve comment"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+        - name: cid
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/documents/{id}/diff":
+    get:
+      operationId: documents_diff_get
+      tags: ["Documents"]
+      summary: "Diff"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/documents/{id}/duplicate":
+    post:
+      operationId: documents_duplicate_post
+      tags: ["Documents"]
+      summary: "Duplicate"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/documents/{id}/export.html":
+    get:
+      operationId: documents_export_html_get
+      tags: ["Documents"]
+      summary: "Export html"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/documents/{id}/export.pdf":
+    get:
+      operationId: documents_export_pdf_get
+      tags: ["Documents"]
+      summary: "Export pdf"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/documents/{id}/purge":
+    post:
+      operationId: documents_purge_post
+      tags: ["Documents"]
+      summary: "Purge"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/documents/{id}/recipients":
+    post:
+      operationId: signing_set_recipients_post
+      tags: ["E-signature"]
+      summary: "Set recipients"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object", "required": ["recipients"], "properties": {"signing_mode": {"type": "string", "enum": ["sequential", "parallel"]}, "recipients": {"type": "array", "items": {"$ref": "#/components/schemas/Recipient"}}}}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/documents/{id}/remind":
+    post:
+      operationId: signing_remind_post
+      tags: ["E-signature"]
+      summary: "Remind"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/documents/{id}/request-approval":
+    post:
+      operationId: documents_request_approval_post
+      tags: ["Documents"]
+      summary: "Request approval"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/documents/{id}/restore":
+    post:
+      operationId: documents_restore_post
+      tags: ["Documents"]
+      summary: "Restore"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/documents/{id}/send":
+    post:
+      operationId: signing_send_post
+      tags: ["E-signature"]
+      summary: "Send"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object", "properties": {"message": {"type": "string"}}}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/documents/{id}/transition":
+    post:
+      operationId: documents_transition_post
+      tags: ["Documents"]
+      summary: "Transition"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object", "required": ["to"], "properties": {"to": {"type": "string", "enum": ["draft", "awaiting_approval", "approved", "sent", "viewed", "partially_signed", "completed", "declined", "expired", "voided"]}, "reason": {"type": "string"}}}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/documents/{id}/verify":
+    get:
+      operationId: signing_verify_get
+      tags: ["E-signature"]
+      summary: "Verify"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/documents/{id}/versions":
+    get:
+      operationId: documents_versions_get
+      tags: ["Documents"]
+      summary: "Versions"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/documents/{id}/versions/{rev}/restore":
+    post:
+      operationId: documents_restore_version_post
+      tags: ["Documents"]
+      summary: "Restore version"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+        - name: rev
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/files/{id}":
+    get:
+      operationId: documents_download_file_get
+      tags: ["Documents"]
+      summary: "Download file"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/folders":
+    get:
+      operationId: documents_folders_get
+      tags: ["Documents"]
+      summary: "Folders"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: documents_create_folder_post
+      tags: ["Documents"]
+      summary: "Create folder"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/forms":
+    get:
+      operationId: automation_list_forms_get
+      tags: ["Forms & workflows"]
+      summary: "List forms"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: automation_create_form_post
+      tags: ["Forms & workflows"]
+      summary: "Create form"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/forms/{id}":
+    get:
+      operationId: automation_get_form_get
+      tags: ["Forms & workflows"]
+      summary: "Get form"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    put:
+      operationId: automation_update_form_put
+      tags: ["Forms & workflows"]
+      summary: "Update form"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/forms/{id}/submissions":
+    get:
+      operationId: automation_submissions_get
+      tags: ["Forms & workflows"]
+      summary: "Submissions"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/home":
+    get:
+      operationId: identity_home_get
+      tags: ["Identity & access"]
+      summary: "Home"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/hooks/{org}/{secret}":
+    post:
+      operationId: automation_incoming_webhook_post
+      tags: ["Forms & workflows"]
+      summary: "Incoming webhook"
+      security: []
+      parameters:
+        - name: org
+          in: path
+          required: true
+          schema: {type: string}
+        - name: secret
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/integrations":
+    get:
+      operationId: integrations_catalog_get
+      tags: ["Integrations"]
+      summary: "Catalog"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/integrations/{provider}":
+    delete:
+      operationId: integrations_disconnect_delete
+      tags: ["Integrations"]
+      summary: "Disconnect"
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/integrations/{provider}/connect":
+    post:
+      operationId: integrations_connect_post
+      tags: ["Integrations"]
+      summary: "Connect"
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/integrations/{provider}/logs":
+    get:
+      operationId: integrations_logs_get
+      tags: ["Integrations"]
+      summary: "Logs"
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/integrations/{provider}/mapping":
+    post:
+      operationId: integrations_mapping_post
+      tags: ["Integrations"]
+      summary: "Mapping"
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/integrations/{provider}/sync":
+    post:
+      operationId: integrations_sync_post
+      tags: ["Integrations"]
+      summary: "Sync"
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/integrations/{provider}/test":
+    post:
+      operationId: integrations_test_connection_post
+      tags: ["Integrations"]
+      summary: "Test connection"
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/invitations":
+    get:
+      operationId: identity_list_invites_get
+      tags: ["Identity & access"]
+      summary: "List invites"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: identity_invite_post
+      tags: ["Identity & access"]
+      summary: "Invite"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/invitations/accept":
+    post:
+      operationId: identity_accept_invite_post
+      tags: ["Identity & access"]
+      summary: "Accept invite"
+      security: []
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/members":
+    get:
+      operationId: identity_members_get
+      tags: ["Identity & access"]
+      summary: "Members"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/members/{user_id}":
+    put:
+      operationId: identity_update_member_put
+      tags: ["Identity & access"]
+      summary: "Update member"
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: identity_remove_member_delete
+      tags: ["Identity & access"]
+      summary: "Remove member"
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/migration/pandadoc":
+    post:
+      operationId: integrations_migrate_pandadoc_post
+      tags: ["Integrations"]
+      summary: "Migrate pandadoc"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/notifications":
+    get:
+      operationId: identity_list_notifications_get
+      tags: ["Identity & access"]
+      summary: "List notifications"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/notifications/read-all":
+    post:
+      operationId: identity_read_all_post
+      tags: ["Identity & access"]
+      summary: "Read all"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/obligations/{id}":
+    put:
+      operationId: contracts_update_obligation_put
+      tags: ["Contracts (CLM)"]
+      summary: "Update obligation"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/payments":
+    get:
+      operationId: payments_list_get
+      tags: ["Payments"]
+      summary: "List"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/payments/checkout":
+    post:
+      operationId: payments_checkout_post
+      tags: ["Payments"]
+      summary: "Checkout"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/platform/overview":
+    get:
+      operationId: admin_platform_overview_get
+      tags: ["Settings & administration"]
+      summary: "Platform overview"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/platform/tenants":
+    get:
+      operationId: admin_platform_tenants_get
+      tags: ["Settings & administration"]
+      summary: "Platform tenants"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/platform/tenants/{id}/suspend":
+    post:
+      operationId: admin_suspend_post
+      tags: ["Settings & administration"]
+      summary: "Suspend"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/price-books":
+    get:
+      operationId: catalogue_list_books_get
+      tags: ["Catalogue & CPQ"]
+      summary: "List books"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: catalogue_create_book_post
+      tags: ["Catalogue & CPQ"]
+      summary: "Create book"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/price-books/{id}/entries":
+    get:
+      operationId: catalogue_book_entries_get
+      tags: ["Catalogue & CPQ"]
+      summary: "Book entries"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    put:
+      operationId: catalogue_upsert_entry_put
+      tags: ["Catalogue & CPQ"]
+      summary: "Upsert entry"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/products":
+    get:
+      operationId: catalogue_list_products_get
+      tags: ["Catalogue & CPQ"]
+      summary: "List products"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: catalogue_create_product_post
+      tags: ["Catalogue & CPQ"]
+      summary: "Create product"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/products/{id}":
+    put:
+      operationId: catalogue_update_product_put
+      tags: ["Catalogue & CPQ"]
+      summary: "Update product"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: catalogue_archive_product_delete
+      tags: ["Catalogue & CPQ"]
+      summary: "Archive product"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/public/completed/{token}":
+    get:
+      operationId: signing_download_completed_get
+      tags: ["E-signature"]
+      summary: "Download completed"
+      security: []
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/public/forms/{slug}":
+    get:
+      operationId: automation_public_form_get
+      tags: ["Forms & workflows"]
+      summary: "Public form"
+      security: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: automation_submit_post
+      tags: ["Forms & workflows"]
+      summary: "Submit"
+      security: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/public/payments/{reference}":
+    get:
+      operationId: payments_public_payment_get
+      tags: ["Payments"]
+      summary: "Public payment"
+      security: []
+      parameters:
+        - name: reference
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/public/payments/{reference}/sandbox-complete":
+    post:
+      operationId: payments_sandbox_complete_post
+      tags: ["Payments"]
+      summary: "Sandbox complete"
+      security: []
+      parameters:
+        - name: reference
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/public/rooms/{slug}":
+    get:
+      operationId: dealrooms_public_meta_get
+      tags: ["Deal rooms"]
+      summary: "Public meta"
+      security: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/public/rooms/{slug}/comments":
+    post:
+      operationId: dealrooms_public_comment_post
+      tags: ["Deal rooms"]
+      summary: "Public comment"
+      security: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/public/rooms/{slug}/content":
+    get:
+      operationId: dealrooms_content_get
+      tags: ["Deal rooms"]
+      summary: "Content"
+      security: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/public/rooms/{slug}/milestones/{mid}":
+    post:
+      operationId: dealrooms_public_milestone_post
+      tags: ["Deal rooms"]
+      summary: "Public milestone"
+      security: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema: {type: string}
+        - name: mid
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/public/rooms/{slug}/unlock":
+    post:
+      operationId: dealrooms_unlock_post
+      tags: ["Deal rooms"]
+      summary: "Unlock"
+      security: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/public/sign/{token}":
+    get:
+      operationId: signing_open_get
+      tags: ["E-signature"]
+      summary: "Open"
+      security: []
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/public/sign/{token}/complete":
+    post:
+      operationId: signing_complete_post
+      tags: ["E-signature"]
+      summary: "Complete"
+      security: []
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object", "required": ["consent", "signature"], "properties": {"consent": {"type": "boolean", "const": true}, "initials": {"type": "string"}, "fields": {"type": "object"}, "signature": {"type": "object", "required": ["method", "value"], "properties": {"method": {"type": "string", "enum": ["typed", "drawn", "uploaded"]}, "value": {"type": "string", "description": "Typed name or PNG/JPEG data URL (\u2264500 KB)"}}}}}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/public/sign/{token}/decline":
+    post:
+      operationId: signing_decline_post
+      tags: ["E-signature"]
+      summary: "Decline"
+      security: []
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object", "required": ["reason"], "properties": {"reason": {"type": "string"}}}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/public/sign/{token}/otp":
+    post:
+      operationId: signing_send_otp_post
+      tags: ["E-signature"]
+      summary: "Send otp"
+      security: []
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/public/sign/{token}/verify":
+    post:
+      operationId: signing_verify_identity_post
+      tags: ["E-signature"]
+      summary: "Verify identity"
+      security: []
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/quotes":
+    get:
+      operationId: catalogue_list_quotes_get
+      tags: ["Catalogue & CPQ"]
+      summary: "List quotes"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: catalogue_create_quote_post
+      tags: ["Catalogue & CPQ"]
+      summary: "Create quote"
+      requestBody:
+        content:
+          application/json:
+            schema: {"$ref": "#/components/schemas/QuoteInput"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/quotes/build-lines":
+    post:
+      operationId: catalogue_build_lines_ep_post
+      tags: ["Catalogue & CPQ"]
+      summary: "Build lines ep"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/quotes/calculate":
+    post:
+      operationId: catalogue_calculate_post
+      tags: ["Catalogue & CPQ"]
+      summary: "Calculate"
+      requestBody:
+        content:
+          application/json:
+            schema: {"$ref": "#/components/schemas/QuoteInput"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/quotes/{id}":
+    get:
+      operationId: catalogue_get_quote_get
+      tags: ["Catalogue & CPQ"]
+      summary: "Get quote"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    put:
+      operationId: catalogue_update_quote_put
+      tags: ["Catalogue & CPQ"]
+      summary: "Update quote"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/quotes/{id}/decision":
+    post:
+      operationId: catalogue_decide_quote_post
+      tags: ["Catalogue & CPQ"]
+      summary: "Decide quote"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/quotes/{id}/document":
+    post:
+      operationId: catalogue_quote_to_document_post
+      tags: ["Catalogue & CPQ"]
+      summary: "Quote to document"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/quotes/{id}/submit":
+    post:
+      operationId: catalogue_submit_quote_post
+      tags: ["Catalogue & CPQ"]
+      summary: "Submit quote"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/quotes/{id}/versions":
+    post:
+      operationId: catalogue_new_version_post
+      tags: ["Catalogue & CPQ"]
+      summary: "New version"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/reports/drilldown":
+    post:
+      operationId: reports_drilldown_post
+      tags: ["Reports"]
+      summary: "Drilldown"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/reports/export":
+    post:
+      operationId: reports_export_post
+      tags: ["Reports"]
+      summary: "Export"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/reports/kpis":
+    get:
+      operationId: reports_kpis_get
+      tags: ["Reports"]
+      summary: "Kpis"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/reports/run":
+    post:
+      operationId: reports_run_post
+      tags: ["Reports"]
+      summary: "Run"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object", "required": ["dataset", "metrics"], "properties": {"dataset": {"type": "string"}, "metrics": {"type": "array", "items": {"type": "string"}}, "group_by": {"type": "array", "items": {"type": "string"}}, "filters": {"type": "array", "items": {"type": "object"}}, "relative": {"type": "string"}, "from": {"type": "string", "format": "date"}, "to": {"type": "string", "format": "date"}}}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/reports/saved":
+    get:
+      operationId: reports_list_saved_get
+      tags: ["Reports"]
+      summary: "List saved"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: reports_save_post
+      tags: ["Reports"]
+      summary: "Save"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/reports/saved/{id}/send":
+    post:
+      operationId: reports_send_saved_post
+      tags: ["Reports"]
+      summary: "Send saved"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/reports/schema":
+    get:
+      operationId: reports_schema_get
+      tags: ["Reports"]
+      summary: "Schema"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/reports/validate":
+    get:
+      operationId: reports_validate_get
+      tags: ["Reports"]
+      summary: "Validate"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/search":
+    get:
+      operationId: identity_search_get
+      tags: ["Identity & access"]
+      summary: "Search"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/settings/audit-log":
+    get:
+      operationId: admin_audit_log_get
+      tags: ["Settings & administration"]
+      summary: "Audit log"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/settings/audit-log/verify":
+    get:
+      operationId: admin_verify_chain_get
+      tags: ["Settings & administration"]
+      summary: "Verify chain"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/settings/gdpr/export":
+    get:
+      operationId: admin_export_org_get
+      tags: ["Settings & administration"]
+      summary: "Export org"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/settings/gdpr/retention/run":
+    post:
+      operationId: admin_run_retention_post
+      tags: ["Settings & administration"]
+      summary: "Run retention"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/settings/organization":
+    get:
+      operationId: admin_get_org_get
+      tags: ["Settings & administration"]
+      summary: "Get org"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    put:
+      operationId: admin_update_org_put
+      tags: ["Settings & administration"]
+      summary: "Update org"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/settings/organization/delete":
+    post:
+      operationId: admin_delete_org_post
+      tags: ["Settings & administration"]
+      summary: "Delete org"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/settings/plan":
+    post:
+      operationId: admin_change_plan_post
+      tags: ["Settings & administration"]
+      summary: "Change plan"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/settings/plans":
+    get:
+      operationId: admin_plans_get
+      tags: ["Settings & administration"]
+      summary: "Plans"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/settings/usage":
+    get:
+      operationId: admin_usage_get
+      tags: ["Settings & administration"]
+      summary: "Usage"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/tasks":
+    get:
+      operationId: automation_list_tasks_get
+      tags: ["Forms & workflows"]
+      summary: "List tasks"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/templates":
+    get:
+      operationId: documents_templates_get
+      tags: ["Documents"]
+      summary: "Templates"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: documents_create_template_post
+      tags: ["Documents"]
+      summary: "Create template"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/templates/{id}":
+    get:
+      operationId: documents_get_template_get
+      tags: ["Documents"]
+      summary: "Get template"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    put:
+      operationId: documents_update_template_put
+      tags: ["Documents"]
+      summary: "Update template"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/webhook-endpoints":
+    get:
+      operationId: integrations_list_hooks_get
+      tags: ["Integrations"]
+      summary: "List hooks"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: integrations_create_hook_post
+      tags: ["Integrations"]
+      summary: "Create hook"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object", "required": ["url"], "properties": {"url": {"type": "string", "format": "uri"}, "events": {"type": "array", "items": {"type": "string"}}}}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/webhook-endpoints/{id}":
+    delete:
+      operationId: integrations_delete_hook_delete
+      tags: ["Integrations"]
+      summary: "Delete hook"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/webhooks/payments/{provider}":
+    post:
+      operationId: payments_webhook_post
+      tags: ["Payments"]
+      summary: "Webhook"
+      security: []
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/workflow-runs/{id}/retry":
+    post:
+      operationId: automation_retry_run_post
+      tags: ["Forms & workflows"]
+      summary: "Retry run"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/workflows":
+    get:
+      operationId: automation_list_wf_get
+      tags: ["Forms & workflows"]
+      summary: "List wf"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: automation_create_wf_post
+      tags: ["Forms & workflows"]
+      summary: "Create wf"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/workflows/catalog":
+    get:
+      operationId: automation_catalog_get
+      tags: ["Forms & workflows"]
+      summary: "Catalog"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/workflows/{id}":
+    get:
+      operationId: automation_get_wf_get
+      tags: ["Forms & workflows"]
+      summary: "Get wf"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    put:
+      operationId: automation_update_wf_put
+      tags: ["Forms & workflows"]
+      summary: "Update wf"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/workflows/{id}/runs":
+    get:
+      operationId: automation_runs_get
+      tags: ["Forms & workflows"]
+      summary: "Runs"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/workflows/{id}/test":
+    post:
+      operationId: automation_test_wf_post
+      tags: ["Forms & workflows"]
+      summary: "Test wf"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  "/workspaces":
+    get:
+      operationId: identity_list_workspaces_get
+      tags: ["Identity & access"]
+      summary: "List workspaces"
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object}}}}
+        '204': {description: No content}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: identity_create_workspace_post
+      tags: ["Identity & access"]
+      summary: "Create workspace"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer, description: 'API key wd_live_…'}
+    cookie: {type: apiKey, in: cookie, name: wd_session}
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+  schemas:
+    Error: {"type": "object", "properties": {"error": {"type": "string"}, "message": {"type": "string"}}}
+    ProseMirrorDoc: {"type": "object", "required": ["type"], "properties": {"type": {"const": "doc"}, "content": {"type": "array", "items": {"type": "object"}}}, "description": "Tiptap/ProseMirror JSON. Custom nodes: signatureField, pricingTable, pageBreak, paymentBlock, formField, video, columns, conditional, variable"}
+    Recipient: {"type": "object", "required": ["name", "email"], "properties": {"name": {"type": "string"}, "email": {"type": "string"}, "role": {"type": "string", "enum": ["signer", "approver", "viewer"]}, "signing_order": {"type": "integer"}, "auth_method": {"type": "string", "enum": ["email_link", "email_otp", "access_code"]}, "access_code": {"type": "string"}, "deadline": {"type": "string", "format": "date-time"}, "fields": {"type": "array", "items": {"type": "object", "properties": {"kind": {"type": "string", "enum": ["signature", "initials", "date", "text", "checkbox", "dropdown", "attachment"]}, "label": {"type": "string"}, "required": {"type": "boolean"}, "options": {"type": "array", "items": {"type": "string"}}}}}}}
+    QuoteInput: {"type": "object", "required": ["items"], "properties": {"company_id": {"type": "string"}, "contact_id": {"type": "string"}, "currency": {"type": "string", "default": "EUR"}, "term_months": {"type": "integer"}, "price_book_id": {"type": "string"}, "tax_mode": {"type": "string", "enum": ["exclusive", "inclusive"]}, "annual_uplift_pct": {"type": "string"}, "quote_discount": {"type": "object", "properties": {"percent": {"type": "string"}, "fixed": {"type": "string"}}}, "items": {"type": "array", "items": {"type": "object", "required": ["sku", "quantity"], "properties": {"sku": {"type": "string"}, "quantity": {"type": "string"}, "discount": {"type": "object"}, "optional": {"type": "boolean"}}}}}}

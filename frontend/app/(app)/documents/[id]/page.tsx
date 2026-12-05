@@ -1,0 +1,167 @@
+"use client";
+import { use, useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Send, Download, Copy, History, MessageSquare, Users, Settings2, Braces, ShieldCheck, CheckCircle2, AlertTriangle, GripVertical, Lock, Eye, Ban, Bell, Stamp } from "lucide-react";
+import { api, ago, fmtDateTime } from "@/lib/api";
+import { useApi, Status, useToast, Modal, Field, ErrorBox } from "@/components/ui";
+import { DocEditor, BLOCKS, EditorHandle } from "@/components/Editor";
+
+export default function DocumentPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params); const router = useRouter(); const toast = useToast();
+  const { data: doc, error, reload, setData } = useApi<any>(`/documents/${id}`);
+  const [tab, setTab] = useState("vars"); const [saving, setSaving] = useState<"idle" | "saving" | "saved" | "conflict">("idle");
+  const [modal, setModal] = useState<string | null>(null); const [recovery, setRecovery] = useState<any>(null);
+  const ed = useRef<EditorHandle>(null); const rev = useRef<number>(0); const pending = useRef<any>(null); const timer = useRef<any>(null); const title = useRef<string>("");
+  useEffect(() => { if (doc) { rev.current = doc.revision; title.current = doc.title;
+    const local = localStorage.getItem(`wd-draft-${id}`); if (local) { const l = JSON.parse(local); if (l.revision === doc.revision && JSON.stringify(l.content) !== JSON.stringify(doc.content) && doc.editable) setRecovery(l); else localStorage.removeItem(`wd-draft-${id}`); } } }, [doc?.id]);
+  const flush = useCallback(async () => { if (!pending.current) return; const body = { ...pending.current, base_revision: rev.current, checkpoint: false }; pending.current = null; setSaving("saving");
+    try { const r: any = await api(`/documents/${id}`, { method: "PUT", body }); rev.current = r.revision; localStorage.removeItem(`wd-draft-${id}`); setSaving("saved"); }
+    catch (e: any) { if (e.status === 409) { setSaving("conflict"); toast(e.message, true); } else { setSaving("idle"); toast("Autosave failed — your changes are kept locally.", true); } } }, [id]);
+  const queue = (patch: any) => { if (!doc?.editable && !("title" in patch && doc?.status === "draft")) return; pending.current = { ...(pending.current || {}), ...patch }; if (patch.content) localStorage.setItem(`wd-draft-${id}`, JSON.stringify({ revision: rev.current, content: patch.content, at: Date.now() })); clearTimeout(timer.current); timer.current = setTimeout(flush, 1100); };
+  const checkpoint = async () => { await flush(); const c = ed.current?.editor?.getJSON(); const r: any = await api(`/documents/${id}`, { method: "PUT", body: { content: c, base_revision: rev.current, checkpoint: true } }); rev.current = r.revision; toast(`Version ${r.revision} saved`); };
+  useEffect(() => { const k = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key === "s") { e.preventDefault(); checkpoint(); } }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); });
+  useEffect(() => { const b = (e: BeforeUnloadEvent) => { if (pending.current) { flush(); e.preventDefault(); } }; window.addEventListener("beforeunload", b); return () => window.removeEventListener("beforeunload", b); }, [flush]);
+  if (error) return <div className="page"><ErrorBox msg={error} /></div>;
+  if (!doc) return <div className="page"><div className="skeleton" style={{ width: 300, height: 22 }} /></div>;
+  const editable = doc.editable; const page = doc.page_settings || {};
+  const act = async (fn: () => Promise<any>, msg: string) => { try { await flush(); await fn(); toast(msg); reload(); } catch (e: any) { toast(e.message, true); } };
+  return <div>
+    <div className="row" style={{ padding: "10px 18px", borderBottom: "1px solid var(--line)", background: "var(--surface)", gap: 10 }}>
+      <input className="input" style={{ maxWidth: 420, fontWeight: 600, fontSize: 15, border: "1px solid transparent", background: "transparent" }} defaultValue={doc.title} disabled={!editable && doc.status !== "draft"} aria-label="Document title"
+        onChange={e => { title.current = e.target.value; queue({ title: e.target.value }); }} />
+      <Status s={doc.status} />{!editable && <span className="badge plain b-brass"><Lock size={11} /> Locked — {doc.status === "draft" ? "read only" : "frozen for signing"}</span>}
+      <span className="small faint">{saving === "saving" ? "Saving…" : saving === "saved" ? "All changes saved" : saving === "conflict" ? "Conflict — reload" : `Revision ${doc.revision}`}</span>
+      <div className="row" style={{ marginLeft: "auto" }}>
+        {doc.status === "draft" && <button className="btn sm" onClick={() => act(() => api(`/documents/${id}/request-approval`, { body: {} }), "Approval requested")}><Stamp /> Request approval</button>}
+        {doc.status === "awaiting_approval" && <><button className="btn sm" onClick={() => act(() => api(`/documents/${id}/approval-decision`, { body: { decision: "rejected" } }), "Sent back to draft")}>Reject</button><button className="btn sm primary" onClick={() => act(() => api(`/documents/${id}/approval-decision`, { body: { decision: "approved" } }), "Approved")}>Approve</button></>}
+        {["sent", "viewed", "partially_signed"].includes(doc.status) && <><button className="btn sm" onClick={() => act(() => api(`/documents/${id}/remind`, { body: {} }), "Reminders sent")}><Bell /> Remind</button><button className="btn sm danger" onClick={() => act(() => api(`/documents/${id}/transition`, { body: { to: "voided" } }), "Document voided")}><Ban /> Void</button></>}
+        {doc.status === "completed" && <button className="btn sm" onClick={() => setModal("verify")}><ShieldCheck /> Verify integrity</button>}
+        <button className="btn sm" onClick={async () => { const d: any = await api(`/documents/${id}/duplicate`, { body: {} }); router.push(`/documents/${d.id}`); }}><Copy /> Duplicate</button>
+        <a className="btn sm" href={`/api/v1/documents/${id}/export.pdf`} onClick={() => flush()}><Download /> PDF</a>
+        <button className="btn sm" onClick={() => window.open(`/api/v1/documents/${id}/export.html`, "_blank")}><Eye /> Preview</button>
+        {(doc.status === "draft" || doc.status === "approved") && <button className="btn sm primary" onClick={() => { flush(); setModal("send"); }}><Send /> Send for signature</button>}
+      </div>
+    </div>
+    {recovery && <div className="notice row" style={{ borderRadius: 0 }}><AlertTriangle size={14} /> Unsaved changes from {ago(new Date(recovery.at).toISOString())} were recovered from this browser.
+      <button className="btn sm" onClick={() => { ed.current?.editor?.commands.setContent(recovery.content); queue({ content: recovery.content }); setRecovery(null); }}>Restore</button><button className="btn sm ghost" onClick={() => { localStorage.removeItem(`wd-draft-${id}`); setRecovery(null); }}>Discard</button></div>}
+    <div className="editor-layout">
+      <aside className="editor-rail">
+        <div className="nav-section" style={{ paddingTop: 0 }}>Blocks</div>
+        {BLOCKS.map(b => <div key={b.key} className="block-tile" draggable={editable} onDragStart={e => e.dataTransfer.setData("application/x-wigmore-block", b.key)} onClick={() => editable && ed.current?.insert(b.content)} role="button" tabIndex={0}><GripVertical />{b.label}</div>)}
+        <LibraryBlocks editable={editable} onInsert={c => ed.current?.insert(c)} />
+      </aside>
+      <main className="editor-canvas">
+        <DocEditor ref={ed} content={doc.content} editable={editable} pageSize={page.size || "A4"} margin={page.margin_mm ?? 20} bg={page.background}
+          onChange={c => queue({ content: c })} />
+      </main>
+      <aside className="editor-side">
+        <div className="seg mb-16" style={{ width: "100%" }}>{[["vars", <Braces key="v" size={14} />, "Fields"], ["people", <Users key="p" size={14} />, "Signers"], ["page", <Settings2 key="s" size={14} />, "Page"], ["chat", <MessageSquare key="c" size={14} />, "Comments"], ["hist", <History key="h" size={14} />, "History"]].map(([k, icon, l]) =>
+          <button key={k as string} className={tab === k ? "on" : ""} style={{ flex: 1, padding: 0 }} title={l as string} aria-label={l as string} onClick={() => setTab(k as string)}>{icon}</button>)}</div>
+        {tab === "vars" && <VariablesPanel doc={doc} editable={editable} onSave={v => { setData({ ...doc, variables: v }); queue({ variables: v }); }} />}
+        {tab === "people" && <RecipientsPanel doc={doc} reload={reload} />}
+        {tab === "page" && <PagePanel doc={doc} editable={editable} onChange={p => { setData({ ...doc, page_settings: p }); queue({ page_settings: p }); }} onMeta={m => queue(m)} />}
+        {tab === "chat" && <CommentsPanel id={id} />}
+        {tab === "hist" && <HistoryPanel id={id} editable={editable} onRestore={() => { reload(); }} />}
+      </aside>
+    </div>
+    {modal === "send" && <SendModal doc={doc} onClose={() => setModal(null)} onSent={() => { setModal(null); reload(); }} />}
+    {modal === "verify" && <VerifyModal id={id} onClose={() => setModal(null)} />}
+  </div>;
+}
+
+function LibraryBlocks({ editable, onInsert }: { editable: boolean; onInsert: (c: any) => void }) {
+  const { data } = useApi<any[]>("/content-blocks");
+  if (!data || data.length === 0) return null;
+  return <><div className="nav-section">Content library</div>{data.map(b => <div key={b.id} className="block-tile" onClick={() => editable && onInsert(b.content.content)} role="button" tabIndex={0}>{b.approved ? <CheckCircle2 color="var(--ok)" /> : <AlertTriangle />}<span className="ellipsis">{b.name}</span></div>)}</>;
+}
+
+function VariablesPanel({ doc, editable, onSave }: { doc: any; editable: boolean; onSave: (v: any) => void }) {
+  const [v, setV] = useState<any>(doc.variables || {}); const keys = Array.from(new Set([...(doc.detected_variables || []), ...Object.keys(v)]));
+  return <div><div className="panel-title mb-8">Merge fields</div><p className="small muted" style={{ marginTop: 0 }}>Values replace {"{{field}}"} placeholders in the preview, PDF and signing view.</p>
+    {keys.length === 0 && <div className="small faint">No merge fields in this document. Type {"{{client.company}}"} or insert a merge field block.</div>}
+    {keys.map(k => <Field key={k} label={k}><input className="input" disabled={!editable} value={v[k] ?? ""} onChange={e => setV({ ...v, [k]: e.target.value })} onBlur={() => onSave(v)} /></Field>)}
+    {editable && <button className="btn sm" onClick={() => { const k = prompt("Field name (e.g. project.goal)"); if (k) { const n = { ...v, [k]: "" }; setV(n); onSave(n); } }}>Add field</button>}</div>;
+}
+
+function RecipientsPanel({ doc, reload }: { doc: any; reload: () => void }) {
+  const toast = useToast(); const locked = !["draft", "approved", "awaiting_approval"].includes(doc.status);
+  const [rows, setRows] = useState<any[]>(doc.recipients?.length ? doc.recipients : [{ name: "", email: "", role: "signer", signing_order: 1, auth_method: "email_link" }]);
+  const [mode, setMode] = useState(doc.signing_mode);
+  const save = async () => { try { await api(`/documents/${doc.id}/recipients`, { body: { signing_mode: mode, recipients: rows.map((r, i) => ({ ...r, signing_order: mode === "parallel" ? 1 : (r.signing_order || i + 1) })) } }); toast("Recipients saved"); reload(); } catch (e: any) { toast(e.message, true); } };
+  return <div><div className="row between mb-8"><span className="panel-title">Recipients</span>{!locked && <div className="seg"><button className={mode === "sequential" ? "on" : ""} onClick={() => setMode("sequential")}>In order</button><button className={mode === "parallel" ? "on" : ""} onClick={() => setMode("parallel")}>Any order</button></div>}</div>
+    {rows.map((r, i) => <div key={i} className="panel panel-body mb-8" style={{ padding: 10 }}>
+      {locked ? <div className="row between"><div><div style={{ fontWeight: 500 }}>{r.signing_order}. {r.name}</div><div className="tiny muted">{r.email} · {r.auth_method}</div>{r.decline_reason && <div className="tiny" style={{ color: "var(--bad)" }}>“{r.decline_reason}”</div>}</div><Status s={r.status} /></div> : <>
+        <input className="input mb-8" placeholder="Full name" value={r.name} onChange={e => setRows(rows.map((x, j) => j === i ? { ...x, name: e.target.value } : x))} />
+        <input className="input mb-8" placeholder="email@company.com" value={r.email} onChange={e => setRows(rows.map((x, j) => j === i ? { ...x, email: e.target.value } : x))} />
+        <div className="row"><select className="select" value={r.role} onChange={e => setRows(rows.map((x, j) => j === i ? { ...x, role: e.target.value } : x))}><option value="signer">Signer</option><option value="approver">Approver</option><option value="viewer">Viewer</option><option value="cc">CC</option></select>
+          <select className="select" value={r.auth_method} onChange={e => setRows(rows.map((x, j) => j === i ? { ...x, auth_method: e.target.value } : x))}><option value="email_link">Email link</option><option value="email_otp">Email code (OTP)</option><option value="access_code">Access code</option></select></div>
+        {r.auth_method === "access_code" && <input className="input mt-8" placeholder="Access code to share separately" value={r.access_code || ""} onChange={e => setRows(rows.map((x, j) => j === i ? { ...x, access_code: e.target.value } : x))} />}
+        <button className="btn sm ghost danger mt-8" onClick={() => setRows(rows.filter((_, j) => j !== i))}>Remove</button></>}
+    </div>)}
+    {!locked && <div className="row"><button className="btn sm" onClick={() => setRows([...rows, { name: "", email: "", role: "signer", signing_order: rows.length + 1, auth_method: "email_link" }])}>Add recipient</button><button className="btn sm primary" onClick={save}>Save</button></div>}
+  </div>;
+}
+
+function PagePanel({ doc, editable, onChange, onMeta }: { doc: any; editable: boolean; onChange: (p: any) => void; onMeta: (m: any) => void }) {
+  const p = doc.page_settings || {}; const set = (k: string, v: any) => onChange({ ...p, [k]: v });
+  return <div><div className="panel-title mb-8">Page setup</div>
+    <Field label="Size"><select className="select" disabled={!editable} value={p.size || "A4"} onChange={e => set("size", e.target.value)}><option>A4</option><option>Letter</option><option value="custom">Custom</option></select></Field>
+    {p.size === "custom" && <div className="row"><Field label="Width (mm)"><input className="input" type="number" value={p.width_mm || 210} onChange={e => set("width_mm", +e.target.value)} /></Field><Field label="Height (mm)"><input className="input" type="number" value={p.height_mm || 297} onChange={e => set("height_mm", +e.target.value)} /></Field></div>}
+    <Field label="Margins (mm)"><input className="input" type="number" disabled={!editable} value={p.margin_mm ?? 20} onChange={e => set("margin_mm", +e.target.value)} /></Field>
+    <Field label="Background"><input type="color" disabled={!editable} value={p.background || "#ffffff"} onChange={e => set("background", e.target.value)} /></Field>
+    <div className="divider" /><div className="panel-title mb-8">Signing</div>
+    <Field label="Signature level" hint="SES by default. QES requires a configured Qualified Trust Service Provider."><select className="select" disabled={!editable} defaultValue={doc.signature_level} onChange={e => onMeta({ signature_level: e.target.value })}><option value="SES">Simple electronic signature (SES)</option><option value="AES">Advanced-grade controls (AES)</option><option value="QES">Qualified (QES) — needs QTSP</option></select></Field>
+    <Field label="Expires"><input className="input" type="date" disabled={!editable} defaultValue={doc.expires_at?.slice(0, 10)} onChange={e => onMeta({ expires_at: new Date(e.target.value).toISOString() })} /></Field>
+    <Field label="Tags" hint="Comma separated"><input className="input" defaultValue={(doc.tags || []).join(", ")} onBlur={e => onMeta({ tags: e.target.value.split(",").map(s => s.trim()).filter(Boolean) })} /></Field>
+  </div>;
+}
+
+function CommentsPanel({ id }: { id: string }) {
+  const { data, reload } = useApi<any[]>(`/documents/${id}/comments`); const [body, setBody] = useState(""); const [reply, setReply] = useState<string | null>(null);
+  const post = async () => { if (!body.trim()) return; await api(`/documents/${id}/comments`, { body: { body, parent_id: reply } }); setBody(""); setReply(null); reload(); };
+  const roots = (data || []).filter(c => !c.parent_id);
+  return <div><div className="panel-title mb-8">Comments</div>
+    {roots.length === 0 && <div className="small faint mb-8">No comments yet. Mention a teammate with @email.</div>}
+    {roots.map(c => <div key={c.id} className="panel panel-body mb-8" style={{ padding: 10, opacity: c.resolved ? .55 : 1 }}>
+      <div className="row between"><strong className="small">{c.author_label}</strong><span className="tiny faint">{ago(c.created_at)}</span></div><div className="small" style={{ whiteSpace: "pre-wrap" }}>{c.body}</div>
+      {(data || []).filter(r => r.parent_id === c.id).map(r => <div key={r.id} style={{ borderLeft: "2px solid var(--line)", paddingLeft: 8, marginTop: 6 }}><strong className="tiny">{r.author_label}</strong><div className="small">{r.body}</div></div>)}
+      <div className="row mt-8"><button className="btn sm ghost" onClick={() => setReply(c.id)}>Reply</button><button className="btn sm ghost" onClick={async () => { await api(`/documents/${id}/comments/${c.id}/resolve`, { body: {} }); reload(); }}>{c.resolved ? "Reopen" : "Resolve"}</button></div></div>)}
+    {reply && <div className="tiny muted mb-8">Replying… <button className="btn sm ghost" onClick={() => setReply(null)}>cancel</button></div>}
+    <textarea className="textarea" placeholder="Write a comment… use @name@company.com to mention" value={body} onChange={e => setBody(e.target.value)} /><button className="btn sm primary mt-8" onClick={post}>Comment</button></div>;
+}
+
+function HistoryPanel({ id, editable, onRestore }: { id: string; editable: boolean; onRestore: () => void }) {
+  const { data: versions } = useApi<any[]>(`/documents/${id}/versions`); const { data: acts } = useApi<any[]>(`/documents/${id}/activity`); const [diff, setDiff] = useState<any>(null); const toast = useToast();
+  return <div><div className="panel-title mb-8">Versions</div>
+    {(versions || []).map(v => <div key={v.revision} className="row between small" style={{ padding: "5px 0", borderBottom: "1px solid var(--line)" }}><div><strong>v{v.revision}</strong> {v.immutable && <Lock size={11} />} <span className="muted">{v.author}</span><div className="tiny faint">{fmtDateTime(v.created_at)}</div></div>
+      <div className="row gap-4"><button className="btn sm ghost" onClick={async () => setDiff(await api(`/documents/${id}/diff?from=${v.revision}`))}>Compare</button>{editable && <button className="btn sm ghost" onClick={async () => { await api(`/documents/${id}/versions/${v.revision}/restore`, { body: {} }); toast(`Restored v${v.revision}`); onRestore(); }}>Restore</button>}</div></div>)}
+    <div className="panel-title mt-16 mb-8">Activity</div>
+    <div className="timeline">{(acts || []).slice(0, 30).map(a => <div key={a.id} className="tl-item small"><div style={{ fontWeight: 500 }}>{a.action.replace(/[._]/g, " ")}</div><div className="tiny muted">{a.actor.split("<")[1]?.replace(">", "") || a.actor} · {fmtDateTime(a.created_at)}</div><div className="tiny faint mono">#{a.hash.slice(0, 10)}</div></div>)}</div>
+    {diff && <Modal title={`Changes since v${diff.from}`} wide onClose={() => setDiff(null)}><div className="small muted mb-8">+{diff.added} added · −{diff.removed} removed</div>
+      <div className="mono" style={{ fontSize: 12 }}>{diff.lines.map((l: any, i: number) => <div key={i} style={{ background: l.op === "added" ? "var(--ok-soft)" : l.op === "removed" ? "var(--bad-soft)" : "transparent", padding: "1px 6px", whiteSpace: "pre-wrap" }}>{l.op === "added" ? "+ " : l.op === "removed" ? "− " : "  "}{l.text}</div>)}</div></Modal>}
+  </div>;
+}
+
+function SendModal({ doc, onClose, onSent }: { doc: any; onClose: () => void; onSent: () => void }) {
+  const [msg, setMsg] = useState(`Hi,\n\nPlease review and sign “${doc.title}”.\n\nThank you.`); const [days, setDays] = useState(30); const [res, setRes] = useState<any>(null); const [err, setErr] = useState<string | null>(null);
+  const send = async () => { try { setRes(await api(`/documents/${doc.id}/send`, { body: { message: msg, expires_in_days: days } })); } catch (e: any) { setErr(e.message); } };
+  return <Modal title="Send for signature" onClose={res ? onSent : onClose} footer={res ? <button className="btn primary" onClick={onSent}>Done</button> : <><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" onClick={send}><Send size={14} /> Send</button></>}>
+    {res ? <div><div className="row mb-8" style={{ color: "var(--ok)" }}><CheckCircle2 size={16} /> <strong>Sent. The exact revision {res.frozen_revision} is now frozen.</strong></div><div className="small muted mb-8">Document SHA-256</div><div className="mono small mb-16" style={{ wordBreak: "break-all" }}>{res.document_hash}</div>
+      {res.links.map((l: any) => <div key={l.email} className="small mb-8"><strong>{l.email}</strong><div className="mono tiny" style={{ wordBreak: "break-all" }}><a href={l.url} target="_blank" style={{ color: "var(--accent)" }}>{l.url}</a></div></div>)}<div className="hint">Links were also emailed. In development, see Settings → Mailbox.</div></div> : <>
+      {err && <div className="error-box mb-16">{err}</div>}
+      <div className="small muted mb-16">{doc.recipients.length} recipient(s) · {doc.signing_mode === "sequential" ? "in signing order" : "in any order"} · {doc.signature_level}</div>
+      {doc.recipients.length === 0 && <div className="notice mb-16">Add recipients in the Signers tab first.</div>}
+      <Field label="Message"><textarea className="textarea" rows={5} value={msg} onChange={e => setMsg(e.target.value)} /></Field>
+      <Field label="Expires after (days)"><input className="input" type="number" value={days} onChange={e => setDays(+e.target.value)} /></Field></>}
+  </Modal>;
+}
+
+function VerifyModal({ id, onClose }: { id: string; onClose: () => void }) {
+  const { data } = useApi<any>(`/documents/${id}/verify`); const { data: cert } = useApi<any>(`/documents/${id}/certificate`);
+  return <Modal title="Integrity & evidence" wide onClose={onClose}>{!data ? "Checking…" : <>
+    <div className="row mb-16" style={{ color: data.valid ? "var(--ok)" : "var(--bad)" }}>{data.valid ? <CheckCircle2 /> : <AlertTriangle />}<strong>{data.valid ? "All integrity checks passed" : "Integrity check failed"}</strong></div>
+    {data.checks.map((c: any, i: number) => <div key={i} className="row small mb-8">{c.ok ? <CheckCircle2 size={14} color="var(--ok)" /> : <AlertTriangle size={14} color="var(--bad)" />}{c.check}{c.events && <span className="faint">({c.events} events)</span>}</div>)}
+    {cert && <><div className="divider" /><div className="small muted">Signed revision {cert.document.frozen_revision} · SHA-256</div><div className="mono tiny mb-16" style={{ wordBreak: "break-all" }}>{cert.document.document_hash}</div>
+      <table className="t"><thead><tr><th>Signer</th><th>Auth</th><th>Method</th><th>Signed</th></tr></thead><tbody>{cert.recipients.map((r: any) => <tr key={r.email}><td>{r.name}<div className="tiny muted">{r.email}</div></td><td className="small">{r.auth_method}</td><td className="small">{r.signature_method || "—"}</td><td className="small">{fmtDateTime(r.signed_at)}</td></tr>)}</tbody></table></>}
+  </>}</Modal>;
+}

@@ -1,0 +1,5 @@
+minimumReleaseAgeExclude:
+  - lucide-react@1.87.0
+onlyBuiltDependencies:
+  - sharp
+ignoredBuiltDependencies: []

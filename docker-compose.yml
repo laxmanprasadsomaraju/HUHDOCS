@@ -1,0 +1,53 @@
+# Wigmore Doc — local development / single-host stack.
+# docker compose up --build   →  web http://localhost:3000 · api http://localhost:8080
+# Gotenberg is optional (PDF rendering falls back to the built-in renderer when GOTENBERG_URL is empty).
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment: { POSTGRES_USER: wigmore, POSTGRES_PASSWORD: wigmore, POSTGRES_DB: wigmore }
+    volumes: [pgdata:/var/lib/postgresql/data]
+    ports: ["5432:5432"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U wigmore"], interval: 5s, retries: 20 }
+  # Not used by this build: jobs run on a Postgres SKIP LOCKED queue. Kept for the planned Redis adapter.
+  redis:
+    image: valkey/valkey:8-alpine
+    ports: ["6379:6379"]
+    profiles: ["redis"]
+  # Not used by this build: files are stored on the local volume. Kept for the planned S3/R2 adapter.
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment: { MINIO_ROOT_USER: wigmore, MINIO_ROOT_PASSWORD: wigmore-dev-secret }
+    ports: ["9000:9000", "9001:9001"]
+    volumes: [minio:/data]
+    profiles: ["s3"]
+  gotenberg:
+    image: gotenberg/gotenberg:8
+    # isolated renderer: no outbound network needed for HTML→PDF of inline content
+    command: ["gotenberg", "--chromium-disable-javascript=true", "--chromium-allow-list=file:///tmp/.*"]
+    ports: ["3001:3000"]
+  api:
+    build: { context: ./backend, dockerfile: Dockerfile }
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://wigmore:wigmore@postgres:5432/wigmore
+      GOTENBERG_URL: http://gotenberg:3000
+      STORAGE_DIR: /data/storage
+      RUN_WORKER: "false"   # the separate worker service processes jobs
+    volumes: [storage:/data/storage]
+    depends_on: { postgres: { condition: service_healthy } }
+    ports: ["8080:8080"]
+    command: ["sh", "-c", "wigmore-api migrate && wigmore-api serve"]
+  worker:
+    build: { context: ./backend, dockerfile: Dockerfile }
+    env_file: .env
+    environment: { DATABASE_URL: "postgres://wigmore:wigmore@postgres:5432/wigmore", STORAGE_DIR: /data/storage, GOTENBERG_URL: "http://gotenberg:3000" }
+    volumes: [storage:/data/storage]
+    depends_on: [api]
+    command: ["wigmore-api", "worker"]
+  web:
+    build: { context: ./frontend, dockerfile: Dockerfile }
+    environment: { API_URL: "http://api:8080" }
+    depends_on: [api]
+    ports: ["3000:3000"]
+volumes: { pgdata: {}, storage: {}, minio: {} }

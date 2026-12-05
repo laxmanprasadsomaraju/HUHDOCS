@@ -1,0 +1,21 @@
+{
+  "checks": [
+    {
+      "check": "frozen revision content matches recorded hash",
+      "ok": true
+    },
+    {
+      "check": "signed PDF matches recorded SHA-256",
+      "ok": true
+    },
+    {
+      "check": "organisation audit chain intact",
+      "events": 42,
+      "first_invalid_event": null,
+      "ok": true
+    }
+  ],
+  "locked": true,
+  "status": "completed",
+  "valid": true
+}

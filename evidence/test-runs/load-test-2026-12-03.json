@@ -1,0 +1,147 @@
+{
+  "started": "2026-12-03T12:33:37Z",
+  "base": "http://localhost:8090",
+  "single_user": {
+    "documents list (page 1, 50 rows)": {
+      "p50_ms": 55.8,
+      "p95_ms": 62.9,
+      "max_ms": 66.8,
+      "status": [
+        200
+      ]
+    },
+    "documents full-text search": {
+      "p50_ms": 75.1,
+      "p95_ms": 77.4,
+      "max_ms": 79.8,
+      "status": [
+        200
+      ]
+    },
+    "documents filter status=completed": {
+      "p50_ms": 42.2,
+      "p95_ms": 43.5,
+      "max_ms": 52.9,
+      "status": [
+        200
+      ]
+    },
+    "document detail": {
+      "p50_ms": 3.9,
+      "p95_ms": 4.8,
+      "max_ms": 5.0,
+      "status": [
+        200
+      ]
+    },
+    "contacts search (ILIKE)": {
+      "p50_ms": 25.2,
+      "p95_ms": 27.4,
+      "max_ms": 30.3,
+      "status": [
+        200
+      ]
+    },
+    "global search": {
+      "p50_ms": 13.8,
+      "p95_ms": 14.2,
+      "max_ms": 14.3,
+      "status": [
+        200
+      ]
+    },
+    "home dashboard": {
+      "p50_ms": 28.9,
+      "p95_ms": 29.4,
+      "max_ms": 29.5,
+      "status": [
+        200
+      ]
+    },
+    "KPI catalogue + values": {
+      "p50_ms": 1303.7,
+      "p95_ms": 1537.6,
+      "max_ms": 1537.8,
+      "status": [
+        200
+      ]
+    },
+    "report: documents by status (100k rows)": {
+      "p50_ms": 34.1,
+      "p95_ms": 39.2,
+      "max_ms": 40.5,
+      "status": [
+        200
+      ]
+    },
+    "report: events by kind (1M rows)": {
+      "p50_ms": 582.2,
+      "p95_ms": 894.8,
+      "max_ms": 895.7,
+      "status": [
+        200
+      ]
+    },
+    "report: events by day, last 30 days": {
+      "p50_ms": 82.2,
+      "p95_ms": 85.2,
+      "max_ms": 86.9,
+      "status": [
+        200
+      ]
+    }
+  },
+  "concurrency": [
+    {
+      "virtual_users": 1,
+      "duration_s": 15.0,
+      "requests": 404,
+      "rps": 26.9,
+      "p50_ms": 29.5,
+      "p95_ms": 87.8,
+      "p99_ms": 89.6,
+      "errors": 0
+    },
+    {
+      "virtual_users": 10,
+      "duration_s": 15.2,
+      "requests": 664,
+      "rps": 43.7,
+      "p50_ms": 201.1,
+      "p95_ms": 448.0,
+      "p99_ms": 556.0,
+      "errors": 0
+    },
+    {
+      "virtual_users": 25,
+      "duration_s": 15.5,
+      "requests": 716,
+      "rps": 46.3,
+      "p50_ms": 475.9,
+      "p95_ms": 858.3,
+      "p99_ms": 1008.5,
+      "errors": 0
+    },
+    {
+      "virtual_users": 50,
+      "duration_s": 16.0,
+      "requests": 748,
+      "rps": 46.7,
+      "p50_ms": 969.8,
+      "p95_ms": 1535.1,
+      "p99_ms": 1713.7,
+      "errors": 0
+    }
+  ],
+  "writes": {
+    "virtual_users": 50,
+    "requests": 500,
+    "created": 500,
+    "unique_ids": 500,
+    "errors": 0,
+    "duration_s": 9.55,
+    "rps": 52.4,
+    "p50_ms": 923.8,
+    "p95_ms": 1185.0
+  }
+}

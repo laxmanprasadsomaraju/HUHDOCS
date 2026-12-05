@@ -1,0 +1,10 @@
+{
+  "name": "wigmore-doc-mcp",
+  "version": "0.1.0",
+  "description": "MCP server exposing Wigmore Doc to Claude and other MCP clients",
+  "type": "module",
+  "bin": { "wigmore-doc-mcp": "index.mjs" },
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node test.mjs" },
+  "license": "UNLICENSED"
+}

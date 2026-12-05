@@ -1,0 +1,13 @@
+node_modules/
+.next/
+target/
+storage/
+.env
+.env.*
+!.env.example
+frontend/e2e/.auth/
+frontend/test-results/
+frontend/playwright-report/
+.runtime/
+*.log.tmp
+backups/

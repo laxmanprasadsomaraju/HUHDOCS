@@ -1,0 +1,11 @@
+Backup/restore drill — 2026-12-03 12:22 UTC (scripts/backup.sh + scripts/restore.sh)
+Source DB: wigmore (dev, seeded)    Target DB: wigmore_restore (newly created, empty)
+Backup: db.dump 193,738 bytes (pg_dump custom format); storage.tar.gz 3,584 bytes; MANIFEST.sha256 verified OK on restore.
+Row counts after restore (source | restored):
+  documents     16 | 16
+  audit_events 101 | 101
+  contacts       6 | 6
+  quotes         6 | 6
+  md5 of ordered audit hash chain: 224f68f5b3b0539aa290b64698a73718 | 224f68f5b3b0539aa290b64698a73718
+Storage directory diff: identical
+Limitations: small dataset; no point-in-time recovery (WAL archiving) configured; restore of a single tenant is not supported (whole-database restore only).

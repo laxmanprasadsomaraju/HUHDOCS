@@ -1,0 +1,349 @@
+   Compiling wigmore-api v0.1.0 (/workspace/work/wigmore-doc/backend)
+    Finished `test` profile [unoptimized] target(s) in 3.03s
+     Running unittests src/lib.rs (/tmp/wtarget/debug/build/wigmore-api/4dfb55690f7c33df/out/wigmore_api-4dfb55690f7c33df)
+
+running 180 tests
+test audit::tests::canonical_sorted ... ok
+test audit::tests::hash_changes_with_any_field ... ok
+test auth::tests::custom_perm ... ok
+test auth::tests::cookie_parse ... ok
+test auth::tests::ranks ... ok
+test auth::tests::readonly_api_key ... ok
+test auth::tests::roles ... ok
+test cpq::tests::approval_discount_threshold ... ok
+test cpq::tests::annual_billing_period ... ok
+test cpq::tests::approval_margin ... ok
+test cpq::tests::approval_value_threshold ... ok
+test cpq::tests::bankers_rounding ... ok
+test cpq::tests::dependency_missing ... ok
+test cpq::tests::dependency_on_unselected_optional_fails ... ok
+test cpq::tests::dependency_satisfied ... ok
+test cpq::tests::deterministic ... ok
+test cpq::tests::discount_precedence_line_then_quote ... ok
+test cpq::tests::flat_one_time ... ok
+test cpq::tests::effective_unit_price_tiered ... ok
+test cpq::tests::empty_quote ... ok
+test cpq::tests::fx_conversion ... ok
+test cpq::tests::fx_missing_rate ... ok
+test cpq::tests::invalid_discount_pct ... ok
+test cpq::tests::invalid_tax_rate ... ok
+test cpq::tests::json_roundtrip_input ... ok
+test cpq::tests::large_quantities ... ok
+test cpq::tests::line_fixed_discount_capped ... ok
+test cpq::tests::min_qty ... ok
+test cpq::tests::line_percent_discount ... ok
+test cpq::tests::margin ... ok
+test cpq::tests::max_qty ... ok
+test cpq::tests::multi_year_uplift ... ok
+test cpq::tests::multiple_tax_rates_breakdown ... ok
+test cpq::tests::money_serialises_as_string ... ok
+test cpq::tests::negative_qty ... ok
+test cpq::tests::no_approval_within_policy ... ok
+test cpq::tests::no_float_drift ... ok
+test cpq::tests::partial_year_term ... ok
+test cpq::tests::optional_unselected_excluded ... ok
+test cpq::tests::optional_selected_included ... ok
+test cpq::tests::proration ... ok
+test cpq::tests::recurring_mrr_arr_tcv ... ok
+test cpq::tests::quote_fixed_allocated_pro_rata ... ok
+test cpq::tests::quote_fixed_remainder_to_largest ... ok
+test cpq::tests::rounding_tax_half_even ... ok
+test cpq::tests::recurring_cost_over_term ... ok
+test cpq::tests::schedule_one_time_and_years ... ok
+test cpq::tests::short_term_acv_equals_tcv ... ok
+test cpq::tests::tiered_graduated ... ok
+test cpq::tests::tax_exclusive ... ok
+test cpq::tests::tax_inclusive ... ok
+test cpq::tests::tier_overflow_errors ... ok
+test cpq::tests::usage_is_estimate_not_in_tcv ... ok
+test lifecycle::tests::cannot_skip_to_completed_from_draft ... ok
+test lifecycle::tests::completed_is_final ... ok
+test cpq::tests::volume_pricing ... ok
+test cpq::tests::zero_term_rejected ... ok
+test lifecycle::tests::cannot_unsend ... ok
+test lifecycle::tests::declined_can_be_revised ... ok
+test lifecycle::tests::exhaustive_count ... ok
+test lifecycle::tests::voided_is_final ... ok
+test lifecycle::tests::editable_only_draft ... ok
+test lifecycle::tests::happy_path ... ok
+test lifecycle::tests::unknown_state ... ok
+test pdf::tests::escapes_parens ... ok
+test pdf::tests::explicit_page_break ... ok
+test pdf::tests::letter_size ... ok
+test pdf::tests::valid_header_trailer ... ok
+test pdf::tests::wrap_breaks_long_words ... ok
+test pdf::tests::wrap_respects_width ... ok
+test pdf::tests::xref_offsets_valid ... ok
+test pdf::tests::long_table_paginates ... ok
+test render::tests::conditional_included ... ok
+test render::tests::conditional_truthy ... ok
+test render::tests::extract_vars ... ok
+test render::tests::numeric_var ... ok
+test render::tests::missing_var_visible ... ok
+test render::tests::lists_and_tables ... ok
+test render::tests::page_sizes ... ok
+test render::tests::pricing_table ... ok
+test render::tests::signature_and_pagebreak ... ok
+test render::tests::substitutes ... ok
+test render::tests::title_escaped ... ok
+test render::tests::watermark ... ok
+test render::tests::xss_escaped_in_html ... ok
+test routes::ai::tests::fencing_neutralises ... ok
+test render::tests::signature_role_substituted_and_stamped ... ok
+test routes::ai::tests::nl_contracts ... ok
+test routes::ai::tests::nl_default ... ok
+test routes::ai::tests::nl_output_is_valid_report ... ok
+test routes::ai::tests::nl_rep ... ok
+test routes::ai::tests::nl_revenue_by_product ... ok
+test routes::automation::tests::conditional_hidden_not_required ... ok
+test pdf::tests::paginates_long_content ... ok
+test routes::ai::tests::summary_empty ... ok
+test routes::ai::tests::summary_picks_n ... ok
+test routes::automation::tests::conditional_visible_required ... ok
+test routes::automation::tests::required ... ok
+test routes::automation::tests::select_option ... ok
+test routes::automation::tests::email_check ... ok
+test routes::automation::tests::strips_unknown_fields ... ok
+test routes::automation::tests::wf_dangling ... ok
+test routes::automation::tests::wf_duplicate_ids ... ok
+test routes::automation::tests::wf_empty ... ok
+test routes::automation::tests::wf_unknown_type ... ok
+test routes::automation::tests::wf_valid ... ok
+test routes::automation::tests::valid_schema ... ok
+test routes::automation::tests::wf_ai_requires_auth ... ok
+test routes::contracts::tests::dates ... ok
+test routes::contracts::tests::empty_text ... ok
+test routes::contracts::tests::auto_renew ... ok
+test routes::contracts::tests::effective ... ok
+test routes::contracts::tests::months_add_clamps ... ok
+test routes::contracts::tests::excerpts_reference_source ... ok
+test routes::contracts::tests::explicit_expiry ... ok
+test routes::contracts::tests::risk_gdpr ... ok
+test routes::contracts::tests::risks ... ok
+test routes::contracts::tests::law ... ok
+test routes::contracts::tests::notice ... ok
+test routes::dealrooms::tests::viewer_token_roundtrip ... ok
+test routes::dealrooms::tests::viewer_token_tampered ... ok
+test routes::dealrooms::tests::viewer_token_wrong_room ... ok
+test routes::documents::tests::diff_basic ... ok
+test routes::documents::tests::diff_empty ... ok
+test routes::documents::tests::diff_identical ... ok
+test routes::documents::tests::docx_parses ... ok
+test routes::documents::tests::docx_rejects_garbage ... ok
+test routes::documents::tests::hash_stable ... ok
+test routes::integrations::tests::catalog_has_required ... ok
+test routes::integrations::tests::decrypt_tampered ... ok
+test routes::integrations::tests::encrypt_nonce_unique ... ok
+test routes::integrations::tests::encrypt_roundtrip ... ok
+test routes::payments::tests::signature_garbage ... ok
+test routes::payments::tests::signature_ok ... ok
+test routes::payments::tests::signature_replay_window ... ok
+test routes::payments::tests::signature_tampered_body ... ok
+test routes::payments::tests::signature_wrong_secret ... ok
+test routes::reports::tests::bad_op ... ok
+test routes::reports::tests::builds_grouped ... ok
+test routes::reports::tests::csv_injection ... ok
+test routes::reports::tests::csv_output ... ok
+test routes::reports::tests::drill_adds_filters ... ok
+test routes::reports::tests::every_dataset_builds ... ok
+test routes::reports::tests::explicit_range_inclusive ... ok
+test routes::reports::tests::filter_values_are_bound ... ok
+test routes::reports::tests::max_groups ... ok
+test routes::reports::tests::range_order ... ok
+test routes::reports::tests::rejects_sql_injection_in_metric ... ok
+test routes::reports::tests::rejects_unknown_dimension ... ok
+test routes::reports::tests::relative_ranges ... ok
+test routes::signing::tests::masks ... ok
+test routes::signing::tests::sig_bad_method ... ok
+test routes::signing::tests::sig_drawn_png ... ok
+test routes::signing::tests::sig_rejects_fake_png ... ok
+test routes::signing::tests::sig_rejects_svg ... ok
+test routes::signing::tests::sig_typed ... ok
+test security::tests::hmac_verify ... ok
+test security::tests::password_policy ... ok
+test routes::contracts::tests::obligations ... ok
+test security::tests::private_ips ... ok
+test security::tests::rate_limit ... ok
+test security::tests::scan ... ok
+test security::tests::sniff ... ok
+test routes::contracts::tests::term_and_derived_expiry ... ok
+test security::tests::ssrf_rejects ... ok
+test security::tests::token_len ... ok
+test security::tests::totp ... ok
+test routes::contracts::tests::value ... ok
+test templates_seed::tests::required_categories ... ok
+test security::tests::password_roundtrip ... ok
+test templates_seed::tests::thirty_templates ... ok
+test templates_seed::tests::unique_names ... ok
+test worker::tests::cond_contains_exists ... ok
+test worker::tests::cond_equals ... ok
+test worker::tests::cond_numeric ... ok
+test worker::tests::cond_unknown_op ... ok
+test worker::tests::templating ... ok
+test templates_seed::tests::templates_have_variables ... ok
+test templates_seed::tests::legal_marked ... ok
+test templates_seed::tests::all_render ... ok
+
+test result: ok. 180 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.99s
+
+     Running unittests src/main.rs (/tmp/wtarget/debug/build/wigmore-api/7acb0a5311185f0d/out/wigmore_api-7acb0a5311185f0d)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/api_clm.rs (/tmp/wtarget/debug/build/wigmore-api/13f94aaa5e018bfc/out/api_clm-13f94aaa5e018bfc)
+
+running 28 tests
+test branding_validation ... ok
+test ai_credit_limit ... ok
+test ai_proposal_is_draft_needing_review ... ok
+test ai_local_capabilities ... ok
+test connector_credentials_encrypted_and_honest_status ... ok
+test deal_room_expiry ... ok
+test confirm_with_correction ... ok
+test deal_room_portal ... ok
+test hubspot_crm_update_against_stub_server ... ok
+test import_extract_confirm ... ok
+test obligations_amendments_renewals ... ok
+test org_deletion_requires_confirmation ... ok
+test org_export_contains_only_own_data ... ok
+test pandadoc_migration ... ok
+test plan_downgrade_guard ... ok
+test platform_admin_only ... ok
+test public_form_validation_and_conditional ... ok
+test retention_keeps_signed_records ... ok
+test incoming_webhook_and_signed_outgoing_webhook ... ok
+test suspended_tenant_blocked ... ok
+test ssrf_blocked_for_webhooks ... ok
+test risk_review_suggests_approved_clauses ... ok
+test usage_and_metering ... ok
+test workflow_branching_and_versions ... ok
+test workflow_failure_logged_and_retry_does_not_duplicate ... ok
+test workflow_idempotent_on_duplicate_events ... ok
+test workflow_test_mode_simulates ... ok
+test workflow_validation ... ok
+
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.55s
+
+     Running tests/api_commerce.rs (/tmp/wtarget/debug/build/wigmore-api/9f8914c466b1ec2b/out/api_commerce-9f8914c466b1ec2b)
+
+running 21 tests
+test auto_approval_within_policy ... ok
+test bundle_components_included ... ok
+test checkout_idempotent_replay ... ok
+test approval_flow_and_segregation ... ok
+test customer_specific_price_book ... ok
+test checkout_requires_idempotency_key ... ok
+test custom_report_grouping_pivot_drilldown ... ok
+test dependency_enforced_via_api ... ok
+test failed_then_retry_succeeds ... ok
+test kpis_with_definitions ... ok
+test quote_create_and_totals_definitions ... ok
+test price_comes_from_price_book_not_client ... ok
+test quote_to_document_requires_approval ... ok
+test report_exports ... ok
+test report_rejects_injection ... ok
+test quote_versioning ... ok
+test saved_scheduled_report_sends ... ok
+test tiered_product_via_api ... ok
+test sandbox_payment_settles_once ... ok
+test viewer_needs_reports_permission ... ok
+test webhook_signature_enforced ... ok
+
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.56s
+
+     Running tests/api_core.rs (/tmp/wtarget/debug/build/wigmore-api/24e401feb93d3276/out/api_core-24e401feb93d3276)
+
+running 44 tests
+test admin_cannot_grant_owner ... ok
+test api_key_scopes ... ok
+test approval_workflow_with_sod ... ok
+test account_lockout ... ok
+test bulk_tag_archive_and_filters ... ok
+test content_blocks_approval_requires_permission ... ok
+test collab_auth_respects_lock ... ok
+test comments_mentions_and_threads ... ok
+test cookie_auth_requires_csrf ... ok
+test create_from_template_with_contact_merge ... ok
+test crm_crud_and_validation ... ok
+test custom_permission_grant ... ok
+test duplicate_document ... ok
+test export_pdf_and_html ... ok
+test feature_gating ... ok
+test gdpr_contact_erasure_and_export ... ok
+test document_limit_enforced ... ok
+test illegal_transitions_rejected ... ok
+test invitation_single_use ... ok
+test logout_revokes ... ok
+test login_ok_and_wrong_password ... ok
+test last_owner_protected ... ok
+test member_cannot_invite_or_change_settings ... ok
+test mfa_flow ... ok
+test rate_limiter_blocks_bruteforce ... ok
+test multi_org_switch ... ok
+test register_and_me ... ok
+test register_duplicate_email ... ok
+test register_invalid_region ... ok
+test register_requires_terms ... ok
+test register_weak_password ... ok
+test save_and_versions ... ok
+test removed_member_loses_access ... ok
+test search_and_sort ... ok
+test seat_limit_enforced ... ok
+test security_headers_present ... ok
+test session_cookie_flags ... ok
+test stale_revision_conflict ... ok
+test stored_xss_is_escaped ... ok
+test unauthenticated_rejected ... ok
+test templates_custom_and_versioned ... ok
+test trash_restore_purge ... ok
+test upload_pdf_docx_and_rejections ... ok
+test viewer_cannot_write ... ok
+
+test result: ok. 44 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.18s
+
+     Running tests/api_signing.rs (/tmp/wtarget/debug/build/wigmore-api/0478c827bc9cc6ab/out/api_signing-0478c827bc9cc6ab)
+
+running 19 tests
+test audit_chain_detects_tampering ... ok
+test concurrent_signing_single_record ... ok
+test completed_download_link ... ok
+test access_code_verification ... ok
+test consent_and_signature_required ... ok
+test decline_with_reason ... ok
+test document_locked_after_send ... ok
+test double_submit_rejected ... ok
+test drawn_signature_and_custom_fields ... ok
+test email_otp_verification ... ok
+test expired_token_and_document ... ok
+test qes_requires_qtsp ... ok
+test parallel_sends_to_all ... ok
+test reminders_rotate_tokens ... ok
+test send_requires_signer_and_permission ... ok
+test sequential_blocks_out_of_order ... ok
+test template_requiring_approval_blocks_send ... ok
+test void_invalidates_links ... ok
+test sequential_signing_full_flow ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.80s
+
+     Running tests/scenarios.rs (/tmp/wtarget/debug/build/wigmore-api/1430a20206020ae9/out/scenarios-1430a20206020ae9)
+
+running 6 tests
+test scenario_c_form_to_signature_to_crm ... ok
+test scenario_a_quote_to_cash ... ok
+test scenario_d_deal_room_transaction ... ok
+test scenario_b_contract_lifecycle ... ok
+test scenario_e_tenant_isolation ... ok
+test scenario_f_resilience ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.51s
+
+   Doc-tests wigmore_api
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+EXIT 0

@@ -1,0 +1,2 @@
+[http://localhost:3000/] PAGEERROR Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings.
+[http://localhost:3000/documents/3d1ab3e1-ed1e-4419-9bdf-6180835a26dd] Failed to load resource: the server responded with a status of 409 (Conflict)

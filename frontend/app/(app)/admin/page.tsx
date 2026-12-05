@@ -1,0 +1,30 @@
+"use client";
+import { useState } from "react";
+import { api, money, fmtDateTime } from "@/lib/api";
+import { useApi, PageHead, Loading, Unavailable, useToast } from "@/components/ui";
+import { useMe } from "@/components/Shell";
+
+export default function Admin() {
+  const me = useMe(); const [tab, setTab] = useState("audit");
+  return <div className="page"><PageHead title="Administration" sub="Organisation audit log, and — for platform administrators — tenants, revenue and cost." />
+    <div className="toolbar"><div className="seg"><button className={tab === "audit" ? "on" : ""} onClick={() => setTab("audit")}>Audit log</button><button className={tab === "platform" ? "on" : ""} onClick={() => setTab("platform")}>Platform</button></div></div>
+    {tab === "audit" ? <Audit /> : me?.user?.is_platform_admin ? <Platform /> : <Unavailable title="Platform administration" reason="Only Huhbyte AI platform administrators can view tenant revenue, infrastructure and AI cost data." />}
+  </div>;
+}
+
+function Audit() {
+  const [action, setAction] = useState(""); const { data, error, loading } = useApi<any[]>(`/settings/audit-log${action ? `?action=${action}` : ""}`, [action]);
+  if (error) return <Unavailable title="Audit log" reason={error} />;
+  return <><div className="toolbar"><input className="input" style={{ width: 260 }} placeholder="Filter by action, e.g. document. or auth." value={action} onChange={e => setAction(e.target.value)} /></div>
+    {loading ? <Loading /> : <div className="table-wrap"><table className="t"><thead><tr><th>Time</th><th>Action</th><th>Actor</th><th>IP</th><th>Details</th><th>Hash</th></tr></thead><tbody>{(data || []).map(e => <tr key={e.id}><td className="small muted">{fmtDateTime(e.created_at)}</td><td className="mono small">{e.action}</td><td className="small">{e.actor.split("<")[1]?.replace(">", "") || e.actor}</td><td className="small muted">{e.ip || "—"}</td><td className="tiny muted ellipsis" style={{ maxWidth: 300 }}>{JSON.stringify(e.details)}</td><td className="mono tiny faint">{e.hash.slice(0, 12)}</td></tr>)}</tbody></table></div>}</>;
+}
+
+function Platform() {
+  const toast = useToast(); const { data: o } = useApi<any>("/platform/overview"); const { data: t, reload } = useApi<any[]>("/platform/tenants");
+  if (!o) return <Loading />;
+  return <><div className="grid g4 mb-16">{[["Tenants", o.tenants], ["Users", o.users], ["Subscription MRR", money(o.mrr_eur)], ["AI cost (month)", money(o.ai_cost_this_month)], ["Documents (month)", o.documents_this_month], ["Suspended", o.suspended], ["Queued jobs", o.queued_jobs], ["Failed jobs", o.failed_jobs]].map(([l, v]) => <div key={l as string} className="panel stat"><div className="stat-label">{l}</div><div className="stat-value" style={{ fontSize: 19 }}>{v as any}</div></div>)}</div>
+    <div className="panel mb-16"><div className="panel-head"><span className="panel-title">Infrastructure consumption (this month)</span></div><table className="t"><tbody>{Object.entries(o.infrastructure_this_month || {}).map(([k, v]: any) => <tr key={k}><td className="mono small">{k}</td><td className="r num">{Number(v.quantity).toLocaleString()}</td><td className="r num">{money(v.cost_eur)}</td></tr>)}</tbody></table></div>
+    <div className="table-wrap"><table className="t"><thead><tr><th>Tenant</th><th>Plan</th><th>Region</th><th className="r">Users</th><th className="r">Docs</th><th className="r">Storage</th><th className="r">Revenue</th><th className="r">Cost</th><th className="r">AI cost</th><th /></tr></thead>
+      <tbody>{(t || []).map(x => <tr key={x.id} style={{ opacity: x.suspended ? .5 : 1 }}><td style={{ fontWeight: 500 }}>{x.name}</td><td><span className="tag">{x.plan_id}</span></td><td className="small">{x.data_region}</td><td className="r num">{x.users}</td><td className="r num">{x.documents}</td><td className="r num small">{(x.storage_bytes / 1048576).toFixed(1)} MB</td><td className="r num">{money(x.revenue_eur)}</td><td className="r num">{money(x.cost_eur_this_month)}</td><td className="r num">{money(x.ai_cost_eur)}</td>
+        <td className="r"><button className="btn sm" onClick={async () => { await api(`/platform/tenants/${x.id}/suspend`, { body: { suspended: !x.suspended } }); toast(x.suspended ? "Reactivated" : "Suspended"); reload(); }}>{x.suspended ? "Reactivate" : "Suspend"}</button></td></tr>)}</tbody></table></div></>;
+}
