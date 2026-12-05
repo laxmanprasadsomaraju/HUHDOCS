@@ -1,0 +1,6 @@
+
+Running 1 test using 1 worker
+
+  ✓  1 e2e/quote-selection.spec.ts:7:1 › recipient adjusts optional products and quantities; re-approval gate; frozen terms (8.5s)
+
+  1 passed (9.7s)

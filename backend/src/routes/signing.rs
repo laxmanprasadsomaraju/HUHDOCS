@@ -166,6 +166,14 @@ async fn resolve_token(st: &AppState, token: &str, headers: &HeaderMap) -> AppRe
     Ok(Ctx { org, doc, rid, name, email, auth_method: am, otp_state: otp, rstatus })
 }
 
+/// Public helper for sibling modules: resolves a signing token for a verified recipient.
+/// Returns (document_id, org_id, recipient_id).
+pub async fn resolve_public(st: &AppState, token: &str, headers: &HeaderMap) -> AppResult<(Uuid, Uuid, Uuid)> {
+    let c = resolve_token(st, token, headers).await?;
+    if !verified(&c) { return Err(AppError::Forbidden("identity verification required".into())); }
+    Ok((c.doc, c.org, c.rid))
+}
+
 fn verified(c: &Ctx) -> bool { c.auth_method == "email_link" || c.otp_state.as_deref() == Some("verified") }
 
 async fn open(State(st): State<AppState>, headers: HeaderMap, Path(token): Path<String>) -> AppResult<Json<Value>> {
@@ -175,7 +183,10 @@ async fn open(State(st): State<AppState>, headers: HeaderMap, Path(token): Path<
     if !verified(&c) {
         return Ok(Json(json!({"requires_verification": true, "method": c.auth_method, "title": title, "organization": org_name, "brand_color": brand, "recipient": {"name": c.name, "email_hint": mask(&c.email)}})));
     }
-    let (content, vars): (Value, Value) = sqlx::query_as("SELECT content, variables FROM document_versions WHERE document_id=$1 AND revision=$2 AND immutable").bind(c.doc).bind(rev).fetch_one(&st.pool).await?;
+    let (mut content, vars): (Value, Value) = sqlx::query_as("SELECT content, variables FROM document_versions WHERE document_id=$1 AND revision=$2 AND immutable").bind(c.doc).bind(rev).fetch_one(&st.pool).await?;
+    // Show the recipient's current (engine-recalculated) selection in the document view.
+    let sel: Option<(Uuid, Value, Value, String)> = sqlx::query_as("SELECT s.quote_id, s.input, s.totals, q.currency FROM quote_selections s JOIN quotes q ON q.id=s.quote_id WHERE s.document_id=$1 AND s.status<>'superseded' ORDER BY s.created_at DESC LIMIT 1").bind(c.doc).fetch_optional(&st.pool).await?;
+    if let Some((qid, input, totals, cur)) = sel { super::quote_selection::replace_pricing(&mut content, &super::catalogue::pricing_attrs(&cur, &totals, qid, &input)); }
     if c.rstatus == "sent" {
         sqlx::query("UPDATE recipients SET status='viewed', viewed_at=now() WHERE id=$1").bind(c.rid).execute(&st.pool).await?;
         let mut tx = st.pool.begin().await?;
@@ -187,7 +198,7 @@ async fn open(State(st): State<AppState>, headers: HeaderMap, Path(token): Path<
         crate::worker::emit(&st.pool, c.org, "document.viewed", json!({"document_id": c.doc, "recipient": c.email})).await?;
     }
     let fields: Value = sqlx::query_scalar(&list_sql("SELECT id, kind, label, required, options FROM signature_fields WHERE recipient_id=$1 ORDER BY kind='signature' DESC")).bind(c.rid).fetch_one(&st.pool).await?;
-    let html = render::to_html(&title, &content, vars.as_object().unwrap_or(&Map::new()), &page, &brand, None);
+    let html = super::documents::doc_html(&st, c.org, &title, &content, &vars, &page, None).await?;
     Ok(Json(json!({
         "title": title, "organization": org_name, "brand_color": brand, "signature_level": level, "document_hash": hash,
         "recipient": {"name": c.name, "email": c.email, "status": c.rstatus}, "fields": fields, "html": html,
@@ -246,6 +257,7 @@ async fn complete(State(st): State<AppState>, headers: HeaderMap, Path(token): P
     let c = resolve_token(&st, &token, &headers).await?;
     if !verified(&c) { return Err(AppError::Forbidden("identity verification required".into())); }
     if b.get("consent").and_then(|x| x.as_bool()) != Some(true) { return Err(AppError::BadRequest("consent to electronic signing is required".into())); }
+    super::quote_selection::signing_gate(&st, c.doc).await?;
     let sig = b.get("signature").cloned().unwrap_or(json!({}));
     let method = s(&sig, "method").unwrap_or_default(); let value = s(&sig, "value").unwrap_or_default();
     let initials = s(&b, "initials");
@@ -280,8 +292,15 @@ async fn complete(State(st): State<AppState>, headers: HeaderMap, Path(token): P
     crate::worker::emit(&st.pool, c.org, "document.signed", json!({"document_id": c.doc, "recipient": c.email})).await?;
     let remaining: i64 = sqlx::query_scalar("SELECT count(*) FROM recipients WHERE document_id=$1 AND role IN ('signer','approver') AND status<>'signed'").bind(c.doc).fetch_one(&st.pool).await?;
     if remaining == 0 {
-        finalize(&st, c.org, c.doc).await?;
-        return Ok(Json(json!({"status": "completed"})));
+        // Render the signed PDF inline when the renderer is healthy; otherwise hand it to the
+        // durable job queue (retries with backoff) so the signer is never left waiting or failed.
+        match tokio::time::timeout(std::time::Duration::from_secs(25), finalize(&st, c.org, c.doc)).await {
+            Ok(Ok(())) => return Ok(Json(json!({"status": "completed"}))),
+            Ok(Err(e)) => tracing::warn!(error=%e, "finalize failed; queued for retry"),
+            Err(_) => tracing::warn!("finalize timed out; queued for retry"),
+        }
+        crate::worker::enqueue(&st.pool, Some(c.org), "finalize_document", json!({"document_id": c.doc}), 5, Some(format!("finalize:{}", c.doc))).await?;
+        return Ok(Json(json!({"status": "signed", "finalizing": true})));
     }
     let ds: String = sqlx::query_scalar("SELECT status FROM documents WHERE id=$1").bind(c.doc).fetch_one(&st.pool).await?;
     super::documents::set_status(&st, c.org, c.doc, "partially_signed", "system", json!({"remaining": remaining, "previous": ds})).await?;
@@ -293,13 +312,18 @@ async fn complete(State(st): State<AppState>, headers: HeaderMap, Path(token): P
 /// record its SHA-256, and distribute short-lived download links.
 pub async fn finalize(st: &AppState, org: Uuid, doc: Uuid) -> AppResult<()> {
     let d = super::documents::load_doc(st, org, doc).await?;
+    if d["status"] == "completed" { return Ok(()); } // idempotent: a retried job after success is a no-op
     let rev = d["frozen_revision"].as_i64().unwrap_or(1) as i32;
     let (content, vars): (Value, Value) = sqlx::query_as("SELECT content, variables FROM document_versions WHERE document_id=$1 AND revision=$2 AND immutable").bind(doc).bind(rev).fetch_one(&st.pool).await?;
     let mut full = content.clone();
+    // Recipient-adjusted commercial terms (if any) are frozen and replace the sent pricing table.
+    let frozen_terms = super::quote_selection::freeze_terms(st, org, doc).await?;
+    if let Some((attrs, _, _)) = &frozen_terms { super::quote_selection::replace_pricing(&mut full, attrs); }
     // Stamp signer evidence into signature fields (document order <-> signing order).
     let signers: Vec<(String, Option<String>, chrono::DateTime<chrono::Utc>)> = sqlx::query_as("SELECT r.name, (SELECT f.signature_method FROM signature_fields f WHERE f.recipient_id=r.id AND f.kind='signature' AND f.filled_at IS NOT NULL LIMIT 1), r.signed_at FROM recipients r WHERE r.document_id=$1 AND r.org_id=$2 AND r.signed_at IS NOT NULL ORDER BY r.signing_order, r.signed_at").bind(doc).bind(org).fetch_all(&st.pool).await?;
     stamp_signatures(&mut full, &signers, &mut 0);
-    let cert = certificate_nodes(st, org, doc, &d).await?;
+    let mut cert = certificate_nodes(st, org, doc, &d).await?;
+    if let Some((_, hash, qid)) = &frozen_terms { cert.insert(5, json!({"type":"paragraph","content":[{"type":"text","text": format!("Commercial terms: adjusted by the recipient and recalculated by the quote engine; accepted quote {qid}; terms SHA-256 {hash}")}]})); }
     if let Some(arr) = full.get_mut("content").and_then(|c| c.as_array_mut()) { arr.extend(cert); }
     let pdf = super::documents::render_pdf(st, org, &d, &full, &vars, None).await?;
     let pdf_hash = sha256_hex(&pdf);

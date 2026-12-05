@@ -263,3 +263,5 @@ table.t { width: 100%; border-collapse: collapse; }
 .editor-rail .block-tile:hover { background: var(--surface); border-color: var(--line); }
 .editor-canvas .statusbar { position: sticky; bottom: 8px; z-index: 4; }
 .skeleton-sheet { width: 794px; min-height: 600px; opacity: .6; }
+.sign-grid { display: grid; grid-template-columns: minmax(0,1fr) 360px; gap: 20px; max-width: 1180px; }
+@media (max-width: 860px) { .sign-grid { grid-template-columns: 1fr; } .sign-grid .doc-frame { height: 60vh !important; } }

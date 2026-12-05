@@ -60,7 +60,7 @@ export function quoteToPricing(q: any) {
 }
 function PricingBody({ p }: any) {
   const [quotes, setQuotes] = useState<any[] | null>(null); const a = p.node.attrs;
-  const link = async (id: string) => { const q = await api(`/quotes/${id}`); p.updateAttributes(quoteToPricing(q)); setQuotes(null); };
+  const link = async (id: string) => { const a2: any = await api(`/quotes/${id}/pricing-table`); p.updateAttributes({ rows: a2.rows, total: a2.total, quote_id: a2.quote_id, optional: a2.optional, note: a2.note }); setQuotes(null); };
   return <div>
     {(a.rows || []).length === 0 ? <div className="muted">Link a quote to fill this table. Prices are never typed by hand.</div> :
       <table className="mini-table"><thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Amount</th></tr></thead><tbody>{a.rows.map((r: string[], i: number) => <tr key={i}>{r.map((c, j) => <td key={j}>{c}{j === 0 && (a.optional || []).includes(c) ? <span className="badge plain" style={{ marginLeft: 6 }}>optional</span> : null}</td>)}</tr>)}

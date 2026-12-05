@@ -10,6 +10,7 @@ pub mod documents;
 pub mod identity;
 pub mod integrations;
 pub mod payments;
+pub mod quote_selection;
 pub mod reports;
 pub mod signing;
 
@@ -32,6 +33,7 @@ pub fn router() -> Router<AppState> {
             .merge(documents::routes())
             .merge(collab::routes())
             .merge(signing::routes())
+            .merge(quote_selection::routes())
             .merge(contracts::routes())
             .merge(automation::routes())
             .merge(dealrooms::routes())

@@ -11,4 +11,4 @@ sudo env -i PATH=/opt/java/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
  PDFTK_BIN_PATH=/usr/bin/pdftk QPDF_BIN_PATH=/usr/bin/qpdf EXIFTOOL_BIN_PATH=/usr/bin/exiftool PDFCPU_BIN_PATH=/usr/bin/pdfcpu \
  GOTENBERG_VERSIONS_DIR_PATH=/opt/gotenberg/versions CHROMIUM_BIN_PATH=/usr/bin/chromium CHROMIUM_HYPHEN_DATA_DIR_PATH=/opt/gotenberg/chromium-hyphen-data \
  LIBREOFFICE_BIN_PATH=/usr/lib/libreoffice/program/soffice.bin UNOCONVERTER_BIN_PATH=/usr/bin/unoconverter \
- chroot --userspec=1001:1001 $R /bin/sh -c 'cd /home/gotenberg && exec /usr/bin/tini -- gotenberg --api-port=3001' > /tmp/gotenberg.log 2>&1 &
+ chroot --userspec=1001:1001 $R /bin/sh -c 'cd /home/gotenberg && exec /usr/bin/tini -- gotenberg --api-port=3001 --api-timeout=90s --chromium-auto-start=true --chromium-idle-shutdown-timeout=0 --chromium-start-timeout=90s --chromium-restart-after=0' > /tmp/gotenberg.log 2>&1 &

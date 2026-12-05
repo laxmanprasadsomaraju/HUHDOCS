@@ -50,6 +50,7 @@ pub async fn run_once(st: &AppState) -> anyhow::Result<bool> {
     let res = match kind.as_str() {
         "run_workflow" => run_workflow(st, org.unwrap(), &payload).await,
         "deliver_webhook" => deliver_webhook(st, org.unwrap(), &payload).await,
+        "finalize_document" => { let d = payload["document_id"].as_str().and_then(|x| Uuid::parse_str(x).ok()).ok_or(AppError::BadRequest("document_id".into()))?; routes::signing::finalize(st, org.unwrap(), d).await }
         "connector_sync" => routes::integrations::run_sync_job(st, org.unwrap(), &payload).await,
         other => Err(AppError::BadRequest(format!("unknown job kind {other}"))),
     };

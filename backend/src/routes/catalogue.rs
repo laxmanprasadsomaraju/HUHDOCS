@@ -17,6 +17,7 @@ pub fn routes() -> Router<AppState> {
         .route("/quotes/{id}/submit", post(submit_quote))
         .route("/quotes/{id}/decision", post(decide_quote))
         .route("/quotes/{id}/document", post(quote_to_document))
+        .route("/quotes/{id}/pricing-table", get(pricing_table))
         .route("/approvals", get(list_approvals))
 }
 
@@ -132,6 +133,7 @@ pub async fn build_lines(st: &AppState, org: Uuid, body: &Value) -> AppResult<(c
             "discount": item.get("discount").cloned().unwrap_or(json!({})),
             "optional": item.get("optional").cloned().unwrap_or(json!(false)),
             "selected": item.get("selected").cloned().unwrap_or(json!(true)),
+            "recipient_adjustable": item.get("recipient_adjustable").cloned().unwrap_or(json!(false)),
         });
         if !p["max_qty_t"].is_null() { line["max_qty"] = p["max_qty_t"].clone(); }
         if let Some(u) = item.get("usage_estimate") { line["usage_estimate"] = u.clone(); }
@@ -148,6 +150,7 @@ pub async fn build_lines(st: &AppState, org: Uuid, body: &Value) -> AppResult<(c
         "currency": currency, "tax_mode": body.get("tax_mode").cloned().unwrap_or(json!("exclusive")),
         "term_months": body.get("term_months").cloned().unwrap_or(json!(12)), "annual_uplift_pct": body.get("annual_uplift_pct").cloned().unwrap_or(json!("0")),
         "proration_months": body.get("proration_months").cloned().unwrap_or(json!("0")),
+        "deposit_pct": body.get("deposit_pct").cloned().unwrap_or(json!("0")),
         "quote_discount": body.get("quote_discount").cloned().unwrap_or(json!({})), "fx_rates": body.get("fx_rates").cloned().unwrap_or(json!({})),
         "policy": if org_policy.as_object().map(|o| o.is_empty()).unwrap_or(true) { json!({"max_discount_pct": "20", "min_margin_pct": "30", "approval_threshold": "100000"}) } else { org_policy },
         "lines": lines,
@@ -272,6 +275,29 @@ async fn list_approvals(State(st): State<AppState>, a: Auth) -> AppResult<Json<V
     Ok(Json(sqlx::query_scalar(&list_sql("SELECT a.*, u.name AS requested_by_name, coalesce(q.number, d.title) AS label FROM approvals a LEFT JOIN users u ON u.id=a.requested_by LEFT JOIN quotes q ON q.id=a.subject_id LEFT JOIN documents d ON d.id=a.subject_id WHERE a.org_id=$1 ORDER BY a.created_at DESC LIMIT 100")).bind(a.org_id).fetch_one(&st.pool).await?))
 }
 
+/// Pricing-table node attributes from authoritative engine output (never from user input).
+pub fn pricing_attrs(cur: &str, t: &Value, quote_id: Uuid, input: &Value) -> Value {
+    let excluded: std::collections::HashSet<String> = input["lines"].as_array().map(|ls| ls.iter().filter(|l| l["optional"].as_bool().unwrap_or(false) && !l["selected"].as_bool().unwrap_or(true)).filter_map(|l| l["sku"].as_str().map(String::from)).collect()).unwrap_or_default();
+    let mut rows: Vec<Value> = t["lines"].as_array().cloned().unwrap_or_default().iter().filter(|l| !excluded.contains(l["sku"].as_str().unwrap_or(""))).map(|l| json!([
+        format!("{}{}", l["name"].as_str().unwrap_or(""), match l["charge_type"].as_str() { Some("recurring") => " (recurring)", Some("usage") => " (usage, estimate)", _ => "" }),
+        l["quantity"].as_str().map(|q| if q.contains('.') { q.trim_end_matches('0').trim_end_matches('.').to_string() } else { q.to_string() }).unwrap_or_default(), fmt_money(cur, &l["effective_unit_price"]), fmt_money(cur, &l["net_ex_tax"])])).collect();
+    rows.push(json!(["Subtotal", "", "", fmt_money(cur, &t["subtotal"])]));
+    rows.push(json!(["Discount", "", "", format!("-{}", fmt_money(cur, &t["discount_total"]))]));
+    rows.push(json!(["Tax", "", "", fmt_money(cur, &t["tax_total"])]));
+    let optional: Vec<Value> = input["lines"].as_array().map(|ls| ls.iter().filter(|l| l["optional"].as_bool().unwrap_or(false)).map(|l| l["name"].clone()).collect()).unwrap_or_default();
+    json!({"rows": rows, "total": fmt_money(cur, &t["total"]), "quote_id": quote_id, "optional": optional,
+        "note": format!("Calculated by the quote engine ({}). Monthly recurring {} · total contract value {}.", t["engine_version"].as_str().unwrap_or(""), fmt_money(cur, &t["mrr"]), fmt_money(cur, &t["tcv"]))})
+}
+
+/// `GET /quotes/{id}/pricing-table`: attributes for the editor's pricing block.
+async fn pricing_table(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>) -> AppResult<Json<Value>> {
+    a.require("read")?;
+    let r: Option<(String, Value, Value, String)> = sqlx::query_as("SELECT currency, totals, input, status FROM quotes WHERE id=$1 AND org_id=$2").bind(id).bind(a.org_id).fetch_optional(&st.pool).await?;
+    let (cur, t, input, status) = r.ok_or(AppError::NotFound)?;
+    let mut v = pricing_attrs(&cur, &t, id, &input); v["status"] = json!(status);
+    Ok(Json(v))
+}
+
 pub fn fmt_money(cur: &str, v: &Value) -> String {
     let n = v.as_str().map(String::from).unwrap_or_else(|| v.to_string());
     let sym = match cur { "EUR" => "€", "USD" => "$", "GBP" => "£", _ => "" };
@@ -296,22 +322,16 @@ async fn quote_to_document(State(st): State<AppState>, a: Auth, Path(id): Path<U
     if !["approved", "sent"].contains(&status) { return Err(AppError::Conflict("quote must be approved before generating a proposal".into())); }
     let cur = q["currency"].as_str().unwrap_or("EUR").to_string();
     let t = &q["totals"];
-    let rows: Vec<Value> = t["lines"].as_array().cloned().unwrap_or_default().iter().map(|l| json!([
-        format!("{}{}", l["name"].as_str().unwrap_or(""), match l["charge_type"].as_str() { Some("recurring") => " (recurring)", Some("usage") => " (usage, estimate)", _ => "" }),
-        l["quantity"].as_str().unwrap_or("").trim_end_matches('0').trim_end_matches('.'), fmt_money(&cur, &l["effective_unit_price"]), fmt_money(&cur, &l["net_ex_tax"])])).collect();
-    let summary = vec![
-        json!(["Subtotal", "", "", fmt_money(&cur, &t["subtotal"])]), json!(["Discount", "", "", format!("-{}", fmt_money(&cur, &t["discount_total"]))]),
-        json!(["Tax", "", "", fmt_money(&cur, &t["tax_total"])]),
-    ];
-    let mut all_rows = rows.clone(); all_rows.extend(summary);
+    let pt = pricing_attrs(&cur, t, id, &q["input"]);
+    let all_rows = pt["rows"].clone();
     let p = |text: &str| json!({"type":"paragraph","content":[{"type":"text","text": text}]});
     let h = |lvl: u8, text: &str| json!({"type":"heading","attrs":{"level":lvl},"content":[{"type":"text","text": text}]});
     let content = json!({"type":"doc","content":[
         h(1, &format!("Proposal for {}", q["company_name"].as_str().unwrap_or("{{client.company}}"))),
         p(&format!("Prepared by {} · Quote {} v{}", q["org_name"].as_str().unwrap_or(""), q["number"].as_str().unwrap_or(""), q["version"])),
         h(2, "Investment"),
-        {"type":"pricingTable","attrs":{"rows": all_rows, "total": fmt_money(&cur, &t["total"]), "quote_id": id}},
-        p(&format!("Monthly recurring: {} · Annual recurring: {} · Total contract value: {} over {} months.", fmt_money(&cur, &t["mrr"]), fmt_money(&cur, &t["arr"]), fmt_money(&cur, &t["tcv"]), q["input"]["term_months"])),
+        {"type":"pricingTable","attrs":{"rows": all_rows, "total": pt["total"], "quote_id": id, "optional": pt["optional"], "note": pt["note"]}},
+        p(&format!("Contract term: {} months. Recurring charges, total contract value and the payment schedule are shown in the pricing table and are calculated by the quote engine.", q["input"]["term_months"])),
         h(2, "Acceptance"),
         p("By signing below, the client accepts this proposal and the pricing above."),
         {"type":"signatureField","attrs":{"role":"Client signature"}},

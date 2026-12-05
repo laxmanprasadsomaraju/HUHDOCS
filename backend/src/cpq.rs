@@ -80,6 +80,8 @@ pub struct Line {
     #[serde(default)] pub min_qty: Option<Decimal>,
     #[serde(default)] pub max_qty: Option<Decimal>,
     #[serde(default)] pub requires_skus: Vec<String>,
+    /// The recipient may change this line's quantity (within min_qty..=max_qty) on the signing page.
+    #[serde(default)] pub recipient_adjustable: bool,
     #[serde(default)] pub currency: Option<String>,
 }
 fn default_period() -> u32 { 1 }
@@ -346,7 +348,7 @@ mod tests {
     fn line(sku: &str, ct: ChargeType, price: Decimal, qty: Decimal) -> Line {
         Line { sku: sku.into(), name: sku.into(), charge_type: ct, billing_period_months: 1, pricing_model: PricingModel::Flat,
             unit_price: price, tiers: vec![], quantity: qty, usage_estimate: None, unit_cost: dec!(0), tax_rate: dec!(0),
-            discount: Discount::default(), optional: false, selected: true, min_qty: None, max_qty: None, requires_skus: vec![], currency: None }
+            discount: Discount::default(), optional: false, selected: true, min_qty: None, max_qty: None, requires_skus: vec![], recipient_adjustable: false, currency: None }
     }
     fn input(lines: Vec<Line>) -> QuoteInput {
         QuoteInput { currency: "EUR".into(), tax_mode: TaxMode::Exclusive, term_months: 12, annual_uplift_pct: dec!(0), proration_months: dec!(0), deposit_pct: dec!(0),

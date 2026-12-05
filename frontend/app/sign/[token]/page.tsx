@@ -2,12 +2,13 @@
 import { use, useEffect, useRef, useState } from "react";
 import { ShieldCheck, CheckCircle2, PenLine, Type, Upload, XCircle } from "lucide-react";
 import { api } from "@/lib/api";
+import { QuoteOptions } from "@/components/sign/QuoteOptions";
 
 export default function Sign({ params }: { params: Promise<{ token: string }> }) {
   const { token } = use(params);
   const [d, setD] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const [done, setDone] = useState<string | null>(null);
   const [mode, setMode] = useState<"typed" | "drawn" | "uploaded">("typed"); const [typed, setTyped] = useState(""); const [img, setImg] = useState<string | null>(null); const [initials, setInitials] = useState("");
-  const [consent, setConsent] = useState(false); const [fields, setFields] = useState<any>({}); const [code, setCode] = useState(""); const [busy, setBusy] = useState(false); const [decline, setDecline] = useState(false); const [reason, setReason] = useState("");
+  const [consent, setConsent] = useState(false); const [quoteState, setQuoteState] = useState<string | null>(null); const [fields, setFields] = useState<any>({}); const [code, setCode] = useState(""); const [busy, setBusy] = useState(false); const [decline, setDecline] = useState(false); const [reason, setReason] = useState("");
   const canvas = useRef<HTMLCanvasElement>(null); const drawing = useRef(false);
   const load = () => api(`/public/sign/${token}`).then(x => { setD(x); setTyped(x.recipient?.name || ""); }).catch(e => setErr(e.status === 401 ? "This signing link is invalid, expired or has already been used." : e.message));
   useEffect(() => { load(); }, [token]);
@@ -31,10 +32,11 @@ export default function Sign({ params }: { params: Promise<{ token: string }> })
   const otherFields = d.fields.filter((f: any) => !["signature", "initials", "date"].includes(f.kind));
   return <div className="public">
     <div className="public-top"><div className="brand-mark" style={{ background: brand }}>{d.organization[0]}</div><div className="grow"><strong>{d.title}</strong><div className="tiny muted">from {d.organization}</div></div><span className="badge b-ok plain"><ShieldCheck size={12} /> Secure signing · {d.signature_level}</span></div>
-    <div className="public-wrap" style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 340px", gap: 20, maxWidth: 1180 }}>
+    <div className="public-wrap sign-grid">
       <iframe className="doc-frame" title="Document" sandbox="" srcDoc={d.html} style={{ height: "80vh" }} />
       <div className="col gap-16">
         <div className="panel panel-body"><div className="small muted">Signing as</div><div style={{ fontWeight: 600 }}>{d.recipient.name}</div><div className="small muted">{d.recipient.email}</div><div className="tiny faint mt-8 mono" style={{ wordBreak: "break-all" }}>Document SHA-256 {d.document_hash}</div></div>
+        <QuoteOptions token={token} onChange={st => { setQuoteState(st); api(`/public/sign/${token}`).then(x => setD((o: any) => ({ ...o, html: x.html }))).catch(() => {}); }} />
         {otherFields.length > 0 && <div className="panel panel-body"><div className="panel-title mb-8">Your fields</div>{otherFields.map((f: any) => <div key={f.id} className="field"><label className="label">{f.label}{f.required ? " *" : ""}</label>
           {f.kind === "checkbox" ? <label className="check small"><input type="checkbox" checked={fields[f.id] === true} onChange={e => setFields({ ...fields, [f.id]: e.target.checked })} /> {f.label}</label>
             : f.kind === "dropdown" ? <select className="select" value={fields[f.id] || ""} onChange={e => setFields({ ...fields, [f.id]: e.target.value })}><option value="">Choose…</option>{f.options.map((o: string) => <option key={o}>{o}</option>)}</select>
@@ -48,7 +50,7 @@ export default function Sign({ params }: { params: Promise<{ token: string }> })
         </div>
         <label className="check small panel panel-body" style={{ alignItems: "flex-start" }}><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} style={{ marginTop: 3 }} /><span>{d.consent_text}</span></label>
         {err && <div className="error-box">{err}</div>}
-        <button className="btn primary" style={{ height: 40, justifyContent: "center", background: brand, borderColor: brand }} disabled={!consent || !sigValue || busy} onClick={submit}>{busy ? "Signing…" : "Sign document"}</button>
+        <button className="btn primary" style={{ height: 40, justifyContent: "center", background: brand, borderColor: brand }} disabled={!consent || !sigValue || busy || quoteState === "needs_approval" || quoteState === "rejected"} onClick={submit}>{busy ? "Signing…" : "Sign document"}</button>
         {!decline ? <button className="btn ghost small" onClick={() => setDecline(true)}>Decline to sign</button> : <div className="panel panel-body"><textarea className="textarea" placeholder="Tell the sender why (required)" value={reason} onChange={e => setReason(e.target.value)} /><button className="btn danger mt-8" disabled={!reason} onClick={async () => { await api(`/public/sign/${token}/decline`, { body: { reason } }); setDone("declined"); }}>Decline</button></div>}
       </div>
     </div></div>;
