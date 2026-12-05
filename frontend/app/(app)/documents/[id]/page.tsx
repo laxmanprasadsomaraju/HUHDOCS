@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { Send, Download, Copy, History, MessageSquare, Users, Settings2, Braces, ShieldCheck, CheckCircle2, AlertTriangle, GripVertical, Lock, Eye, Ban, Bell, Stamp, ListTree, FileDown, FileUp, ZoomIn, ZoomOut } from "lucide-react";
 import { api, ago, fmtDateTime } from "@/lib/api";
 import { useApi, Status, useToast, Modal, Field, ErrorBox } from "@/components/ui";
-import { DocEditor, BLOCKS, EditorHandle, Outline } from "@/components/Editor";
+import { DocEditor, BLOCKS, EditorHandle, Outline, Collab } from "@/components/Editor";
+import { useCollab } from "@/lib/collab";
 import { exportDocx, importDocx } from "@/lib/docx";
 import { uploadImage } from "@/components/editor/nodes";
 
@@ -14,7 +15,8 @@ export default function DocumentPage({ params }: { params: Promise<{ id: string 
   const [tab, setTab] = useState("vars"); const [saving, setSaving] = useState<"idle" | "saving" | "saved" | "conflict">("idle");
   const [modal, setModal] = useState<string | null>(null); const [recovery, setRecovery] = useState<any>(null);
   const [outline, setOutline] = useState<Outline>([]); const [stats, setStats] = useState({ words: 0, characters: 0 }); const [zoom, setZoom] = useState(1);
-  const ed = useRef<EditorHandle>(null); const rev = useRef<number>(0); const pending = useRef<any>(null); const timer = useRef<any>(null); const title = useRef<string>("");
+  const ed = useRef<EditorHandle>(null);
+  const live = useCollab(doc?.id, !!doc?.editable); const rev = useRef<number>(0); const pending = useRef<any>(null); const timer = useRef<any>(null); const title = useRef<string>("");
   useEffect(() => { if (doc) { rev.current = doc.revision; title.current = doc.title;
     const local = localStorage.getItem(`wd-draft-${id}`); if (local) { const l = JSON.parse(local); if (l.revision === doc.revision && JSON.stringify(l.content) !== JSON.stringify(doc.content) && doc.editable) setRecovery(l); else localStorage.removeItem(`wd-draft-${id}`); } } }, [doc?.id]);
   const flush = useCallback(async () => { if (!pending.current) return; const body = { ...pending.current, base_revision: rev.current, checkpoint: false }; pending.current = null; setSaving("saving");
@@ -33,7 +35,9 @@ export default function DocumentPage({ params }: { params: Promise<{ id: string 
       <input className="input" style={{ maxWidth: 420, fontWeight: 600, fontSize: 15, border: "1px solid transparent", background: "transparent" }} defaultValue={doc.title} disabled={!editable && doc.status !== "draft"} aria-label="Document title"
         onChange={e => { title.current = e.target.value; queue({ title: e.target.value }); }} />
       <Status s={doc.status} />{!editable && <span className="badge plain b-brass"><Lock size={11} /> Locked — {doc.status === "draft" ? "read only" : "frozen for signing"}</span>}
-      <span className="small faint">{saving === "saving" ? "Saving…" : saving === "saved" ? "All changes saved" : saving === "conflict" ? "Conflict — reload" : `Revision ${doc.revision}`}</span>
+      {live.collab && <div className="presence" aria-label="People editing">{live.peers.map(p => <span key={p.clientId} className="av" style={{ background: p.color }} title={p.name}>{p.name.slice(0, 1).toUpperCase()}</span>)}</div>}
+      {live.collab && <span className="small faint" data-testid="collab-status">{!live.write ? "Read only — locked for editing" : live.status === "connected" ? (live.unsynced ? "Syncing…" : `Live · ${live.peers.length} online`) : live.status === "locked" ? "Locked — no longer editable" : live.status === "connecting" ? "Connecting…" : "Offline — changes kept locally"}</span>}
+      {!live.collab && <span className="small faint">{saving === "saving" ? "Saving…" : saving === "saved" ? "All changes saved" : saving === "conflict" ? "Conflict — reload" : `Revision ${doc.revision}`}</span>}
       <div className="row" style={{ marginLeft: "auto" }}>
         {doc.status === "draft" && <button className="btn sm" onClick={() => act(() => api(`/documents/${id}/request-approval`, { body: {} }), "Approval requested")}><Stamp /> Request approval</button>}
         {doc.status === "awaiting_approval" && <><button className="btn sm" onClick={() => act(() => api(`/documents/${id}/approval-decision`, { body: { decision: "rejected" } }), "Sent back to draft")}>Reject</button><button className="btn sm primary" onClick={() => act(() => api(`/documents/${id}/approval-decision`, { body: { decision: "approved" } }), "Approved")}>Approve</button></>}
@@ -56,8 +60,8 @@ export default function DocumentPage({ params }: { params: Promise<{ id: string 
         <LibraryBlocks editable={editable} onInsert={c => ed.current?.insert(c)} />
       </aside>
       <main className="editor-canvas">
-        <DocEditor ref={ed} content={doc.content} editable={editable} page={page} zoom={zoom} onOutline={setOutline} onStats={setStats}
-          onChange={c => queue({ content: c })} />
+        {live.ready ? <DocEditor key={live.collab ? "collab" : "rest"} ref={ed} content={doc.content} editable={editable && (!live.collab || live.write)} page={page} zoom={zoom} onOutline={setOutline} onStats={setStats} collab={live.collab}
+          onChange={c => { if (!live.collab) queue({ content: c }); }} /> : <div className="sheet skeleton-sheet" />}
         <div className="statusbar" role="status"><span>{stats.words.toLocaleString()} words · {stats.characters.toLocaleString()} characters</span><span className="row gap-4"><button className="btn xs ghost" aria-label="Zoom out" onClick={() => setZoom(z => Math.max(.5, +(z - .1).toFixed(2)))}><ZoomOut size={13} /></button><span data-testid="zoom">{Math.round(zoom * 100)}%</span><button className="btn xs ghost" aria-label="Zoom in" onClick={() => setZoom(z => Math.min(2, +(z + .1).toFixed(2)))}><ZoomIn size={13} /></button></span></div>
       </main>
       <aside className="editor-side">

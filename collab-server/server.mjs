@@ -64,7 +64,7 @@ async function recheck() {
       const r = await api("POST", "/api/v1/internal/collab/authorize", { document_id: ctx.document_id, org_id: ctx.org_id, user_id: ctx.user.id });
       if (r.status !== 200 || !r.body?.read) { log("revoked.read", { name, user: ctx.user.id }); conn.close({ code: 4403, reason: "access revoked" }); continue; }
       const ro = !r.body.write;
-      if (conn.readOnly !== ro) { conn.readOnly = ro; log(ro ? "revoked.write" : "granted.write", { name, user: ctx.user.id, status: r.body.status }); }
+      if (conn.readOnly !== ro) { conn.readOnly = ro; try { conn.sendStateless(JSON.stringify({ type: "access", write: !ro, status: r.body.status })); } catch { /* connection closing */ } log(ro ? "revoked.write" : "granted.write", { name, user: ctx.user.id, status: r.body.status }); }
       // Edits made outside collaboration (REST/restore/MCP) → reseed once per new revision.
       if (m && r.body.external_change && r.body.revision !== m.revision && !m.reseeding) {
         m.reseeding = true;

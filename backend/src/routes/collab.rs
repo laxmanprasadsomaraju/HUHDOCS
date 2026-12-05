@@ -67,7 +67,7 @@ async fn ticket(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>) -> Ap
     let d = super::documents::load_doc(&st, a.org_id, id).await?;
     let url = std::env::var("COLLAB_PUBLIC_URL").unwrap_or_else(|_| "auto".into());
     Ok(Json(json!({"ticket": make_ticket(&s, id, a.org_id, a.user_id, chrono::Utc::now().timestamp()), "url": url, "document_id": id,
-        "write": a.can("write") && lifecycle::editable(d["status"].as_str().unwrap_or("")) && d["deleted_at"].is_null(), "expires_in": TICKET_TTL_SECS})))
+        "write": a.can("write") && lifecycle::editable(d["status"].as_str().unwrap_or("")) && d["deleted_at"].is_null(), "expires_in": TICKET_TTL_SECS, "user": {"id": a.user_id, "name": a.name}})))
 }
 
 /// Current rights of a user on a document, evaluated from the database every time.
