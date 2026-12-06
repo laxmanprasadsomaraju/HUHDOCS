@@ -1,0 +1,115 @@
+
+Running 69 tests using 2 workers
+
+[1/69] e2e/app.spec.ts:5:3 › authentication & multi-login › login page renders and rejects a wrong password
+[2/69] e2e/business-scenario.spec.ts:22:1 › complete customer journey: quote → collaboration → approval → email → selection → signature → payment → contract → reports → audit
+[3/69] e2e/app.spec.ts:12:3 › authentication & multi-login › unauthenticated app route redirects to login
+[4/69] e2e/app.spec.ts:15:3 › authentication & multi-login › owner logs in and sees their organisation
+e2e/business-scenario.spec.ts:22:1 › complete customer journey: quote → collaboration → approval → email → selection → signature → payment → contract → reports → audit
+step 1 Company and contact +2.9s
+
+step 2 Products selected +3.0s
+
+step 3 Multi-year quotation +3.0s
+
+step 4 Engine pricing +3.0s
+
+step 5 Branded proposal +3.4s
+
+[5/69] e2e/app.spec.ts:18:3 › authentication & multi-login › a second tenant sees only its own organisation (tenant isolation in UI)
+[6/69] e2e/app.spec.ts:28:3 › authentication & multi-login › viewer-level members cannot reach platform administration
+[7/69] e2e/app.spec.ts:32:3 › authentication & multi-login › platform admin sees tenants with revenue and cost
+[8/69] e2e/app.spec.ts:36:3 › authentication & multi-login › logout clears the session (fresh session, so shared ones survive)
+[9/69] e2e/app.spec.ts:46:26 › every navigation page renders without runtime errors › page /
+[10/69] e2e/app.spec.ts:46:26 › every navigation page renders without runtime errors › page /documents
+step 6 Two-user collaboration +14.7s
+
+step 7 Manager approval +15.7s
+
+step 8 Email via Mailpit +16.5s
+
+[11/69] e2e/app.spec.ts:46:26 › every navigation page renders without runtime errors › page /templates
+step 9 Recipient opened (mobile viewport) +17.1s
+
+step 10 Optional products selected +17.7s
+
+step 11 Recalculation / re-approval +17.8s
+
+[12/69] e2e/app.spec.ts:46:26 › every navigation page renders without runtime errors › page /library
+step 12 Signed +19.2s
+
+step 13 Final signed PDF +19.2s
+
+step 14 Completion certificate +19.2s
+
+step 15 Integrity verified +19.3s
+
+step 16 Sandbox payment (SIMULATED) +19.4s
+
+step 17 Contract record +19.5s
+
+step 18 Renewal reminder +19.5s
+
+step 19 Reports +19.5s
+
+step 20 Audit trail +19.6s
+
+[13/69] e2e/collab.spec.ts:8:3 › real-time collaboration › two users see each other's edits and presence; lock propagates
+[14/69] e2e/app.spec.ts:46:26 › every navigation page renders without runtime errors › page /contacts
+[15/69] e2e/app.spec.ts:46:26 › every navigation page renders without runtime errors › page /companies
+[16/69] e2e/app.spec.ts:46:26 › every navigation page renders without runtime errors › page /products
+[17/69] e2e/app.spec.ts:46:26 › every navigation page renders without runtime errors › page /quotes
+[18/69] e2e/app.spec.ts:46:26 › every navigation page renders without runtime errors › page /quotes/new
+[19/69] e2e/collab.spec.ts:33:3 › real-time collaboration › collaboration ticket cannot be obtained for another tenant's document
+[20/69] e2e/app.spec.ts:46:26 › every navigation page renders without runtime errors › page /contracts
+[21/69] e2e/editor.spec.ts:17:3 › document editor › toolbar: font, size, bold, colour persist through autosave
+[22/69] e2e/app.spec.ts:46:26 › every navigation page renders without runtime errors › page /deal-rooms
+[23/69] e2e/app.spec.ts:46:26 › every navigation page renders without runtime errors › page /forms
+[24/69] e2e/app.spec.ts:46:26 › every navigation page renders without runtime errors › page /workflows
+[25/69] e2e/editor.spec.ts:29:3 › document editor › slash command inserts a table; table bubble merges cells
+[26/69] e2e/app.spec.ts:46:26 › every navigation page renders without runtime errors › page /reports
+[27/69] e2e/app.spec.ts:46:26 › every navigation page renders without runtime errors › page /integrations
+[28/69] e2e/editor.spec.ts:42:3 › document editor › find & replace: case-insensitive count and replace all
+[29/69] e2e/app.spec.ts:46:26 › every navigation page renders without runtime errors › page /developer
+[30/69] e2e/app.spec.ts:46:26 › every navigation page renders without runtime errors › page /settings
+[31/69] e2e/editor.spec.ts:50:3 › document editor › image upload, caption and alignment persist and render
+[32/69] e2e/app.spec.ts:46:26 › every navigation page renders without runtime errors › page /admin
+[33/69] e2e/app.spec.ts:54:3 › shell UX › command palette opens with Ctrl+K and navigates
+[34/69] e2e/app.spec.ts:59:3 › shell UX › dark theme toggle persists
+[35/69] e2e/app.spec.ts:64:3 › shell UX › template gallery filters by category
+[36/69] e2e/editor.spec.ts:64:3 › document editor › business blocks: field validation, signature role and pricing placeholder
+[37/69] e2e/app.spec.ts:71:3 › documents & e-signature (real browser) › create from template, two sequential signers sign, PDF + verification
+[38/69] e2e/editor.spec.ts:78:3 › document editor › page setup: landscape, header, watermark → print preview reflects them
+[39/69] e2e/app.spec.ts:93:3 › documents & e-signature (real browser) › used signing link cannot be reused
+[40/69] e2e/editor.spec.ts:90:3 › document editor › outline, word count and zoom
+[41/69] e2e/app.spec.ts:102:3 › documents & e-signature (real browser) › typed signature shorter than 2 characters is rejected by the server
+[42/69] e2e/app.spec.ts:111:3 › documents & e-signature (real browser) › signer can decline with a reason
+[43/69] e2e/editor.spec.ts:96:3 › document editor › DOCX export downloads a valid Word file
+[44/69] e2e/app.spec.ts:121:3 › documents & e-signature (real browser) › completed document is locked in the editor
+[45/69] e2e/editor.spec.ts:102:3 › document editor › undo / redo and keyboard shortcuts
+[46/69] e2e/app.spec.ts:129:3 › public form, deal room, payment › public form submission is stored
+[47/69] e2e/app.spec.ts:138:3 › public form, deal room, payment › honeypot-filled submission is silently discarded (not stored)
+[48/69] e2e/app.spec.ts:144:3 › public form, deal room, payment › deal room: stakeholder invite link opens the room, comments and milestones work
+[49/69] e2e/phase2-ui.spec.ts:5:1 › workflow designer: build a branching flow on the canvas, save as a version, test run shows per-step log
+[50/69] e2e/app.spec.ts:155:3 › public form, deal room, payment › deal room password is enforced
+[51/69] e2e/phase2-ui.spec.ts:28:1 › designer refuses an unconnected step
+[52/69] e2e/app.spec.ts:168:3 › CPQ, reports, settings, GDPR › quote builder calculates through the backend engine
+[53/69] e2e/phase2-ui.spec.ts:35:1 › reports: nested filter group + calculated field, then add to a dashboard with live data
+[54/69] e2e/app.spec.ts:172:3 › CPQ, reports, settings, GDPR › report runs and exports CSV
+[55/69] e2e/app.spec.ts:179:3 › CPQ, reports, settings, GDPR › audit chain verifies in Settings → Privacy
+[56/69] e2e/phase2-ui.spec.ts:55:1 › migration centre wizard: preview writes nothing, import creates, history recorded
+[57/69] e2e/app.spec.ts:183:3 › CPQ, reports, settings, GDPR › contact GDPR export returns personal data
+[58/69] e2e/app.spec.ts:187:3 › CPQ, reports, settings, GDPR › API key bearer auth works and is scoped to the tenant
+[59/69] e2e/app.spec.ts:192:3 › CPQ, reports, settings, GDPR › CSRF: cookie session mutation without token is rejected
+[60/69] e2e/phase2-ui.spec.ts:68:1 › owner panel shows unit economics with calculation rules
+[61/69] e2e/quote-selection.spec.ts:7:1 › recipient adjusts optional products and quantities; re-approval gate; frozen terms
+[62/69] e2e/phase2-ui.spec.ts:76:3 › axe: no serious or critical violations on /
+[63/69] e2e/phase2-ui.spec.ts:76:3 › axe: no serious or critical violations on /documents
+[64/69] e2e/phase2-ui.spec.ts:76:3 › axe: no serious or critical violations on /quotes
+[65/69] e2e/phase2-ui.spec.ts:76:3 › axe: no serious or critical violations on /reports
+[66/69] e2e/phase2-ui.spec.ts:76:3 › axe: no serious or critical violations on /workflows
+[67/69] e2e/phase2-ui.spec.ts:76:3 › axe: no serious or critical violations on /integrations
+[68/69] e2e/phase2-ui.spec.ts:76:3 › axe: no serious or critical violations on /contracts
+[69/69] e2e/phase2-ui.spec.ts:76:3 › axe: no serious or critical violations on /settings
+  69 passed (1.8m)
+EXIT 0

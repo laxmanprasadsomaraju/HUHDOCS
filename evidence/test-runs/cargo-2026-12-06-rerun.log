@@ -1,0 +1,44 @@
+   Compiling wigmore-api v0.1.0 (/workspace/work/wigmore-doc/backend)
+    Finished `test` profile [unoptimized] target(s) in 11.41s
+     Running tests/api_commerce.rs (/tmp/wt/debug/build/wigmore-api/12f6891a57e07f79/out/api_commerce-12f6891a57e07f79)
+
+running 21 tests
+test auto_approval_within_policy ... ok
+test approval_flow_and_segregation ... ok
+test bundle_components_included ... ok
+test checkout_idempotent_replay ... ok
+test checkout_requires_idempotency_key ... ok
+test custom_report_grouping_pivot_drilldown ... ok
+test customer_specific_price_book ... ok
+test failed_then_retry_succeeds ... ok
+test dependency_enforced_via_api ... ok
+test price_comes_from_price_book_not_client ... ok
+test kpis_with_definitions ... ok
+test quote_create_and_totals_definitions ... ok
+test quote_versioning ... ok
+test quote_to_document_requires_approval ... ok
+test report_rejects_injection ... ok
+test report_exports ... ok
+test saved_scheduled_report_sends ... ok
+test sandbox_payment_settles_once ... ok
+test tiered_product_via_api ... ok
+test viewer_needs_reports_permission ... ok
+test webhook_signature_enforced ... ok
+
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.65s
+
+     Running tests/api_phase2.rs (/tmp/wt/debug/build/wigmore-api/ffc3e58e9d541ca5/out/api_phase2-ffc3e58e9d541ca5)
+
+running 8 tests
+test dashboards_crud_and_role_visibility ... ok
+test collaboration_ticket_and_internal_endpoints ... ok
+test emails_are_queued_with_branding_and_header_injection_is_refused ... ok
+test idempotency_key_prevents_duplicates ... ok
+test image_asset_upload_and_print_html_inlines_it ... ok
+test report_filter_tree_and_calculated_fields_match_independent_sql ... ok
+test pandadoc_migration_preview_execute_resume_and_dedupe ... ok
+test workflow_versions_validation_and_cancel ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.80s
+
+EXIT 0
