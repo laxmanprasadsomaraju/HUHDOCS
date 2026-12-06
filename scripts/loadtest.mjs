@@ -1,11 +1,17 @@
 // Minimal HTTP load generator (no dependencies). Measures latency percentiles and throughput for
 // representative API calls at a fixed concurrency. Usage:
-//   WIGMORE_API_URL=http://localhost:8080 WIGMORE_API_KEY=wd_live_… node scripts/loadtest.mjs [seconds=20] [concurrency=16]
+//   WIGMORE_API_URL=http://localhost:8080 WIGMORE_EMAIL=… WIGMORE_PASSWORD=… node scripts/loadtest.mjs [seconds=20] [concurrency=16]
 // Results are written to evidence/test-runs/loadtest-<timestamp>.json. Numbers depend on the machine; record them with its specs.
 import fs from "node:fs";
 const API = process.env.WIGMORE_API_URL || "http://localhost:8080"; const KEY = process.env.WIGMORE_API_KEY;
 const secs = +(process.argv[2] || 20), conc = +(process.argv[3] || 16);
-const H = { authorization: `Bearer ${KEY}`, "content-type": "application/json" };
+// API keys are rate-limited per key (HTTP 429 by design), so the default mode signs in with a browser-style session.
+let H = { authorization: `Bearer ${KEY}`, "content-type": "application/json" };
+if (process.env.WIGMORE_EMAIL) {
+  const r = await fetch(`${API}/api/v1/auth/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: process.env.WIGMORE_EMAIL, password: process.env.WIGMORE_PASSWORD }) });
+  const cookies = r.headers.getSetCookie().map(c => c.split(";")[0]); const csrf = cookies.find(c => c.startsWith("wd_csrf="))?.split("=")[1];
+  H = { cookie: cookies.join("; "), "x-csrf-token": csrf, "content-type": "application/json" };
+}
 const products = (await (await fetch(`${API}/api/v1/products`, { headers: H })).json()); const sku = (products.items || products)[0].sku;
 const scenarios = {
   "GET /health/ready": () => fetch(`${API}/health/ready`),

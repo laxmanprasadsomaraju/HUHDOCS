@@ -1,0 +1,53 @@
+{
+  "at": "2026-12-06T14:11:39.175Z",
+  "api": "http://localhost:8081",
+  "seconds": 15,
+  "concurrency": 16,
+  "results": [
+    {
+      "scenario": "GET /health/ready",
+      "requests": 23724,
+      "errors": 0,
+      "rps": 1581.6,
+      "p50_ms": 9.1,
+      "p95_ms": 15.7,
+      "p99_ms": 21.6
+    },
+    {
+      "scenario": "GET /documents (list)",
+      "requests": 139280,
+      "errors": 138081,
+      "rps": 9285.3,
+      "p50_ms": 1.1,
+      "p95_ms": 5.8,
+      "p99_ms": 10.6
+    },
+    {
+      "scenario": "POST /quotes/calculate (CPQ engine)",
+      "requests": 94687,
+      "errors": 94687,
+      "rps": 6312.5,
+      "p50_ms": 1.8,
+      "p95_ms": 6.7,
+      "p99_ms": 9.5
+    },
+    {
+      "scenario": "POST /reports/run (grouped)",
+      "requests": 93295,
+      "errors": 93123,
+      "rps": 6219.7,
+      "p50_ms": 1.9,
+      "p95_ms": 6.8,
+      "p99_ms": 9.7
+    },
+    {
+      "scenario": "GET /search",
+      "requests": 143649,
+      "errors": 142621,
+      "rps": 9576.6,
+      "p50_ms": 1.1,
+      "p95_ms": 5.9,
+      "p99_ms": 9.3
+    }
+  ]
+}

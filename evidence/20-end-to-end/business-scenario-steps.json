@@ -1,0 +1,107 @@
+{
+  "at": "2026-12-06T14:00:05.092Z",
+  "document_id": "817f9333-b102-46d5-8d73-839115574659",
+  "quote": "Q-2026-00016",
+  "steps": [
+    {
+      "n": 1,
+      "name": "Company and contact",
+      "detail": "{\"company\":\"848304fd-3009-49d7-a235-cb8984334bfe\",\"contact\":\"7976de44-b7a9-4fa0-be09-33910aff38ee\"}"
+    },
+    {
+      "n": 2,
+      "name": "Products selected",
+      "detail": "WD-PLAT×1, WD-SEAT×40, WD-ONB×1, WD-SUP×1"
+    },
+    {
+      "n": 3,
+      "name": "Multi-year quotation",
+      "detail": "{\"number\":\"Q-2026-00016\",\"term_months\":36,\"uplift\":\"5%\"}"
+    },
+    {
+      "n": 4,
+      "name": "Engine pricing",
+      "detail": "{\"subtotal\":\"8545.00\",\"discount\":\"427.25\",\"tax\":\"1867.08\",\"total\":\"9984.83\",\"tcv\":\"61493.83\",\"first_payment\":{\"amount\":\"18909.36\",\"amount_ex_tax\":\"15373.46\",\"due_month\":0,\"label\":\"Deposit (25%) due on signature\",\"tax\":\"3535.90\"}}"
+    },
+    {
+      "n": 5,
+      "name": "Branded proposal",
+      "detail": "{\"document\":\"817f9333-b102-46d5-8d73-839115574659\",\"library_clause\":\"Data processing (GDPR Art. 28)\"}"
+    },
+    {
+      "n": 6,
+      "name": "Two-user collaboration",
+      "detail": "both edits converged and persisted via the collaboration server"
+    },
+    {
+      "n": 7,
+      "name": "Manager approval",
+      "detail": "approved by manager@wigmore.dev"
+    },
+    {
+      "n": 8,
+      "name": "Email via Mailpit",
+      "detail": "{\"subject\":\"Aoife Byrne sent you “Proposal Q-2026-00016 – Northbridge Logistics 1796565588223” to sign\",\"mailpit_id\":\"1yuyUFcTt7S40OUPBpLuD9\"}"
+    },
+    {
+      "n": 9,
+      "name": "Recipient opened (mobile viewport)",
+      "detail": "signing page"
+    },
+    {
+      "n": 10,
+      "name": "Optional products selected",
+      "detail": "training added, seats 40 → 60"
+    },
+    {
+      "n": 11,
+      "name": "Recalculation / re-approval",
+      "detail": "{\"status\":\"accepted\",\"total\":\"13139.78\",\"reasons\":[]}"
+    },
+    {
+      "n": 12,
+      "name": "Signed",
+      "detail": "consent recorded"
+    },
+    {
+      "n": 13,
+      "name": "Final signed PDF",
+      "detail": "{\"bytes\":50116}"
+    },
+    {
+      "n": 14,
+      "name": "Completion certificate",
+      "detail": "{\"signed_revision\":4,\"hash\":\"de64e8dcffa74fa3fad2d4d3f14227e0b2b36facf1e5f62eeb1ed6d8c0c9a679\"}"
+    },
+    {
+      "n": 15,
+      "name": "Integrity verified",
+      "detail": "frozen revision content matches recorded hash:true; signed PDF matches recorded SHA-256:true; organisation audit chain intact:true"
+    },
+    {
+      "n": 16,
+      "name": "Sandbox payment (SIMULATED)",
+      "detail": "{\"amount\":22925.78,\"currency\":\"EUR\",\"retry_returned_same_payment\":true}"
+    },
+    {
+      "n": 17,
+      "name": "Contract record",
+      "detail": "7809011a-92e2-4725-86fa-b40acb595a0a"
+    },
+    {
+      "n": 18,
+      "name": "Renewal reminder",
+      "detail": "2029-09-01T09:00:00Z"
+    },
+    {
+      "n": 19,
+      "name": "Reports",
+      "detail": "{\"contracts_rows\":3,\"payments_succeeded\":74927.34}"
+    },
+    {
+      "n": 20,
+      "name": "Audit trail",
+      "detail": "16 events on the document; organisation chain verified"
+    }
+  ]
+}

@@ -72,7 +72,7 @@ impl AppState {
         AppState {
             pool, cfg, storage,
             login_limiter: Arc::new(security::RateLimiter::new(10, Duration::from_secs(60))),
-            api_limiter: Arc::new(security::RateLimiter::new(1200, Duration::from_secs(60))),
+            api_limiter: Arc::new(security::RateLimiter::new(std::env::var("API_RATE_LIMIT_PER_MIN").ok().and_then(|v| v.parse().ok()).unwrap_or(1200), Duration::from_secs(60))),
             public_limiter: Arc::new(security::RateLimiter::new(120, Duration::from_secs(60))),
         }
     }
