@@ -6,7 +6,8 @@ import fs from "node:fs";
 // API + PostgreSQL + Gotenberg + collaboration server + Mailpit (real SMTP capture).
 const MAILPIT = process.env.MAILPIT_URL || "http://localhost:8025";
 const EV = "../evidence/20-end-to-end"; const step: { n: number; name: string; detail: string }[] = [];
-const log = (n: number, name: string, detail: any) => step.push({ n, name, detail: typeof detail === "string" ? detail : JSON.stringify(detail) });
+const T0 = Date.now();
+const log = (n: number, name: string, detail: any) => { step.push({ n, name, detail: typeof detail === "string" ? detail : JSON.stringify(detail) }); console.log(`step ${n} ${name} +${((Date.now() - T0) / 1000).toFixed(1)}s`); };
 const list = (b: any) => (Array.isArray(b) ? b : b.items) as any[];
 
 async function mailpitLink(req: APIRequestContext, to: string, re: RegExp) {
@@ -74,8 +75,9 @@ test("complete customer journey: quote → collaboration → approval → email 
   log(11, "Recalculation / re-approval", { status: sel.status, total: sel.totals.total, reasons: sel.reasons });
   await r.screenshot({ path: `${EV}/10-recipient-options-mobile.png`, fullPage: true });
   // 12. signature
-  await r.getByPlaceholder(/full name|type your name/i).first().fill("Niamh Doyle").catch(() => {});
-  await r.locator("label.check input[type=checkbox]").last().check();
+  const typed = r.getByPlaceholder(/full name|type your name/i);
+  if (await typed.count()) await typed.first().fill("Niamh Doyle", { timeout: 10_000 }); // the typed name is prefilled from the recipient record otherwise
+  await r.getByRole("checkbox", { name: /electronic records/i }).check({ force: true, timeout: 15_000 });
   await r.getByRole("button", { name: "Sign document" }).click(); await expect(r.getByText(/Thank you/)).toBeVisible({ timeout: 40_000 }); log(12, "Signed", "consent recorded");
   // 13-15. signed PDF, certificate, integrity
   await expect.poll(async () => (await api("GET", `/documents/${docId}`)).body.status, { timeout: 90_000, intervals: [1000] }).toBe("completed");

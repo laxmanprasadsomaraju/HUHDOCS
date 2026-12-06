@@ -50,7 +50,7 @@ export const server = new Server({
   async onStoreDocument({ documentName, document }) {
     const m = meta.get(documentName); if (!m || m.editors.size === 0) return; // nothing user-authored to persist
     const r = await api("PUT", `/api/v1/internal/collab/documents/${documentName}`, { org_id: m.org_id, content: fragmentToJSON(document), ydoc: Buffer.from(Y.encodeStateAsUpdate(document)).toString("base64"), editors: [...m.editors] });
-    if (r.status === 200) { m.revision = r.body.revision; m.editors.clear(); log("store.ok", { documentName, revision: m.revision }); }
+    if (r.status === 200) { m.revision = r.body.revision; m.editors.clear(); log("store.ok", { documentName, revision: m.revision }); document.broadcastStateless(JSON.stringify({ type: "stored", revision: m.revision, at: Date.now() })); }
     else log("store.refused", { documentName, status: r.status, body: r.body });
   },
   async afterUnloadDocument({ documentName }) { meta.delete(documentName); },

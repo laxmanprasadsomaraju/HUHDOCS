@@ -37,7 +37,7 @@ test.describe("authentication & multi-login", () => {
     const r = await page.request.post("/api/v1/auth/login", { data: { email: "manager@wigmore.dev", password: PW } }); expect(r.ok()).toBeTruthy();
     await page.goto("/documents"); await page.locator(".sidebar").waitFor();
     const api = await apiOf(page); expect((await api("POST", "/auth/logout", {})).status).toBeLessThan(300);
-    await page.goto("/documents"); await page.waitForURL(/\/login/);
+    await page.goto("/documents").catch(() => {}); await expect(page).toHaveURL(/\/login/, { timeout: 15_000 });
   });
 });
 

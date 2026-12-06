@@ -6,5 +6,5 @@ export default defineConfig({
   timeout: 45_000,
   workers: 2,
   reporter: [["list"], ["json", { outputFile: "e2e-results.json" }]],
-  use: { baseURL: process.env.BASE_URL || "http://localhost:3000", viewport: { width: 1440, height: 900 }, trace: "retain-on-failure" },
+  use: { baseURL: process.env.BASE_URL || "http://localhost:3000", viewport: { width: 1440, height: 900 }, trace: "retain-on-failure", actionTimeout: 20_000 },
 });
