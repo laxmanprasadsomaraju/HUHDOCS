@@ -50,6 +50,7 @@ pub async fn run_once(st: &AppState) -> anyhow::Result<bool> {
     let res = match kind.as_str() {
         "run_workflow" => run_workflow(st, org.unwrap(), &payload).await,
         "deliver_webhook" => deliver_webhook(st, org.unwrap(), &payload).await,
+        "send_email" => { let e = payload["email_id"].as_str().and_then(|x| Uuid::parse_str(x).ok()).ok_or(AppError::BadRequest("email_id".into()))?; crate::mailer::deliver(st, e).await }
         "finalize_document" => { let d = payload["document_id"].as_str().and_then(|x| Uuid::parse_str(x).ok()).ok_or(AppError::BadRequest("document_id".into()))?; routes::signing::finalize(st, org.unwrap(), d).await }
         "connector_sync" => routes::integrations::run_sync_job(st, org.unwrap(), &payload).await,
         other => Err(AppError::BadRequest(format!("unknown job kind {other}"))),
@@ -146,7 +147,8 @@ pub async fn run_workflow(st: &AppState, org: Uuid, p: &Value) -> AppResult<()> 
             } }
         }
     };
-    sqlx::query("UPDATE workflow_runs SET attempts=attempts+1, status='running' WHERE id=$1").bind(run_id).execute(&st.pool).await?;
+    let n = sqlx::query("UPDATE workflow_runs SET attempts=attempts+1, status='running' WHERE id=$1 AND status<>'cancelled'").bind(run_id).execute(&st.pool).await?.rows_affected();
+    if n == 0 { return Ok(()); } // cancelled while waiting for a delay
     let steps = def.get("steps").and_then(|s| s.as_array()).cloned().unwrap_or_default();
     let find = |id: &str| steps.iter().find(|s| s["id"].as_str() == Some(id)).cloned();
     let mut ctx = json!({"trigger": p["trigger"], "payload": p["payload"], "steps": {}});
@@ -154,11 +156,13 @@ pub async fn run_workflow(st: &AppState, org: Uuid, p: &Value) -> AppResult<()> 
     let prior: Value = sqlx::query_scalar("SELECT log FROM workflow_runs WHERE id=$1").bind(run_id).fetch_one(&st.pool).await?;
     let done: std::collections::HashSet<String> = prior.as_array().map(|a| a.iter().filter(|l| l["status"] == "ok" || l["status"] == "simulated").filter_map(|l| l["step"].as_str().map(String::from)).collect()).unwrap_or_default();
     for l in prior.as_array().cloned().unwrap_or_default() { if let Some(sid) = l["step"].as_str() { ctx["steps"][sid] = l["output"].clone(); } }
-    let mut current = p.get("resume_step").and_then(|r| r.as_str()).map(String::from).or_else(|| steps.first().and_then(|s| s["id"].as_str().map(String::from)));
+    let mut current = p.get("resume_step").and_then(|r| r.as_str()).map(String::from).or_else(|| def.get("start").and_then(|s| s.as_str()).map(String::from)).or_else(|| steps.first().and_then(|s| s["id"].as_str().map(String::from)));
     let mut guard = 0;
     while let Some(sid) = current.clone() {
         guard += 1; if guard > 100 { return fail_run(st, run_id, "step limit exceeded (possible loop)").await; }
         let Some(step) = find(&sid) else { return fail_run(st, run_id, &format!("step '{sid}' not found")).await };
+        let status_now: String = sqlx::query_scalar("SELECT status FROM workflow_runs WHERE id=$1").bind(run_id).fetch_one(&st.pool).await?;
+        if status_now == "cancelled" { return Ok(()); }
         let ty = step["type"].as_str().unwrap_or("");
         if done.contains(&sid) && ty != "condition" { current = step["next"].as_str().map(String::from); continue; }
         let cfg = step.get("config").cloned().unwrap_or(json!({}));
@@ -186,7 +190,7 @@ pub async fn run_workflow(st: &AppState, org: Uuid, p: &Value) -> AppResult<()> 
         }
         current = step["next"].as_str().map(String::from);
     }
-    sqlx::query("UPDATE workflow_runs SET status='succeeded', error=NULL, finished_at=now() WHERE id=$1").bind(run_id).execute(&st.pool).await?;
+    sqlx::query("UPDATE workflow_runs SET status='succeeded', error=NULL, finished_at=now() WHERE id=$1 AND status<>'cancelled'").bind(run_id).execute(&st.pool).await?;
     Ok(())
 }
 

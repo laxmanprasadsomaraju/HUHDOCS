@@ -3,6 +3,12 @@ use wigmore_api::{app, connect, seed, worker, AppState, Config};
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     dotenvy::dotenv().ok();
+    // Container healthcheck: exits 0 only when /health/ready reports ready (no DB connection of its own).
+    if std::env::args().nth(1).as_deref() == Some("healthcheck") {
+        let addr = std::env::var("HEALTHCHECK_URL").unwrap_or_else(|_| "http://127.0.0.1:8080/health/ready".into());
+        let ok = reqwest::Client::builder().no_proxy().timeout(std::time::Duration::from_secs(4)).build()?.get(addr).send().await.map(|r| r.status().is_success()).unwrap_or(false);
+        std::process::exit(if ok { 0 } else { 1 });
+    }
     tracing_subscriber::fmt().with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info,sqlx=warn".into())).json().init();
     let url = std::env::var("DATABASE_URL").unwrap_or_else(|_| "postgres://wigmore:wigmore@localhost:5432/wigmore".into());
     let pool = connect(&url).await?;

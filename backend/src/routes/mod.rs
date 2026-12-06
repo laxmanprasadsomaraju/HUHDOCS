@@ -9,7 +9,9 @@ pub mod dealrooms;
 pub mod documents;
 pub mod identity;
 pub mod integrations;
+pub mod migration;
 pub mod payments;
+pub mod platform;
 pub mod quote_selection;
 pub mod reports;
 pub mod signing;
@@ -41,7 +43,9 @@ pub fn router() -> Router<AppState> {
             .merge(payments::routes())
             .merge(ai::routes())
             .merge(integrations::routes())
-            .merge(admin::routes()))
+            .merge(admin::routes())
+            .merge(platform::routes())
+            .merge(migration::routes()))
 }
 
 async fn ready(axum::extract::State(st): axum::extract::State<AppState>) -> (axum::http::StatusCode, Json<Value>) {
@@ -88,7 +92,7 @@ pub async fn notify(pool: &PgPool, org: Uuid, user: Option<Uuid>, title: &str, b
 }
 
 pub async fn email(pool: &PgPool, org: Option<Uuid>, to: &str, subject: &str, body: &str) -> AppResult<()> {
-    sqlx::query("INSERT INTO outbox_emails (org_id, to_email, subject, body) VALUES ($1,$2,$3,$4)").bind(org).bind(to).bind(subject).bind(body).execute(pool).await?;
+    crate::mailer::queue(pool, org, to, subject, body).await?;
     Ok(())
 }
 

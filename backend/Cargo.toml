@@ -41,6 +41,7 @@ aes-gcm = "0.10"
 urlencoding = "2"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 rust_xlsxwriter = "0.79"
+lettre = { version = "0.11", default-features = false, features = ["tokio1", "tokio1-rustls-tls", "smtp-transport", "builder", "hostname"] }
 
 [dev-dependencies]
 rust_decimal_macros = "1"

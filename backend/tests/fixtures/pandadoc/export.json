@@ -1,0 +1,88 @@
+{
+ "contacts": {
+  "results": [
+   {
+    "id": "pdc_1",
+    "email": "maria.keane@contoso.example",
+    "first_name": "Maria",
+    "last_name": "Keane",
+    "company": "Contoso Ltd",
+    "phone": "+353 1 555 0101",
+    "job_title": "COO"
+   },
+   {
+    "id": "pdc_2",
+    "email": "tom.byrne@fabrikam.example",
+    "first_name": "Tom",
+    "last_name": "Byrne",
+    "company": "Fabrikam",
+    "job_title": "CFO"
+   },
+   {
+    "id": "pdc_3",
+    "email": "not-an-email",
+    "first_name": "Broken"
+   },
+   {
+    "id": "pdc_4",
+    "email": "MARIA.KEANE@contoso.example",
+    "first_name": "Maria",
+    "last_name": "Keane (dup)"
+   }
+  ]
+ },
+ "products": {
+  "results": [
+   {
+    "id": "pdp_1",
+    "sku": "PD-CONSULT",
+    "title": "Consulting day",
+    "price": "1100.00",
+    "currency": "EUR",
+    "description": "On-site consulting"
+   },
+   {
+    "id": "pdp_2",
+    "sku": "PD-BAD",
+    "title": "Broken price",
+    "price": "n/a"
+   }
+  ]
+ },
+ "templates": {
+  "results": [
+   {
+    "id": "pdt_1",
+    "name": "Imported MSA",
+    "content_text": "Master Services Agreement between {{client.company}} and us.\n\n1. Services."
+   }
+  ]
+ },
+ "documents": {
+  "results": [
+   {
+    "id": "pdd_1",
+    "name": "Contoso Proposal (signed)",
+    "status": "document.completed",
+    "date_completed": "2026-10-02T14:31:00Z",
+    "recipients": [
+     {
+      "email": "maria.keane@contoso.example",
+      "role": "signer"
+     }
+    ],
+    "pdf_base64": "JVBERi0xLjQKMSAwIG9iajw8L1R5cGUvQ2F0YWxvZy9QYWdlcyAyIDAgUj4+ZW5kb2JqIDIgMCBvYmo8PC9UeXBlL1BhZ2VzL0tpZHNbMyAwIFJdL0NvdW50IDE+PmVuZG9iaiAzIDAgb2JqPDwvVHlwZS9QYWdlL1BhcmVudCAyIDAgUi9NZWRpYUJveFswIDAgNTk1IDg0Ml0+PmVuZG9iagp0cmFpbGVyPDwvUm9vdCAxIDAgUj4+CiUlRU9GCg=="
+   },
+   {
+    "id": "pdd_2",
+    "name": "Fabrikam Quote (draft)",
+    "status": "document.draft"
+   },
+   {
+    "id": "pdd_3",
+    "name": "Old signed (no file)",
+    "status": "document.completed"
+   }
+  ]
+ }
+}

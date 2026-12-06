@@ -17,6 +17,8 @@ pub fn routes() -> Router<AppState> {
         .route("/workflows/{id}/test", post(test_wf))
         .route("/workflows/{id}/runs", get(runs))
         .route("/workflow-runs/{id}/retry", post(retry_run))
+        .route("/workflow-runs/{id}/cancel", post(cancel_run))
+        .route("/workflows/{id}/versions", get(versions))
         .route("/hooks/{org}/{secret}", post(incoming_webhook))
         .route("/tasks", get(list_tasks))
 }
@@ -121,7 +123,23 @@ pub fn validate_workflow(def: &Value) -> Result<(), String> {
         if !ACTIONS.contains(&ty) { return Err(format!("unknown step type '{ty}'")); }
         for k in ["next", "on_true", "on_false"] { if let Some(n) = s[k].as_str() { if !ids.contains(n) { return Err(format!("step '{}' points to missing step '{n}'", s["id"].as_str().unwrap_or(""))); } } }
         if ty == "ai_action" && s["config"]["authorised"] != true { return Err("ai_action steps require config.authorised = true (admin authorisation)".into()); }
+        if ty == "delay" { let secs = s["config"]["seconds"].as_i64().unwrap_or(60); if !(1..=31_536_000).contains(&secs) { return Err("delay must be between 1 second and 365 days".into()); } }
     }
+    if let Some(st) = def.get("start").and_then(|x| x.as_str()) { if !ids.contains(st) { return Err(format!("start step '{st}' does not exist")); } }
+    // Every cycle must contain a delay, otherwise a run could spin forever.
+    let by_id: std::collections::HashMap<&str, &Value> = steps.iter().filter_map(|s| s["id"].as_str().map(|i| (i, s))).collect();
+    fn dfs<'a>(id: &'a str, m: &std::collections::HashMap<&'a str, &'a Value>, path: &mut Vec<&'a str>, done: &mut std::collections::HashSet<&'a str>) -> Result<(), String> {
+        if let Some(i) = path.iter().position(|p| *p == id) {
+            if !path[i..].iter().any(|p| m[p]["type"] == "delay") { return Err(format!("loop without a delay: {}", path[i..].join(" → "))); }
+            return Ok(());
+        }
+        if done.contains(id) { return Ok(()); }
+        path.push(id);
+        for k in ["next", "on_true", "on_false"] { if let Some(n) = m[id][k].as_str() { dfs(n, m, path, done)?; } }
+        path.pop(); done.insert(id); Ok(())
+    }
+    let mut done = std::collections::HashSet::new();
+    for id in by_id.keys() { dfs(id, &by_id, &mut vec![], &mut done)?; }
     Ok(())
 }
 
@@ -143,6 +161,7 @@ async fn create_wf(State(st): State<AppState>, a: Auth, Json(b): Json<Value>) ->
     validate_workflow(&def).map_err(AppError::BadRequest)?;
     if def.to_string().contains("\"ai_action\"") { a.require("settings")?; }
     let id: Uuid = sqlx::query_scalar("INSERT INTO workflows (org_id, name, trigger, definition, active) VALUES ($1,$2,$3,$4,$5) RETURNING id").bind(a.org_id).bind(req_s(&b, "name")?).bind(&trigger).bind(&def).bind(b.get("active").and_then(|x| x.as_bool()).unwrap_or(true)).fetch_one(&st.pool).await?;
+    sqlx::query("INSERT INTO workflow_versions (workflow_id, version, definition, created_by) VALUES ($1,1,$2,$3) ON CONFLICT DO NOTHING").bind(id).bind(&def).bind(a.user_id).execute(&st.pool).await?;
     let mut out = json!({"id": id});
     if trigger == "webhook.incoming" {
         let secret = security::random_token(32);
@@ -163,7 +182,23 @@ async fn update_wf(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>, Js
     let v: Option<i32> = sqlx::query_scalar("UPDATE workflows SET name=coalesce($3,name), definition=CASE WHEN $4::jsonb IS NULL THEN definition ELSE $4::jsonb || jsonb_strip_nulls(jsonb_build_object('webhook_secret_hash', definition->'webhook_secret_hash')) END,
         version=version + CASE WHEN $4::jsonb IS NULL THEN 0 ELSE 1 END, active=coalesce($5,active), updated_at=now() WHERE id=$1 AND org_id=$2 RETURNING version")
         .bind(id).bind(a.org_id).bind(s(&b, "name")).bind(b.get("definition").cloned()).bind(b.get("active").and_then(|x| x.as_bool())).fetch_optional(&st.pool).await?;
-    Ok(Json(json!({"version": v.ok_or(AppError::NotFound)?})))
+    let v = v.ok_or(AppError::NotFound)?;
+    if let Some(d) = b.get("definition") { sqlx::query("INSERT INTO workflow_versions (workflow_id, version, definition, created_by) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING").bind(id).bind(v).bind(d).bind(a.user_id).execute(&st.pool).await?; }
+    Ok(Json(json!({"version": v})))
+}
+
+async fn versions(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>) -> AppResult<Json<Value>> {
+    a.require("read")?;
+    Ok(Json(sqlx::query_scalar(&list_sql("SELECT v.version, v.definition, v.created_at, u.name AS author FROM workflow_versions v JOIN workflows w ON w.id=v.workflow_id LEFT JOIN users u ON u.id=v.created_by WHERE v.workflow_id=$1 AND w.org_id=$2 ORDER BY v.version DESC")).bind(id).bind(a.org_id).fetch_one(&st.pool).await?))
+}
+
+/// Cancels a running or delayed run; the executor checks the status before every step.
+async fn cancel_run(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>) -> AppResult<Json<Value>> {
+    a.require("write")?;
+    let n = sqlx::query("UPDATE workflow_runs SET status='cancelled', finished_at=now(), error='cancelled by user' WHERE id=$1 AND org_id=$2 AND status IN ('running','waiting')").bind(id).bind(a.org_id).execute(&st.pool).await?.rows_affected();
+    if n == 0 { return Err(AppError::Conflict("run is not running".into())); }
+    crate::audit::record_pool(&st.pool, a.org_id, None, &a.actor(), "workflow.run_cancelled", json!({"run_id": id})).await?;
+    Ok(Json(json!({"id": id, "status": "cancelled"})))
 }
 /// Test mode: runs synchronously; external side effects (email, webhook, CRM, documents) are simulated.
 async fn test_wf(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>, Json(b): Json<Value>) -> AppResult<Json<Value>> {
@@ -207,6 +242,15 @@ async fn list_tasks(State(st): State<AppState>, a: Auth) -> AppResult<Json<Value
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test] fn loop_without_delay_rejected() {
+        let d = json!({"steps":[{"id":"a","type":"create_task","next":"b"},{"id":"b","type":"condition","config":{"field":"x"},"on_true":"a","on_false":"c"},{"id":"c","type":"send_email"}]});
+        assert!(validate_workflow(&d).unwrap_err().contains("loop without a delay"));
+        let ok = json!({"steps":[{"id":"a","type":"create_task","next":"w"},{"id":"w","type":"delay","config":{"seconds":3600},"next":"b"},{"id":"b","type":"condition","on_true":"a"}]});
+        assert!(validate_workflow(&ok).is_ok());
+    }
+    #[test] fn start_must_exist() { assert!(validate_workflow(&json!({"start":"zz","steps":[{"id":"a","type":"create_task"}]})).unwrap_err().contains("start step")); }
+    #[test] fn delay_bounds() { assert!(validate_workflow(&json!({"steps":[{"id":"a","type":"delay","config":{"seconds":0}}]})).is_err()); }
+    #[test] fn branches_converge_ok() { assert!(validate_workflow(&json!({"start":"c","steps":[{"id":"c","type":"condition","on_true":"x","on_false":"y"},{"id":"x","type":"send_email","next":"z"},{"id":"y","type":"create_task","next":"z"},{"id":"z","type":"send_webhook"}]})).is_ok()); }
     fn schema() -> Value { json!({"fields":[{"key":"name","label":"Name","type":"text","required":true},{"key":"email","label":"Email","type":"email","required":true},{"key":"plan","label":"Plan","type":"select","options":["basic","pro"]},{"key":"seats","label":"Seats","type":"number","required":true,"show_if":{"field":"plan","equals":"pro"}}]}) }
     #[test] fn valid_schema() { assert!(validate_form_schema(&schema()).is_ok()); assert!(validate_form_schema(&json!({"fields":[{"key":"A"}]})).is_err()); assert!(validate_form_schema(&json!({"fields":[{"key":"a"},{"key":"a"}]})).is_err()); assert!(validate_form_schema(&json!({"fields":[{"key":"a","type":"html"}]})).is_err()); }
     #[test] fn required() { assert!(validate_submission(&schema(), &json!({"email":"a@b.co"})).is_err()); }

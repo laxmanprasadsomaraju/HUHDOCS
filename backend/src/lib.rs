@@ -5,9 +5,12 @@ pub mod audit;
 pub mod auth;
 pub mod cpq;
 pub mod error;
+pub mod idempotency;
 pub mod lifecycle;
+pub mod mailer;
 pub mod pdf;
 pub mod render;
+pub mod reportexpr;
 pub mod richhtml;
 pub mod routes;
 pub mod security;
@@ -83,6 +86,7 @@ pub fn app(state: AppState) -> Router {
         .allow_methods([Method::GET, Method::POST, Method::PUT, Method::PATCH, Method::DELETE])
         .allow_headers([header::CONTENT_TYPE, header::AUTHORIZATION, header::HeaderName::from_static("x-csrf-token"), header::HeaderName::from_static("idempotency-key")]);
     routes::router()
+        .layer(axum::middleware::from_fn_with_state(state.clone(), idempotency::layer))
         .layer(DefaultBodyLimit::max(25 * 1024 * 1024))
         .layer(axum::middleware::from_fn(security_headers))
         .layer(cors)
@@ -115,6 +119,7 @@ pub fn production_preflight(cfg: &Config) -> Result<(), String> {
     if cfg.credentials_key.len() < 32 || cfg.credentials_key.contains("change") || cfg.credentials_key.contains("dev-only") { bad.push("CREDENTIALS_KEY must be a random value of 32+ characters"); }
     if cfg.payment_webhook_secret.contains("change") || cfg.payment_webhook_secret.contains("dev_only") { bad.push("PAYMENT_WEBHOOK_SECRET is a development default"); }
     if !cfg.cookie_secure { bad.push("COOKIE_SECURE must be true"); }
+    if std::env::var("MAIL_TRANSPORT").map(|t| t == "capture" || t.is_empty()).unwrap_or(true) { bad.push("MAIL_TRANSPORT must be smtp, postmark or sendgrid (capture keeps emails on the server)"); }
     if cfg.allow_private_webhooks { bad.push("ALLOW_PRIVATE_WEBHOOKS must be false"); }
     if !cfg.public_app_url.starts_with("https://") { bad.push("PUBLIC_APP_URL must be https"); }
     if bad.is_empty() { Ok(()) } else { Err(bad.join("; ")) }

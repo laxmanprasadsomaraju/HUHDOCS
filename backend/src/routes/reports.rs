@@ -16,6 +16,9 @@ pub fn routes() -> Router<AppState> {
         .route("/reports/validate", get(validate))
         .route("/reports/saved", get(list_saved).post(save))
         .route("/reports/saved/{id}/send", post(send_saved))
+        .route("/dashboards", get(list_dashboards).post(create_dashboard))
+        .route("/dashboards/{id}", get(get_dashboard).put(update_dashboard).delete(delete_dashboard))
+        .route("/dashboards/{id}/data", get(dashboard_data))
 }
 
 pub struct Dataset { pub name: &'static str, pub from: &'static str, pub date: &'static str, pub dims: &'static [(&'static str, &'static str)], pub measures: &'static [(&'static str, &'static str)], pub rows: &'static str }
@@ -46,13 +49,21 @@ pub const DATASETS: &[Dataset] = &[
         dims: &[("workflow", "w.name"), ("status", "r.status"), ("test_mode", "r.test_mode::text"), ("day", "to_char(r.created_at,'YYYY-MM-DD')")],
         measures: &[("runs", "count(*)"), ("succeeded", "count(*) FILTER (WHERE r.status='succeeded')"), ("failed", "count(*) FILTER (WHERE r.status='failed')")],
         rows: "r.id, w.name AS workflow, r.status, r.error, r.attempts, r.created_at" },
+    Dataset { name: "users", from: "memberships m JOIN users u ON u.id=m.user_id LEFT JOIN LATERAL (SELECT count(*) AS docs, count(*) FILTER (WHERE x.status='completed') AS done FROM documents x WHERE x.org_id=m.org_id AND x.owner_id=m.user_id AND x.deleted_at IS NULL) dd ON true", date: "m.created_at",
+        dims: &[("user", "u.name"), ("role", "m.role"), ("mfa", "u.mfa_enabled::text"), ("month_joined", "to_char(m.created_at,'YYYY-MM')")],
+        measures: &[("users", "count(*)"), ("documents_owned", "coalesce(sum(dd.docs),0)"), ("documents_completed", "coalesce(sum(dd.done),0)")],
+        rows: "u.name, u.email, m.role, u.mfa_enabled, m.created_at, dd.docs AS documents_owned" },
+    Dataset { name: "integrations", from: "connector_sync_logs l JOIN connectors c ON c.id=l.connector_id", date: "l.created_at",
+        dims: &[("provider", "c.provider"), ("direction", "l.direction"), ("status", "l.status"), ("day", "to_char(l.created_at,'YYYY-MM-DD')")],
+        measures: &[("syncs", "count(*)"), ("failed", "count(*) FILTER (WHERE l.status='failed')"), ("attempts", "coalesce(sum(l.attempts),0)")],
+        rows: "c.provider, l.direction, l.status, l.attempts, l.message, l.created_at" },
     Dataset { name: "activity", from: "activity_events e LEFT JOIN documents d ON d.id=e.document_id", date: "e.occurred_at",
         dims: &[("kind", "e.kind"), ("document", "coalesce(d.title,'—')"), ("page", "e.page::text"), ("day", "to_char(e.occurred_at,'YYYY-MM-DD')")],
         measures: &[("events", "count(*)"), ("unique_documents", "count(DISTINCT e.document_id)"), ("unique_recipients", "count(DISTINCT e.recipient_id)"), ("total_view_seconds", "coalesce(sum(e.duration_ms),0)/1000")],
         rows: "e.id, e.kind, d.title, e.page, e.duration_ms, e.occurred_at" },
 ];
 
-fn org_col(ds: &Dataset) -> &'static str { match ds.name { "documents" => "d.org_id", "quotes" | "quote_lines" => "q.org_id", "contracts" => "k.org_id", "payments" => "p.org_id", "workflow_runs" => "r.org_id", _ => "e.org_id" } }
+fn org_col(ds: &Dataset) -> &'static str { match ds.name { "documents" => "d.org_id", "quotes" | "quote_lines" => "q.org_id", "contracts" => "k.org_id", "payments" => "p.org_id", "workflow_runs" => "r.org_id", "users" => "m.org_id", "integrations" => "l.org_id", _ => "e.org_id" } }
 
 pub fn resolve_range(body: &Value) -> Result<(chrono::DateTime<chrono::Utc>, chrono::DateTime<chrono::Utc>), String> {
     let now = chrono::Utc::now();
@@ -93,12 +104,29 @@ pub fn build(ds: &Dataset, body: &Value, mode: &str) -> Result<(String, Vec<Stri
             "contains" => format!(" AND ({e})::text ILIKE '%' || ${n} || '%'"), "in" => format!(" AND ({e})::text = ANY(string_to_array(${n}, ','))"),
             o => return Err(format!("unsupported filter op '{o}'")) });
     }
+    if let Some(tree) = body.get("filter").filter(|f| !f.is_null()) {
+        let dimf = |k: &str| dim(k).map(String::from);
+        let off = binds.len() + 3;
+        let mut extra = vec![];
+        let sql = crate::reportexpr::compile_filter(tree, &dimf, &mut extra, off)?;
+        binds.extend(extra);
+        where_.push_str(&format!(" AND {sql}"));
+    }
     if mode == "rows" { return Ok((format!("SELECT {} FROM {} WHERE {where_} ORDER BY {} DESC LIMIT 500", ds.rows, ds.from, ds.date), binds, group_by, metrics)); }
     let mut sel = vec![]; let mut grp = vec![];
     for g in &group_by { let e = dim(g)?; sel.push(format!("{e} AS \"{g}\"")); grp.push(e.to_string()); }
     for m in &metrics { sel.push(format!("{} AS \"{m}\"", mea(m)?)); }
+    let mut metrics = metrics;
+    for c in body.get("calculated").and_then(|c| c.as_array()).cloned().unwrap_or_default().iter().take(10) {
+        let name = c.get("name").and_then(|n| n.as_str()).ok_or("calculated field needs a name")?;
+        if !regex::Regex::new(r"^[a-z][a-z0-9_]{0,40}$").unwrap().is_match(name) || mea(name).is_ok() { return Err(format!("invalid calculated field name '{name}'")); }
+        let e = crate::reportexpr::parse_formula(c.get("formula").and_then(|f| f.as_str()).unwrap_or("")).map_err(|e| format!("{name}: {e}"))?;
+        let meaf = |k: &str| mea(k).map(String::from);
+        sel.push(format!("round({}, 4) AS \"{name}\"", crate::reportexpr::formula_sql(&e, &meaf).map_err(|e| format!("{name}: {e}"))?));
+        metrics.push(name.to_string());
+    }
     let gsql = if grp.is_empty() { String::new() } else { format!(" GROUP BY {}", grp.join(", ")) };
-    let order = if grp.is_empty() { String::new() } else if group_by.iter().any(|g| g.contains("month") || g == "day" || g == "week") { format!(" ORDER BY {}", grp.join(", ")) } else { format!(" ORDER BY {} DESC", mea(&metrics[0])?) };
+    let order = if grp.is_empty() { String::new() } else if group_by.iter().any(|g| g.contains("month") || g == "day" || g == "week") { format!(" ORDER BY {}", grp.join(", ")) } else { match metrics.first().and_then(|m| mea(m).ok()) { Some(e) => format!(" ORDER BY {e} DESC"), None => format!(" ORDER BY {}", grp.join(", ")) } };
     Ok((format!("SELECT {} FROM {} WHERE {where_}{gsql}{order} LIMIT 1000", sel.join(", "), ds.from), binds, group_by, metrics))
 }
 
@@ -130,7 +158,8 @@ async fn run(State(st): State<AppState>, a: Auth, Json(b): Json<Value>) -> AppRe
         }
         json!({"rows_dimension": g[0], "columns_dimension": g[1], "metric": m[0], "columns": cols, "data": map})
     } else { Value::Null };
-    let totals: serde_json::Map<String, Value> = m.iter().filter(|k| !k.starts_with("avg")).map(|k| { let s: f64 = rows.as_array().map(|a| a.iter().filter_map(|r| r[k].as_f64().or_else(|| r[k].as_str().and_then(|x| x.parse().ok()))).sum()).unwrap_or(0.0); (k.clone(), json!((s * 100.0).round() / 100.0)) }).collect();
+    let calc: Vec<String> = b.get("calculated").and_then(|c| c.as_array()).map(|a| a.iter().filter_map(|x| x["name"].as_str().map(String::from)).collect()).unwrap_or_default();
+    let totals: serde_json::Map<String, Value> = m.iter().filter(|k| !k.starts_with("avg") && !calc.contains(k)).map(|k| { let s: f64 = rows.as_array().map(|a| a.iter().filter_map(|r| r[k].as_f64().or_else(|| r[k].as_str().and_then(|x| x.parse().ok()))).sum()).unwrap_or(0.0); (k.clone(), json!((s * 100.0).round() / 100.0)) }).collect();
     Ok(Json(json!({"rows": rows, "group_by": g, "metrics": m, "pivot": pivot, "totals": totals, "note": "Totals of grouped rows are display sums; averages are not summed."})))
 }
 
@@ -244,7 +273,77 @@ async fn validate(State(st): State<AppState>, a: Auth) -> AppResult<Json<Value>>
 
 async fn list_saved(State(st): State<AppState>, a: Auth) -> AppResult<Json<Value>> {
     a.require("reports")?;
-    Ok(Json(sqlx::query_scalar(&list_sql("SELECT * FROM saved_reports WHERE org_id=$1 ORDER BY created_at DESC")).bind(a.org_id).fetch_one(&st.pool).await?))
+    Ok(Json(sqlx::query_scalar(&list_sql(&format!("SELECT * FROM saved_reports r WHERE org_id=$1 AND {} ORDER BY created_at DESC", VISIBLE))).bind(a.org_id).bind(a.user_id).bind(&a.role).fetch_one(&st.pool).await?))
+}
+
+/// Row-level visibility for shared report objects ($2 = user id, $3 = role). Admins see all.
+const VISIBLE: &str = "(r.visibility='org' OR r.created_by=$2 OR (r.visibility='roles' AND $3 = ANY(r.shared_roles)) OR $3 IN ('owner','admin'))";
+
+fn sharing(b: &Value) -> AppResult<(String, Vec<String>)> {
+    let v = s(b, "visibility").unwrap_or_else(|| "org".into());
+    if !["private", "org", "roles"].contains(&v.as_str()) { return Err(AppError::BadRequest("visibility must be private, org or roles".into())); }
+    let roles: Vec<String> = b.get("shared_roles").and_then(|r| r.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default();
+    if roles.iter().any(|r| !["owner", "admin", "manager", "member", "viewer"].contains(&r.as_str())) { return Err(AppError::BadRequest("unknown role in shared_roles".into())); }
+    Ok((v, roles))
+}
+
+fn validate_widgets(w: &Value) -> AppResult<()> {
+    let arr = w.as_array().ok_or(AppError::BadRequest("widgets must be an array".into()))?;
+    if arr.len() > 24 { return Err(AppError::BadRequest("at most 24 widgets".into())); }
+    for (i, x) in arr.iter().enumerate() {
+        let chart = x["chart"].as_str().unwrap_or("table");
+        if !["table", "bar", "line", "pie", "kpi", "pivot"].contains(&chart) { return Err(AppError::BadRequest(format!("widget {}: unknown chart '{chart}'", i + 1))); }
+        let def = &x["definition"];
+        let ds = DATASETS.iter().find(|d| Some(d.name) == def["dataset"].as_str()).ok_or(AppError::BadRequest(format!("widget {}: unknown dataset", i + 1)))?;
+        build(ds, def, "agg").map_err(|e| AppError::BadRequest(format!("widget {}: {e}", i + 1)))?;
+    }
+    Ok(())
+}
+
+async fn list_dashboards(State(st): State<AppState>, a: Auth) -> AppResult<Json<Value>> {
+    a.require("reports")?;
+    Ok(Json(sqlx::query_scalar(&list_sql(&format!("SELECT id, name, visibility, shared_roles, jsonb_array_length(widgets) AS widgets, created_by, updated_at FROM dashboards r WHERE org_id=$1 AND {VISIBLE} ORDER BY name"))).bind(a.org_id).bind(a.user_id).bind(&a.role).fetch_one(&st.pool).await?))
+}
+async fn create_dashboard(State(st): State<AppState>, a: Auth, Json(b): Json<Value>) -> AppResult<(StatusCode, Json<Value>)> {
+    a.require("reports")?;
+    let w = b.get("widgets").cloned().unwrap_or(json!([])); validate_widgets(&w)?; let (v, roles) = sharing(&b)?;
+    let id: Uuid = sqlx::query_scalar("INSERT INTO dashboards (org_id, name, widgets, visibility, shared_roles, created_by) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id").bind(a.org_id).bind(req_s(&b, "name")?).bind(&w).bind(v).bind(roles).bind(a.user_id).fetch_one(&st.pool).await?;
+    Ok((StatusCode::CREATED, Json(json!({"id": id}))))
+}
+async fn load_dashboard(st: &AppState, a: &Auth, id: Uuid) -> AppResult<Value> {
+    let d: Option<Value> = sqlx::query_scalar(&one_sql(&format!("SELECT * FROM dashboards r WHERE id=$4 AND org_id=$1 AND {VISIBLE}"))).bind(a.org_id).bind(a.user_id).bind(&a.role).bind(id).fetch_optional(&st.pool).await?;
+    d.ok_or(AppError::NotFound)
+}
+async fn get_dashboard(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>) -> AppResult<Json<Value>> { a.require("reports")?; Ok(Json(load_dashboard(&st, &a, id).await?)) }
+async fn update_dashboard(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>, Json(b): Json<Value>) -> AppResult<Json<Value>> {
+    a.require("reports")?;
+    let d = load_dashboard(&st, &a, id).await?;
+    if d["created_by"].as_str() != Some(&a.user_id.to_string()) && !["owner", "admin"].contains(&a.role.as_str()) { return Err(AppError::Forbidden("only the creator or an admin can change this dashboard".into())); }
+    if let Some(w) = b.get("widgets") { validate_widgets(w)?; }
+    let (v, roles) = if b.get("visibility").is_some() { let x = sharing(&b)?; (Some(x.0), Some(x.1)) } else { (None, None) };
+    sqlx::query("UPDATE dashboards SET name=coalesce($3,name), widgets=coalesce($4,widgets), visibility=coalesce($5,visibility), shared_roles=coalesce($6,shared_roles), updated_at=now() WHERE id=$1 AND org_id=$2")
+        .bind(id).bind(a.org_id).bind(s(&b, "name")).bind(b.get("widgets")).bind(v).bind(roles).execute(&st.pool).await?;
+    Ok(Json(json!({"id": id})))
+}
+async fn delete_dashboard(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>) -> AppResult<StatusCode> {
+    a.require("reports")?;
+    let d = load_dashboard(&st, &a, id).await?;
+    if d["created_by"].as_str() != Some(&a.user_id.to_string()) && !["owner", "admin"].contains(&a.role.as_str()) { return Err(AppError::Forbidden("only the creator or an admin can delete this dashboard".into())); }
+    sqlx::query("DELETE FROM dashboards WHERE id=$1 AND org_id=$2").bind(id).bind(a.org_id).execute(&st.pool).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+/// Runs every widget's report (same engine and tenant scope as /reports/run).
+async fn dashboard_data(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>) -> AppResult<Json<Value>> {
+    a.require("reports")?;
+    let d = load_dashboard(&st, &a, id).await?;
+    let mut out = vec![];
+    for w in d["widgets"].as_array().cloned().unwrap_or_default() {
+        match exec(&st, a.org_id, &w["definition"], "agg").await {
+            Ok((rows, g, m)) => out.push(json!({"title": w["title"], "chart": w["chart"], "rows": rows, "group_by": g, "metrics": m})),
+            Err(e) => out.push(json!({"title": w["title"], "chart": w["chart"], "error": e.to_string()})),
+        }
+    }
+    Ok(Json(json!({"id": id, "name": d["name"], "widgets": out, "generated_at": chrono::Utc::now()})))
 }
 async fn save(State(st): State<AppState>, a: Auth, Json(b): Json<Value>) -> AppResult<(StatusCode, Json<Value>)> {
     a.require("reports")?;
@@ -252,8 +351,9 @@ async fn save(State(st): State<AppState>, a: Auth, Json(b): Json<Value>) -> AppR
     let ds = DATASETS.iter().find(|d| Some(d.name) == def["dataset"].as_str()).ok_or(AppError::BadRequest("unknown dataset".into()))?;
     build(ds, &def, "agg").map_err(AppError::BadRequest)?;
     let recips: Vec<String> = b.get("recipients").and_then(|r| r.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).filter(|e| valid_email(e)).collect()).unwrap_or_default();
-    let id: Uuid = sqlx::query_scalar("INSERT INTO saved_reports (org_id, name, definition, schedule, recipients, created_by) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id")
-        .bind(a.org_id).bind(req_s(&b, "name")?).bind(&def).bind(s(&b, "schedule")).bind(&recips).bind(a.user_id).fetch_one(&st.pool).await.map_err(|_| AppError::BadRequest("invalid schedule".into()))?;
+    let (vis, roles) = sharing(&b)?;
+    let id: Uuid = sqlx::query_scalar("INSERT INTO saved_reports (org_id, name, definition, schedule, recipients, created_by, visibility, shared_roles) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id")
+        .bind(a.org_id).bind(req_s(&b, "name")?).bind(&def).bind(s(&b, "schedule")).bind(&recips).bind(a.user_id).bind(vis).bind(roles).fetch_one(&st.pool).await.map_err(|_| AppError::BadRequest("invalid schedule".into()))?;
     Ok((StatusCode::CREATED, Json(json!({"id": id}))))
 }
 pub async fn send_report(st: &AppState, org: Uuid, id: Uuid) -> AppResult<usize> {
