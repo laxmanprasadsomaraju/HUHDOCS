@@ -23,7 +23,7 @@ function OrgTab() {
   return <div className="grid g2">
     <div className="panel panel-body"><div className="panel-title mb-16">Branding</div>
       <Field label="Organisation name"><input className="input" value={cur.name} onChange={e => set("name", e.target.value)} /></Field>
-      <Field label="Brand colour"><div className="row"><input type="color" value={cur.brand_color} onChange={e => set("brand_color", e.target.value)} /><input className="input mono" value={cur.brand_color} onChange={e => set("brand_color", e.target.value)} /></div></Field>
+      <Field label="Brand colour"><div className="row"><input type="color" aria-label="Brand colour picker" value={cur.brand_color} onChange={e => set("brand_color", e.target.value)} /><input className="input mono" aria-label="Brand colour hex" value={cur.brand_color} onChange={e => set("brand_color", e.target.value)} /></div></Field>
       <Field label="Logo URL (https)"><input className="input" value={cur.brand_logo_url || ""} onChange={e => set("brand_logo_url", e.target.value)} /></Field>
       <Field label="Custom domain" hint="Point a CNAME to your Wigmore Doc host; TLS is issued by your proxy (see DEPLOYMENT.md)."><input className="input" value={cur.custom_domain || ""} onChange={e => set("custom_domain", e.target.value)} placeholder="docs.yourcompany.eu" /></Field>
       <Field label="Data region"><input className="input" value={cur.data_region} disabled /></Field></div>

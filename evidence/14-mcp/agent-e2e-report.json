@@ -1,0 +1,54 @@
+{
+  "at": "2026-12-06T13:20:50.184Z",
+  "passed": true,
+  "steps": [
+    {
+      "step": "requirements",
+      "customer": "Harbourline Freight 1796563196509",
+      "contact": {
+        "first_name": "Ciara",
+        "last_name": "Walsh",
+        "email": "ciara.1796563196509@harbourline.example"
+      },
+      "seats": 25,
+      "term_months": 24,
+      "wants_training": true
+    },
+    {
+      "step": "CRM records",
+      "company": "91a4846f-8f62-4ca6-b279-c1255de95a16",
+      "contact": "72c5cfd4-c168-4a7a-a40f-c13e4e8a61f8"
+    },
+    {
+      "step": "quote priced by backend",
+      "number": "Q-2026-00007",
+      "total": "2453.85",
+      "tcv": "20280.00",
+      "engine": "cpq-1.1.0"
+    },
+    {
+      "step": "quote approved",
+      "status": "approved"
+    },
+    {
+      "step": "proposal document",
+      "document": "73974494-3a4a-4fcd-8b59-00f74bf705d6"
+    },
+    {
+      "step": "document approved by manager"
+    },
+    {
+      "step": "sent (explicit confirm required)",
+      "hash": "f1c5efe3dadb797a625189d844a15f60a3c34641236465ecf96e347cae90e010"
+    },
+    {
+      "step": "recipient signed (SIMULATED recipient)"
+    },
+    {
+      "step": "verified + certificate",
+      "valid": true,
+      "signers": 1,
+      "hash": "f1c5efe3dadb797a625189d844a15f60a3c34641236465ecf96e347cae90e010"
+    }
+  ]
+}

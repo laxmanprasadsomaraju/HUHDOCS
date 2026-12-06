@@ -3,7 +3,7 @@
    Dense, quiet, editorial. No gradients, restrained radii, 4px spacing grid. */
 :root {
   --paper: #f7f5f1; --surface: #ffffff; --surface-2: #fbfaf8; --sunken: #efece6;
-  --ink: #17191a; --ink-2: #3d4144; --muted: #6f7478; --faint: #9ca1a5;
+  --ink: #17191a; --ink-2: #3d4144; --muted: #5f6468; --faint: #6c7176;
   --line: #e4e0d8; --line-strong: #d3cec4;
   --accent: #1f3a2e; --accent-ink: #ffffff; --accent-soft: #e6eee9; --brass: #a8834a; --brass-soft: #f3ece0;
   --ok: #2f6b4f; --ok-soft: #e3f0e8; --warn: #8a5a12; --warn-soft: #f8eedb; --bad: #a23b2c; --bad-soft: #f7e4e0; --info: #2c4f7c; --info-soft: #e3ebf5;
@@ -111,7 +111,7 @@ table.t { width: 100%; border-collapse: collapse; }
 .badge { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 7px; border-radius: 999px; font-size: 11.5px; font-weight: 500; background: var(--sunken); color: var(--ink-2); white-space: nowrap; }
 .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .75; }
 .badge.plain::before { display: none; }
-.b-ok { background: var(--ok-soft); color: var(--ok); } .b-warn { background: var(--warn-soft); color: var(--warn); } .b-bad { background: var(--bad-soft); color: var(--bad); } .b-info { background: var(--info-soft); color: var(--info); } .b-brass { background: var(--brass-soft); color: var(--brass); }
+.b-ok { background: var(--ok-soft); color: var(--ok); } .b-warn { background: var(--warn-soft); color: var(--warn); } .b-bad { background: var(--bad-soft); color: var(--bad); } .b-info { background: var(--info-soft); color: var(--info); } .b-brass { background: var(--brass-soft); color: #74561f; }
 .tag { display: inline-flex; height: 18px; padding: 0 6px; border-radius: 4px; background: var(--sunken); color: var(--muted); font-size: 11px; align-items: center; }
 
 /* ── Masonry (Pinterest-style template gallery) ── */

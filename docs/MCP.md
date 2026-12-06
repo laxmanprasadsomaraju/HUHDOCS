@@ -1,0 +1,36 @@
+# Wigmore Doc MCP server (v0.2.0)
+
+`mcp-server/index.mjs` exposes Wigmore Doc to AI agents (Claude Desktop, Claude Code, any MCP client) through **65 tools**. It never touches the database: every tool calls the public REST API with a Wigmore API key, so the key's organisation, role and scopes bound everything an agent can do.
+
+## Run it
+**Local (stdio)**
+```json
+{ "mcpServers": { "wigmore": { "command": "node", "args": ["/path/to/mcp-server/index.mjs"],
+  "env": { "WIGMORE_API_URL": "https://your-api", "WIGMORE_API_KEY": "wd_live_…" } } } }
+```
+**Remote (Streamable HTTP, JSON responses)**
+```
+MCP_HTTP_PORT=8790 MCP_HTTP_HOST=0.0.0.0 MCP_ALLOWED_ORIGINS=https://app.example.com WIGMORE_API_URL=https://your-api node index.mjs
+POST https://mcp.example.com/mcp   Authorization: Bearer wd_live_…
+```
+Each HTTP request uses the caller's own API key (no shared server credential). Requests with a browser `Origin` not in `MCP_ALLOWED_ORIGINS` are refused; bodies are capped at 1 MB; `GET /health` reports the version. Put it behind TLS.
+
+## Safety model
+| Control | How |
+|---|---|
+| Tenant isolation & permissions | Enforced by the API for the key's user/role/scopes; MCP adds nothing it could bypass |
+| Approval boundaries | Destructive or external-effect tools (`send_document`, `decide_quote`, `decide_document_approval`, `decide_quote_selection`, `cancel_workflow_run`, `invite_stakeholder`, deletes) require `confirm: true`; segregation of duties means an agent cannot approve its own quote |
+| Input validation | JSON schemas per tool; every `id`/`*_id` must be a UUID before it is placed in a URL path |
+| Idempotency | every mutating call sends an `Idempotency-Key` (caller-supplied over HTTP, otherwise generated), so retries never duplicate documents, quotes, payments or emails |
+| Prices | only the Rust CPQ engine computes prices and totals; the agent passes SKUs and quantities |
+| Audit | every API call is attributed to the key (`actor: api_key:…`) in the hash-chained audit log |
+| Pagination | list tools accept `limit`/`offset` |
+| No raw DB | there is no SQL or database tool; `api_request` is limited to `/api/v1` paths with the same key |
+
+## Tool groups
+Documents & templates (create, get, update, list, search, versions, comments, export) · content library · products & catalogue · CPQ & quotes (create, version, submit, decide, pricing table) · recipients & signing (set recipients, send, reminders, certificate, verify) · approvals (documents, quotes, recipient term changes) · contracts & renewals · deal rooms & stakeholders · forms · reports & dashboards · workflows (create, test, versions, runs, cancel) · integrations (status) · migration preview · AI gateway.
+
+## Verified (2026-12-06, against the live API)
+* `mcp-server/test.mjs`: **22/22 passed** (protocol, schemas, UUID validation, confirm gates, dashboards validated server-side, migration preview is a dry run, CRUD round trips).
+* `mcp-server/agent-e2e.mjs`: **passed** — an agent session built a proposal from business requirements: company + contact → quote priced by `cpq-1.1.0` → approval by a separate manager key → proposal document → internal approval → send with explicit confirm → recipient signature (**simulated recipient** via the public signing API; the agent never signs for a customer) → integrity verification + certificate. Report: `evidence/14-mcp/agent-e2e-report.json`.
+* `mcp-server/test-http.mjs`: **6/6 passed** — health, missing key → 401, foreign Origin → 403, batched initialize + tools/list, a tool call executed with the caller's own key, an invalid key rejected by the API.

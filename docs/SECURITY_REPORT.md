@@ -23,7 +23,7 @@ Labels: **Verified** (an automated test exercising the control passes on this br
 | Logout / session revocation | Verified | api_core `logout_revokes` |
 | API keys hashed, scoped; cannot obtain collaboration tickets | Verified / Implemented | scope test; `via_api_key` refusal |
 | MCP acts only through a Wigmore API key; destructive tools need `confirm: true`; ids validated as UUIDs; Idempotency-Key on every mutating call | Verified (stdio) | mcp-server/test.mjs |
-| MCP HTTP transport: per-request Bearer key, Origin allow-list, 1 MB cap, binds 127.0.0.1 | Implemented | index.mjs |
+| MCP HTTP transport: per-request Bearer key, Origin allow-list, 1 MB cap, binds 127.0.0.1 | Verified | mcp-server/test-http.mjs (6/6) |
 | SSO / SAML | Weakness | not implemented |
 
 ## 3. Signing integrity
