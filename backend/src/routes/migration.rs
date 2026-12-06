@@ -81,8 +81,13 @@ async fn import_one(st: &AppState, a: &Auth, entity: &str, m: &serde_json::Map<S
             Ok((id, "contact created".into()))
         }
         "products" => {
-            let id: Uuid = sqlx::query_scalar("INSERT INTO products (org_id, sku, name, description, charge_type, unit_price) VALUES ($1,$2,$3,$4,'one_time',$5::numeric) RETURNING id")
-                .bind(a.org_id).bind(g("sku")).bind(g("name")).bind(g("description")).bind(g("unit_price")).fetch_one(&st.pool).await?;
+            let mut tx = st.pool.begin().await?;
+            let id: Uuid = sqlx::query_scalar("INSERT INTO products (org_id, sku, name, description, charge_type) VALUES ($1,$2,$3,$4,'one_time') RETURNING id")
+                .bind(a.org_id).bind(g("sku")).bind(g("name")).bind(g("description")).fetch_one(&mut *tx).await?;
+            let book: Option<Uuid> = sqlx::query_scalar("SELECT id FROM price_books WHERE org_id=$1 AND is_default LIMIT 1").bind(a.org_id).fetch_optional(&mut *tx).await?;
+            let book = book.ok_or(AppError::Conflict("no default price book".into()))?;
+            sqlx::query("INSERT INTO price_book_entries (org_id, price_book_id, product_id, unit_price, tiers) VALUES ($1,$2,$3,$4::numeric,'[]')").bind(a.org_id).bind(book).bind(id).bind(g("unit_price")).execute(&mut *tx).await?;
+            tx.commit().await?;
             Ok((id, "product created (charge type one_time; review recurring items)".into()))
         }
         "templates" => {

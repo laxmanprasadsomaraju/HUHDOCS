@@ -38,11 +38,24 @@ function WebhookEndpoints() {
 }
 
 function MigrationModal({ onClose }: { onClose: () => void }) {
-  const [json, setJson] = useState(""); const [key, setKey] = useState(""); const [res, setRes] = useState<any>(null); const [err, setErr] = useState<string | null>(null);
-  return <Modal title="Migrate from PandaDoc" wide onClose={onClose} footer={<><button className="btn" onClick={onClose}>Close</button><button className="btn primary" onClick={async () => { try { setErr(null); setRes(await api("/migration/pandadoc", { body: key ? { api_key: key } : JSON.parse(json || "{}") })); } catch (e: any) { setErr(e.message); } }}>Import</button></>}>
+  // Wizard: 1. provide export → 2. preview (dry run, nothing written) → 3. import → history; failed items can be resumed.
+  const [json, setJson] = useState(""); const [map, setMap] = useState(""); const [run, setRun] = useState<any>(null); const [detail, setDetail] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const { data: hist, reload } = useApi<any>("/migration/runs");
+  const go = async (f: () => Promise<any>) => { setBusy(true); setErr(null); try { const r = await f(); setRun(r); setDetail(await api(`/migration/runs/${r.id}`)); reload(); } catch (e: any) { setErr(e.message); } finally { setBusy(false); } };
+  const preview = () => go(() => api("/migration/runs", { body: { data: JSON.parse(json || "{}"), mapping: map ? JSON.parse(map) : {}, dry_run: true } }));
+  const execute = () => go(() => api(`/migration/runs/${run.id}/resume`, { body: { dry_run: false } }));
+  const rows = (detail?.items || []) as any[];
+  return <Modal title="PandaDoc migration centre" wide onClose={onClose} footer={<><span className="small muted grow">Step {run ? (run.dry_run ? 2 : 3) : 1} of 3 · previews write nothing</span><button className="btn" onClick={onClose}>Close</button>
+    {!run && <button className="btn primary" disabled={busy || !json} onClick={preview}>Preview import</button>}
+    {run?.dry_run && <button className="btn primary" disabled={busy} onClick={execute}>Import {rows.filter(r => r.status === "would_create").length} items</button>}
+    {run && !run.dry_run && run.status === "partial" && <button className="btn" disabled={busy} onClick={execute}>Retry failed items</button>}</>}>
     {err && <div className="error-box mb-16">{err}</div>}
-    <Field label="PandaDoc API key (live import)" hint="Uses PandaDoc's public API v1: contacts, templates and product catalogue."><input className="input mono" type="password" value={key} onChange={e => setKey(e.target.value)} /></Field>
-    <Field label="…or paste an export (JSON with contacts[], product_catalog[], templates[])"><textarea className="textarea mono" rows={8} value={json} onChange={e => setJson(e.target.value)} /></Field>
-    {res && <div className="panel panel-body small"><div>Contacts: {res.contacts.imported} imported, {res.contacts.skipped} skipped</div><div>Products: {res.products.imported} imported, {res.products.skipped} skipped</div><div>Templates: {res.templates.imported} imported</div><div className="divider" /><strong>Limitations</strong><ul>{res.limitations.map((l: string) => <li key={l}>{l}</li>)}</ul></div>}
+    {!run && <><Field label="PandaDoc export (JSON)" hint="Shape of PandaDoc API v1 list responses: {contacts, products, templates, documents}. Completed documents may include pdf_base64 to archive the signed PDF unchanged."><textarea className="textarea mono" rows={9} value={json} onChange={e => setJson(e.target.value)} aria-label="PandaDoc export JSON" /></Field>
+      <Field label="Field mapping (optional)" hint='Override source fields, e.g. {"contacts": {"phone": "custom.mobile"}}'><input className="input mono" value={map} onChange={e => setMap(e.target.value)} /></Field></>}
+    {run && <><div className="row gap-8 mb-8"><strong>{run.dry_run ? "Preview" : "Import"} · {run.status}</strong>{Object.entries(run.summary || {}).map(([e, v]: any) => <span key={e} className="badge plain">{e}: {Object.entries(v).map(([k, n]) => `${k} ${n}`).join(", ")}</span>)}</div>
+      <table className="t" data-testid="migration-items"><thead><tr><th>Entity</th><th>Source id</th><th>Result</th><th>Message</th></tr></thead><tbody>{rows.slice(0, 200).map(r => <tr key={r.id}><td>{r.entity}</td><td className="mono tiny">{r.source_id || "—"}</td><td><span className={`badge ${["invalid", "failed"].includes(r.status) ? "bad" : ""}`}>{r.status}</span></td><td className="small">{r.message}</td></tr>)}</tbody></table>
+      <div className="notice mt-8 small"><strong>Not migratable:</strong> {(run.limitations || []).join(" ")}</div></>}
+    <div className="panel-title mt-16 mb-8">History</div>
+    {((hist?.items || hist || []) as any[]).slice(0, 8).map((h: any) => <div key={h.id} className="small row between" style={{ borderBottom: "1px solid var(--line)", padding: "4px 0" }}><span>{new Date(h.created_at).toLocaleString()} · {h.created_by}</span><span>{h.dry_run ? "preview" : h.status}</span></div>)}
   </Modal>;
 }

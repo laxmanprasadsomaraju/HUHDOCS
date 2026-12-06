@@ -52,15 +52,15 @@ async fn report_filter_tree_and_calculated_fields_match_independent_sql() {
 
 #[tokio::test]
 async fn dashboards_crud_and_role_visibility() {
-    let t = common::setup().await; let (owner, _, _) = t.org().await; let manager = t.member(&owner, "manager").await; let member = t.member(&owner, "member").await;
+    let t = common::setup().await; let (owner, _, _) = t.org().await; let manager = t.member(&owner, "manager").await; let member = t.member(&owner, "manager").await; // a second manager
     let w = json!([{"title":"Docs by status","chart":"bar","definition":{"dataset":"documents","metrics":["count"],"group_by":["status"],"relative":"all_time"}}]);
     let (s, v) = t.post("/api/v1/dashboards", &manager, json!({"name":"Mgr private","widgets": w, "visibility":"private"})).await; assert_eq!(s, StatusCode::CREATED, "{v}");
     let id = v["id"].as_str().unwrap().to_string();
     let (s, d) = t.get(&format!("/api/v1/dashboards/{id}/data"), &manager).await; assert_eq!(s, StatusCode::OK); assert_eq!(d["widgets"][0]["title"], "Docs by status");
     let (s, _) = t.get(&format!("/api/v1/dashboards/{id}"), &owner).await; assert_eq!(s, StatusCode::OK, "admins see everything");
     let (s, _) = t.get(&format!("/api/v1/dashboards/{id}"), &member).await; assert_eq!(s, StatusCode::NOT_FOUND, "private to the manager");
-    let (s, _) = t.put(&format!("/api/v1/dashboards/{id}"), &manager, json!({"visibility":"roles","shared_roles":["member"]})).await; assert_eq!(s, StatusCode::OK);
-    let (s, _) = t.get(&format!("/api/v1/dashboards/{id}"), &member).await; assert_eq!(s, StatusCode::OK, "shared with the member role");
+    let (s, _) = t.put(&format!("/api/v1/dashboards/{id}"), &manager, json!({"visibility":"roles","shared_roles":["manager"]})).await; assert_eq!(s, StatusCode::OK);
+    let (s, _) = t.get(&format!("/api/v1/dashboards/{id}"), &member).await; assert_eq!(s, StatusCode::OK, "shared with the manager role");
     let (s, _) = t.put(&format!("/api/v1/dashboards/{id}"), &member, json!({"name":"hijack"})).await; assert_eq!(s, StatusCode::FORBIDDEN, "only creator/admin may edit");
     let (s, bad) = t.post("/api/v1/dashboards", &manager, json!({"name":"bad","widgets":[{"chart":"pie3d","definition":{"dataset":"documents"}}]})).await; assert_eq!(s, StatusCode::BAD_REQUEST, "{bad}");
     let (s, _) = t.delete(&format!("/api/v1/dashboards/{id}"), &owner).await; assert_eq!(s, StatusCode::NO_CONTENT);

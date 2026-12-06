@@ -132,10 +132,12 @@ mod preflight_tests {
         std::env::set_var("APP_ENV", "production");
         let mut c = Config::from_env();
         c.credentials_key = "dev-only-credentials-key-change-me".into(); c.cookie_secure = false; c.public_app_url = "http://x".into();
+        std::env::remove_var("MAIL_TRANSPORT");
         let e = production_preflight(&c).unwrap_err();
-        assert!(e.contains("CREDENTIALS_KEY") && e.contains("COOKIE_SECURE") && e.contains("https"));
+        assert!(e.contains("CREDENTIALS_KEY") && e.contains("COOKIE_SECURE") && e.contains("https") && e.contains("MAIL_TRANSPORT"));
+        std::env::set_var("MAIL_TRANSPORT", "smtp");
         c.credentials_key = "k9F2mQ7xR4vT1zW8bN3cH6jL0pS5dY2aE7u".into(); c.cookie_secure = true; c.public_app_url = "https://app.example.com".into(); c.payment_webhook_secret = "whsec_live_random_value_1234567890".into(); c.allow_private_webhooks = false;
         assert!(production_preflight(&c).is_ok());
-        std::env::remove_var("APP_ENV");
+        std::env::remove_var("APP_ENV"); std::env::remove_var("MAIL_TRANSPORT");
     }
 }
