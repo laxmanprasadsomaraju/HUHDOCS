@@ -1,53 +1,91 @@
-# Wigmore Doc — local development / single-host stack.
-# docker compose up --build   →  web http://localhost:3000 · api http://localhost:8080
-# Gotenberg is optional (PDF rendering falls back to the built-in renderer when GOTENBERG_URL is empty).
+# Wigmore Doc — single-host stack (development / evaluation).
+#   cp .env.example .env    # then set the secrets marked CHANGE_ME (incl. COLLAB_SECRET)
+#   docker compose up --build
+#   web http://localhost:3000 · api http://localhost:8080 · mail UI http://localhost:8025 · MinIO console http://localhost:9001
+# Validation: scripts/validate-compose.sh (health, MinIO round trip, EICAR, fail-closed scanning, Gotenberg, Mailpit, restart).
+# NOTE: this file was NOT executed in the build sandbox (Docker layers cannot be unpacked there; see
+# docs/DEPLOYMENT.md). The same services were run natively and verified: PostgreSQL 17, the official
+# gotenberg/gotenberg:8 image filesystem, Mailpit, the collaboration server, API and web.
+x-api-env: &api-env
+  DATABASE_URL: postgres://wigmore:${POSTGRES_PASSWORD:-wigmore}@postgres:5432/wigmore
+  GOTENBERG_URL: http://gotenberg:3000
+  PDF_RENDERER: gotenberg              # never fall back to the simplified PDF writer silently
+  S3_ENDPOINT: http://minio:9000
+  S3_BUCKET: wigmore
+  S3_REGION: us-east-1
+  S3_ACCESS_KEY: ${MINIO_ROOT_USER:-wigmore}
+  S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-wigmore-dev-secret}
+  CLAMAV_ADDR: clamav:3310
+  MAIL_TRANSPORT: smtp
+  SMTP_HOST: mailpit
+  SMTP_PORT: "1025"
+  SMTP_TLS: none
+  COLLAB_SECRET: ${COLLAB_SECRET:?set COLLAB_SECRET in .env}
+  COLLAB_PUBLIC_URL: ws://localhost:1234
+
 services:
   postgres:
     image: postgres:17-alpine
-    environment: { POSTGRES_USER: wigmore, POSTGRES_PASSWORD: wigmore, POSTGRES_DB: wigmore }
+    environment: { POSTGRES_USER: wigmore, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-wigmore}", POSTGRES_DB: wigmore }
     volumes: [pgdata:/var/lib/postgresql/data]
-    ports: ["5432:5432"]
     healthcheck: { test: ["CMD-SHELL", "pg_isready -U wigmore"], interval: 5s, retries: 20 }
-  # Not used by this build: jobs run on a Postgres SKIP LOCKED queue. Kept for the planned Redis adapter.
-  redis:
+    restart: unless-stopped
+  valkey:
     image: valkey/valkey:8-alpine
-    ports: ["6379:6379"]
-    profiles: ["redis"]
-  # Not used by this build: files are stored on the local volume. Kept for the planned S3/R2 adapter.
+    profiles: ["valkey"]   # optional: jobs use the PostgreSQL SKIP LOCKED queue in this build
   minio:
     image: minio/minio:latest
     command: server /data --console-address ":9001"
-    environment: { MINIO_ROOT_USER: wigmore, MINIO_ROOT_PASSWORD: wigmore-dev-secret }
-    ports: ["9000:9000", "9001:9001"]
+    environment: { MINIO_ROOT_USER: "${MINIO_ROOT_USER:-wigmore}", MINIO_ROOT_PASSWORD: "${MINIO_ROOT_PASSWORD:-wigmore-dev-secret}" }
+    ports: ["9001:9001"]
     volumes: [minio:/data]
-    profiles: ["s3"]
+    healthcheck: { test: ["CMD", "mc", "ready", "local"], interval: 5s, retries: 20 }
+    restart: unless-stopped
+  minio-init:
+    image: minio/mc:latest
+    depends_on: { minio: { condition: service_healthy } }
+    entrypoint: ["sh", "-c", "mc alias set w http://minio:9000 $${MINIO_ROOT_USER:-wigmore} $${MINIO_ROOT_PASSWORD:-wigmore-dev-secret} && mc mb -p w/wigmore && mc anonymous set none w/wigmore"]
   gotenberg:
     image: gotenberg/gotenberg:8
-    # isolated renderer: no outbound network needed for HTML→PDF of inline content
-    command: ["gotenberg", "--chromium-disable-javascript=true", "--chromium-allow-list=file:///tmp/.*"]
-    ports: ["3001:3000"]
+    command: ["gotenberg", "--chromium-disable-javascript=true", "--chromium-allow-list=file:///tmp/.*", "--chromium-auto-start=true", "--chromium-start-timeout=60s", "--api-timeout=90s"]
+    restart: unless-stopped
+  clamav:
+    image: clamav/clamav:stable
+    healthcheck: { test: ["CMD", "clamdcheck.sh"], interval: 30s, retries: 20, start_period: 180s }
+    restart: unless-stopped
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ["8025:8025"]
+    restart: unless-stopped
   api:
     build: { context: ./backend, dockerfile: Dockerfile }
     env_file: .env
     environment:
-      DATABASE_URL: postgres://wigmore:wigmore@postgres:5432/wigmore
-      GOTENBERG_URL: http://gotenberg:3000
-      STORAGE_DIR: /data/storage
-      RUN_WORKER: "false"   # the separate worker service processes jobs
-    volumes: [storage:/data/storage]
-    depends_on: { postgres: { condition: service_healthy } }
+      <<: *api-env
+      RUN_WORKER: "false"
+      CLAMAV_REQUIRED: "true"
+    depends_on: { postgres: { condition: service_healthy }, minio-init: { condition: service_completed_successfully }, gotenberg: { condition: service_started }, clamav: { condition: service_healthy } }
     ports: ["8080:8080"]
     command: ["sh", "-c", "wigmore-api migrate && wigmore-api serve"]
+    healthcheck: { test: ["CMD", "wigmore-api", "healthcheck"], interval: 10s, retries: 10 }
+    restart: unless-stopped
   worker:
     build: { context: ./backend, dockerfile: Dockerfile }
     env_file: .env
-    environment: { DATABASE_URL: "postgres://wigmore:wigmore@postgres:5432/wigmore", STORAGE_DIR: /data/storage, GOTENBERG_URL: "http://gotenberg:3000" }
-    volumes: [storage:/data/storage]
-    depends_on: [api]
+    environment: { <<: *api-env, CLAMAV_REQUIRED: "true" }
+    depends_on: { api: { condition: service_healthy } }
     command: ["wigmore-api", "worker"]
+    restart: unless-stopped
+  collab:
+    build: { context: ./collab-server }
+    environment: { API_URL: "http://api:8080", COLLAB_SECRET: "${COLLAB_SECRET:?set COLLAB_SECRET in .env}", COLLAB_PORT: "1234" }
+    depends_on: { api: { condition: service_healthy } }
+    ports: ["1234:1234"]
+    restart: unless-stopped
   web:
     build: { context: ./frontend, dockerfile: Dockerfile }
     environment: { API_URL: "http://api:8080" }
-    depends_on: [api]
+    depends_on: { api: { condition: service_healthy } }
     ports: ["3000:3000"]
-volumes: { pgdata: {}, storage: {}, minio: {} }
+    restart: unless-stopped
+volumes: { pgdata: {}, minio: {} }

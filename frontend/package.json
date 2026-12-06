@@ -46,7 +46,8 @@
     "react": "19.2.1",
     "react-dom": "19.2.1",
     "y-protocols": "^1.0.7",
-    "yjs": "^13.6.33"
+    "yjs": "^13.6.33",
+    "@xyflow/react": "^12.12.1"
   },
   "devDependencies": {
     "@playwright/test": "^1.57.0",

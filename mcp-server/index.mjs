@@ -7,11 +7,20 @@ import readline from "node:readline";
 
 const API = (process.env.WIGMORE_API_URL || "http://localhost:8080").replace(/\/$/, "") + "/api/v1";
 const KEY = process.env.WIGMORE_API_KEY || "";
-const VERSION = "0.1.0";
+const VERSION = "0.2.0";
 
-async function call(method, path, body) {
-  if (!KEY) throw new Error("WIGMORE_API_KEY is not set. Create one in Wigmore Doc → Developer Centre → API keys.");
-  const r = await fetch(API + path, { method, headers: { authorization: `Bearer ${KEY}`, "content-type": "application/json", "user-agent": `wigmore-mcp/${VERSION}` }, body: body === undefined ? undefined : JSON.stringify(body) });
+import { AsyncLocalStorage } from "node:async_hooks";
+import { randomUUID } from "node:crypto";
+// Per-request credentials: stdio uses WIGMORE_API_KEY; the HTTP transport uses the caller's own key.
+const als = new AsyncLocalStorage();
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+async function call(method, path, body, opts = {}) {
+  const key = als.getStore()?.key || KEY;
+  if (!key) throw new Error("WIGMORE_API_KEY is not set. Create one in Wigmore Doc → Developer Centre → API keys.");
+  const headers = { authorization: `Bearer ${key}`, "content-type": "application/json", "user-agent": `wigmore-mcp/${VERSION}` };
+  // Every mutating call carries an Idempotency-Key, so a retried tool call never creates duplicates.
+  if (method !== "GET") headers["idempotency-key"] = opts.idempotencyKey || als.getStore()?.idem || randomUUID();
+  const r = await fetch(API + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   const text = await r.text(); let data; try { data = JSON.parse(text); } catch { data = text; }
   if (!r.ok) throw new Error(`${method} ${path} → HTTP ${r.status}: ${typeof data === "string" ? data : data.message || JSON.stringify(data)}`);
   return data;
@@ -19,6 +28,9 @@ async function call(method, path, body) {
 const q = o => { const s = new URLSearchParams(Object.entries(o || {}).filter(([, v]) => v !== undefined && v !== null && v !== "").map(([k, v]) => [k, String(v)])).toString(); return s ? `?${s}` : ""; };
 const str = (d, extra = {}) => ({ type: "string", description: d, ...extra });
 const obj = (props, required = []) => ({ type: "object", properties: props, required, additionalProperties: false });
+/** Validates ids before they are placed in a URL path (no path traversal or query injection). */
+const ids = a => { for (const [k, v] of Object.entries(a || {})) if ((k === "id" || k.endsWith("_id")) && v !== undefined && v !== "" && !UUID.test(String(v))) throw new Error(`${k} must be a UUID`); return a; };
+const page = { limit: { type: "integer", minimum: 1, maximum: 200, description: "Page size" }, offset: { type: "integer", minimum: 0, description: "Rows to skip" } };
 const needConfirm = a => { if (a.confirm !== true) throw new Error("This action has external or irreversible effects. Ask the user, then call again with confirm: true."); };
 
 // Each tool: description, inputSchema, run(args), annotations
@@ -67,6 +79,31 @@ const TOOLS = {
   list_workflows: { d: "List automation workflows.", s: obj({}), ro: true, run: () => call("GET", "/workflows") },
   test_workflow: { d: "Run a workflow in test mode (no external effects).", s: obj({ id: str(""), payload: { type: "object" } }, ["id"]), run: a => call("POST", `/workflows/${a.id}/test`, { payload: a.payload || {} }) },
   ai: { d: "Wigmore AI gateway (summarise, extract_obligations, risk_review, translate, rewrite, generate_proposal, report_from_text, explain_report…). Outputs are drafts; pricing is never produced by AI.", s: obj({ capability: str("Capability name — see /ai/capabilities"), input: { type: "object" } }, ["capability", "input"]), run: a => call("POST", `/ai/${a.capability}`, a.input) },
+
+  list_quotes: { d: "List quotes (paginated).", s: obj({ status: str("draft|pending_approval|approved|sent|accepted|declined|superseded"), ...page }), ro: true, run: a => call("GET", `/quotes${q(a)}`) },
+  new_quote_version: { d: "Create a new version of a quote (amendment); the engine recalculates.", s: obj({ id: str("Quote id"), items: { type: "array", items: { type: "object" } }, term_months: { type: "integer" } }, ["id"]), run: a => { ids(a); const { id, ...b } = a; return call("POST", `/quotes/${id}/versions`, b); } },
+  decide_quote: { d: "APPROVE or REJECT a quote awaiting approval (segregation of duties applies). Requires confirm: true.", s: obj({ id: str("Quote id"), decision: str("approved|rejected", { enum: ["approved", "rejected"] }), comment: str("Reason"), confirm: { type: "boolean" } }, ["id", "decision", "confirm"]), destructive: true, run: a => { ids(a); needConfirm(a); return call("POST", `/quotes/${a.id}/decision`, { decision: a.decision, comment: a.comment }); } },
+  quote_pricing_table: { d: "Engine-calculated pricing table attributes for a quote (to insert into a document).", s: obj({ id: str("Quote id") }, ["id"]), ro: true, run: a => { ids(a); return call("GET", `/quotes/${a.id}/pricing-table`); } },
+  list_approvals: { d: "Pending and recent approval requests.", s: obj({}), ro: true, run: () => call("GET", "/approvals") },
+  decide_document_approval: { d: "APPROVE or REJECT a document awaiting internal approval. Requires confirm: true.", s: obj({ id: str("Document id"), decision: str("approved|rejected", { enum: ["approved", "rejected"] }), confirm: { type: "boolean" } }, ["id", "decision", "confirm"]), destructive: true, run: a => { ids(a); needConfirm(a); return call("POST", `/documents/${a.id}/approval-decision`, { decision: a.decision }); } },
+  list_quote_selections: { d: "Recipient changes to quote options on a sent document (engine-recalculated, with approval status).", s: obj({ id: str("Document id") }, ["id"]), ro: true, run: a => { ids(a); return call("GET", `/documents/${a.id}/quote-selections`); } },
+  decide_quote_selection: { d: "APPROVE or REJECT a recipient's changed commercial terms. Requires confirm: true.", s: obj({ document_id: str("Document id"), selection_id: str("Selection id"), decision: str("approved|rejected", { enum: ["approved", "rejected"] }), confirm: { type: "boolean" } }, ["document_id", "selection_id", "decision", "confirm"]), destructive: true, run: a => { ids(a); needConfirm(a); return call("POST", `/documents/${a.document_id}/quote-selections/${a.selection_id}/decision`, { decision: a.decision }); } },
+  document_certificate: { d: "Completion certificate evidence for a signed document.", s: obj({ id: str("Document id") }, ["id"]), ro: true, run: a => { ids(a); return call("GET", `/documents/${a.id}/certificate`); } },
+  list_comments: { d: "Comments and threads on a document.", s: obj({ id: str("Document id") }, ["id"]), ro: true, run: a => { ids(a); return call("GET", `/documents/${a.id}/comments`); } },
+  list_content_blocks: { d: "Reusable content library (approved clauses and sections).", s: obj({}), ro: true, run: () => call("GET", "/content-blocks") },
+  create_content_block: { d: "Add a reusable content block (starts unapproved).", s: obj({ name: str(""), category: str(""), text: str("Plain text of the block") }, ["name", "text"]), run: a => call("POST", "/content-blocks", { name: a.name, category: a.category, content: { content: [{ type: "paragraph", content: [{ type: "text", text: a.text }] }] } }) },
+  list_forms: { d: "List forms.", s: obj({}), ro: true, run: () => call("GET", "/forms") },
+  form_submissions: { d: "Submissions for a form.", s: obj({ id: str("Form id") }, ["id"]), ro: true, run: a => { ids(a); return call("GET", `/forms/${a.id}/submissions`); } },
+  list_dashboards: { d: "Custom reporting dashboards visible to this key's user.", s: obj({}), ro: true, run: () => call("GET", "/dashboards") },
+  dashboard_data: { d: "Run every widget of a dashboard on live data.", s: obj({ id: str("Dashboard id") }, ["id"]), ro: true, run: a => { ids(a); return call("GET", `/dashboards/${a.id}/data`); } },
+  create_dashboard: { d: "Create a dashboard from report definitions (validated server-side).", s: obj({ name: str(""), widgets: { type: "array", items: { type: "object" }, description: "[{title, chart: bar|line|table|kpi, definition:{dataset, metrics, group_by, relative, filter?, calculated?}}]" } }, ["name"]), run: a => call("POST", "/dashboards", a) },
+  workflow_versions: { d: "Version history of a workflow definition.", s: obj({ id: str("Workflow id") }, ["id"]), ro: true, run: a => { ids(a); return call("GET", `/workflows/${a.id}/versions`); } },
+  workflow_runs: { d: "Execution history with per-step logs.", s: obj({ id: str("Workflow id") }, ["id"]), ro: true, run: a => { ids(a); return call("GET", `/workflows/${a.id}/runs`); } },
+  create_workflow: { d: "Create a workflow from a definition {start, steps:[{id,type,config,next,on_true,on_false}]}. Validated server-side (unknown steps, dangling links, loops without delay).", s: obj({ name: str(""), trigger: str("Trigger name"), definition: { type: "object" }, active: { type: "boolean" } }, ["name", "trigger", "definition"]), run: a => call("POST", "/workflows", a) },
+  cancel_workflow_run: { d: "Cancel a running or delayed workflow run. Requires confirm: true.", s: obj({ id: str("Run id"), confirm: { type: "boolean" } }, ["id", "confirm"]), destructive: true, run: a => { ids(a); needConfirm(a); return call("POST", `/workflow-runs/${a.id}/cancel`, {}); } },
+  list_integrations: { d: "Integration connectors and their health (credentials are never returned).", s: obj({}), ro: true, run: () => call("GET", "/integrations") },
+  invite_stakeholder: { d: "Invite an external stakeholder to a deal room (sends an email). Requires confirm: true.", s: obj({ room_id: str(""), name: str(""), email: str(""), confirm: { type: "boolean" } }, ["room_id", "name", "email", "confirm"]), destructive: true, run: a => { ids(a); needConfirm(a); return call("POST", `/deal-rooms/${a.room_id}/stakeholders`, { name: a.name, email: a.email }); } },
+  migration_preview: { d: "Preview (dry run) a PandaDoc migration from exported JSON; nothing is written.", s: obj({ data: { type: "object", description: "{contacts, products, templates, documents}" }, mapping: { type: "object" } }, ["data"]), run: a => call("POST", "/migration/runs", { data: a.data, mapping: a.mapping, dry_run: true }) },
   api_request: { d: "Escape hatch: call any Wigmore Doc API path (see /openapi.yaml). Mutating methods require confirm: true.", s: obj({ method: str("GET|POST|PUT|DELETE"), path: str("Path after /api/v1, e.g. /tasks"), body: { type: "object" }, confirm: { type: "boolean" } }, ["method", "path"]), destructive: true,
     run: a => { const m = a.method.toUpperCase(); if (m !== "GET") needConfirm(a); if (!a.path.startsWith("/") || a.path.includes("..") || a.path.startsWith("/platform")) throw new Error("invalid path"); return call(m, a.path, m === "GET" ? undefined : a.body || {}); } },
 };
@@ -93,7 +130,7 @@ async function handle(msg) {
     }
     case "tools/call": {
       const t = TOOLS[params?.name]; if (!t) throw Object.assign(new Error(`unknown tool ${params?.name}`), { code: -32602 });
-      try { const out = await t.run(params.arguments || {}); return { content: [{ type: "text", text: typeof out === "string" ? out : JSON.stringify(out, null, 2) }], structuredContent: typeof out === "object" && !Array.isArray(out) ? out : { result: out } }; }
+      try { ids(params.arguments || {}); const out = await t.run(params.arguments || {}); return { content: [{ type: "text", text: typeof out === "string" ? out : JSON.stringify(out, null, 2) }], structuredContent: typeof out === "object" && !Array.isArray(out) ? out : { result: out } }; }
       catch (e) { return { content: [{ type: "text", text: String(e.message || e) }], isError: true }; }
     }
     default: if (id === undefined) return undefined; throw Object.assign(new Error(`method not found: ${method}`), { code: -32601 });
@@ -101,8 +138,33 @@ async function handle(msg) {
 }
 
 const out = m => process.stdout.write(JSON.stringify(m) + "\n");
-const rl = readline.createInterface({ input: process.stdin });
-rl.on("line", async line => {
+
+// ── Remote transport (MCP Streamable HTTP, JSON responses) ─────────────────────────────
+// POST /mcp with `Authorization: Bearer wd_live_…` (the caller's own Wigmore API key, so the
+// key's organisation and scopes bound every call — no shared server credential exists).
+// Browser origins are rejected unless listed in MCP_ALLOWED_ORIGINS. Body limit 1 MB.
+if (process.env.MCP_HTTP_PORT) {
+  const http = await import("node:http");
+  const allowed = (process.env.MCP_ALLOWED_ORIGINS || "").split(",").map(x => x.trim()).filter(Boolean);
+  http.createServer(async (req, res) => {
+    const send = (code, body, h = {}) => { res.writeHead(code, { "content-type": "application/json", ...h }); res.end(body === undefined ? "" : JSON.stringify(body)); };
+    if (req.url === "/health") return send(200, { status: "ok", version: VERSION });
+    if (req.url !== "/mcp") return send(404, { error: "not found" });
+    if (req.headers.origin && !allowed.includes(req.headers.origin)) return send(403, { error: "origin not allowed" });
+    if (req.method !== "POST") return send(405, { error: "use POST" }, { allow: "POST" });
+    const auth = String(req.headers.authorization || ""); const key = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+    if (!/^wd_(live|test)_[A-Za-z0-9_-]{16,}$/.test(key)) return send(401, { jsonrpc: "2.0", id: null, error: { code: -32001, message: "Bearer Wigmore API key required" } }, { "www-authenticate": "Bearer" });
+    let raw = ""; let size = 0;
+    for await (const chunk of req) { size += chunk.length; if (size > 1_000_000) return send(413, { error: "body too large" }); raw += chunk; }
+    let msg; try { msg = JSON.parse(raw); } catch { return send(400, { jsonrpc: "2.0", id: null, error: { code: -32700, message: "parse error" } }); }
+    const one = async m => { try { const result = await als.run({ key, idem: req.headers["idempotency-key"] }, () => handle(m)); return m.id === undefined ? undefined : { jsonrpc: "2.0", id: m.id, result }; } catch (e) { return m.id === undefined ? undefined : { jsonrpc: "2.0", id: m.id, error: { code: e.code || -32603, message: String(e.message || e) } }; } };
+    if (Array.isArray(msg)) { const r = (await Promise.all(msg.map(one))).filter(Boolean); return r.length ? send(200, r) : send(202); }
+    const r = await one(msg); return r ? send(200, r) : send(202);
+  }).listen(Number(process.env.MCP_HTTP_PORT), process.env.MCP_HTTP_HOST || "127.0.0.1", () => console.error(`wigmore-mcp ${VERSION} HTTP on :${process.env.MCP_HTTP_PORT}/mcp`));
+}
+
+const rl = process.env.MCP_HTTP_PORT ? null : readline.createInterface({ input: process.stdin });
+rl?.on("line", async line => {
   if (!line.trim()) return; let msg; try { msg = JSON.parse(line); } catch { return out({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "parse error" } }); }
   try { const result = await handle(msg); if (msg.id !== undefined) out({ jsonrpc: "2.0", id: msg.id, result }); }
   catch (e) { if (msg.id !== undefined) out({ jsonrpc: "2.0", id: msg.id, error: { code: e.code || -32603, message: String(e.message || e) } }); }
