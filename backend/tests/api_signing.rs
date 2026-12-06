@@ -85,7 +85,7 @@ async fn latest_link(t: &T, email_like: &str) -> String {
     let (s, _) = t.req("POST", &format!("/api/v1/public/sign/{tok}/verify"), None, Some(json!({"code":"1111"}))).await; assert_eq!(s, StatusCode::UNAUTHORIZED);
     let (s, _) = t.req("POST", &format!("/api/v1/public/sign/{tok}/verify"), None, Some(json!({"code":"7731"}))).await; assert_eq!(s, StatusCode::OK); }
 #[tokio::test] async fn expired_token_and_document() { let t = setup().await; let (o, _, _) = t.org().await; let (id, links) = send_two(&t, &o, "parallel").await;
-    sqlx::query("UPDATE recipients SET token_expires_at=now()-interval '1 minute' WHERE document_id=$1::uuid AND signing_order=1").bind(&id).execute(&t.st.pool).await.unwrap();
+    sqlx::query("UPDATE recipients SET token_expires_at=now()-interval '1 minute' WHERE document_id=$1::uuid AND token_hash=encode(sha256(convert_to($2,'UTF8')),'hex')").bind(&id).bind(&links[0]).execute(&t.st.pool).await.unwrap();
     let (s, _) = t.req("GET", &format!("/api/v1/public/sign/{}", links[0]), None, None).await; assert_eq!(s, StatusCode::UNAUTHORIZED);
     sqlx::query("UPDATE documents SET expires_at=now()-interval '1 minute' WHERE id=$1::uuid").bind(&id).execute(&t.st.pool).await.unwrap();
     let (s, _) = t.req("GET", &format!("/api/v1/public/sign/{}", links[1]), None, None).await; assert_eq!(s, StatusCode::CONFLICT);

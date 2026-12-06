@@ -1,52 +1,34 @@
-# Wigmore Doc — Test Execution Report
+# Test execution report (2026-12-06)
 
-All runs on 2026-12-03 in the build sandbox (2 vCPU, PostgreSQL 16 local). Only results actually observed are recorded. Raw logs are in `evidence/test-runs/`.
+Only results actually observed are recorded. Logs: `evidence/test-runs/`.
 
-## Summary
-| Suite | Runner | Passed | Failed | Log |
-|---|---|---|---|---|
-| Rust unit tests (`src/lib.rs`: CPQ engine, state machine, crypto wrappers, AV heuristics, report maths, etc.) | `cargo test` | 180 | 0 | cargo-test-2026-12-03.log |
-| Rust integration: core API, auth, RBAC, tenancy | `tests/api_core.rs` | 44 | 0 | same |
-| Rust integration: CLM (contracts, obligations, renewals, amendments) | `tests/api_clm.rs` | 28 | 0 | same |
-| Rust integration: commerce (quotes, approvals, payments, webhooks, idempotency) | `tests/api_commerce.rs` | 21 | 0 | same |
-| Rust integration: signing (sequential/parallel, reminders, decline, integrity) | `tests/api_signing.rs` | 22 | 0 | same |
-| Rust scenarios A–F (multi-step, live DB) | `tests/scenarios.rs` | 6 | 0 | same |
-| Frontend unit (Vitest) | `frontend/tests/lib.test.ts` | 42 | 0 | (console run, 42/42) |
-| Browser E2E (Playwright, Chromium) | `frontend/e2e/app.spec.ts` | 43 | 0 | playwright-e2e-2026-12-03.{log,json} — 51.2 s |
-| MCP server (stdio, against live API) | `mcp-server/test.mjs` | 17 | 0 | mcp-server-test-2026-12-03.log |
-| **Total** | | **403** | **0** | |
+## Environment
+PostgreSQL 17 (native), Gotenberg 8 (official image filesystem, chroot), Mailpit 1.34.1 (real SMTP capture), Hocuspocus collaboration server, Next.js 16.5.0 production build, Rust 1.100.1, Node 22, Chromium (Playwright). Docker could not run in the sandbox.
 
-The brief targets ≥500 scenarios. **403 is below that target.** Test count is not proof of completeness; see FEATURE_PARITY_MATRIX.md for per-feature status.
-
-## Other executed checks
-- **Backup/restore drill** (`scripts/backup.sh` → `restore.sh`): restored DB identical; audit-chain md5 `224f68f5b3b0539aa290b64698a73718` matched before/after; storage identical. Small dataset (16 docs, 101 audit events). No PITR.
-- **Scale seed**: 10,006 contacts, 100,008 documents, 1,000,024 activity events generated in 7.2 s.
-- **Load/concurrency**: see PERFORMANCE_REPORT.md (0 errors up to 50 concurrent users; 500 concurrent writes, 0 duplicates).
-
-## Scenario coverage (A–F)
-| Scenario | Where | Note |
+## Summary — final revision (branch `phase2-recovery`)
+| Suite | Result | Notes |
 |---|---|---|
-| A quote → approval → multi-sign → payment → reports | scenarios.rs + Playwright | Payment uses the built-in **sandbox** provider, not live Stripe |
-| B contract import → renewal terms → obligations → amendment → renewal report | scenarios.rs | Extraction is rule-based with source references; confirmation required |
-| C public form → auto document → signatures → CRM update | scenarios.rs | CRM update hits the internal CRM sandbox connector, not live HubSpot |
-| D deal room → stakeholders → comments → sign → complete | scenarios.rs + Playwright | |
-| E cross-tenant attempts (API, URLs, storage, search, export) | scenarios.rs + api_core.rs | Collaboration channel not tested: Yjs co-editing not built |
-| F worker failure, duplicate webhooks, payment retry, interrupted signing, expired tokens, failing integrations | scenarios.rs | No duplicate commercial transactions observed |
+| Rust (`cargo test`) | **373 / 373** | lib 242 (incl. CPQ, render/XSS, reportexpr, idempotency, platform allocation, preflight), api_core 44, api_clm 28, api_commerce 21, api_signing 22, api_phase2 8, scenarios 6, cpq_golden 1 (130 scenarios), mail_delivery 1 (live Mailpit). The full run showed 372/373: `expired_token_and_document` failed once because it assumed link order; fixed (expires the recipient by token hash) and re-run: api_signing 22/22, the test 3/3 repeated. |
+| Vitest (frontend units) | **57 / 57** | |
+| Playwright (Chromium) | **69 / 69** in 1.8 min | editor 9, collaboration 2, quote selection 1, 20-step business scenario 1, phase-2 UI 5 (workflow designer ×2, reports + dashboards, migration wizard, owner economics), axe WCAG 2 A/AA on 8 screens (no serious/critical violations), app suite. Run after the Next.js 16.5.0 upgrade. |
+| Collaboration server | **12 / 12** | 5 unit + 7 live integration (`RUN_COLLAB_IT=1`) |
+| MCP stdio | **22 / 22** | |
+| MCP HTTP transport | **6 / 6** | |
+| MCP agent E2E | **pass** | requirements → signed, verified proposal (`evidence/14-mcp/agent-e2e-report.json`) |
+| PDF pipeline | **15 / 15 checks** | 13-page proposal rendered by Gotenberg (`evidence/03-pdf`) |
+| `pnpm audit --prod` | **no known vulnerabilities** | after upgrading Next.js 16.0.7 → 16.5.0 |
 
-## Not executed
-- Docker Compose stack and the Dockerfiles (no Docker daemon in sandbox).
-- Gotenberg PDF rendering (signed PDFs produced by the built-in renderer path; Gotenberg path untested).
-- Firefox/WebKit browser matrix (Chromium only). Automated accessibility audit (axe) not run.
-- Live third-party sandboxes (Stripe, HubSpot, SMTP, QTSP): no credentials available.
+Total automated tests passing on the final revision: 373 + 57 + 69 + 12 + 22 + 6 + 1 = **540**.
 
+## Defects found and fixed during this run
+* Production preflight test did not set `MAIL_TRANSPORT` (test fix; the preflight correctly refuses capture-only mail).
+* Migration centre inserted product prices into a non-existent column → now writes the default price-book entry in one transaction.
+* Dashboards visibility test used a role without report permission (test fix).
+* Workflow designer: palette clicks could add a node twice under concurrent rendering → updater is now idempotent.
+* Accessibility: muted/faint text and the brass status badge failed WCAG contrast; KPI period select and colour inputs lacked labels → fixed; axe now clean on 8 screens.
+* Editor in live-collaboration mode said "All changes saved" before the server had persisted → the collaboration server now broadcasts `stored` after each durable save and the editor shows "Saving…" until then.
+* Business scenario: a locator without timeout could hang; Playwright `actionTimeout` set to 20 s.
+* Logout redirect test raced the navigation (test fix).
 
-## Run 2026-12-05 (Phase 2 code)
-`cargo test` on PostgreSQL 17: **312 passed, 0 failed** — unit 190, api_core 44, api_clm 28, api_commerce 21, api_signing 22, cpq_golden 1 (130 scenarios, all matching), scenarios 6. Log: `evidence/test-runs/cargo-test-full-2026-12-05.log`. Vitest, Playwright and MCP suites were not re-run.
-
-## Baseline 2026-12-05 (single revision, branch phase2-recovery)
-All four suites run against the same source on 2026-12-05 between 20:31 and 20:45 GMT:
-- Rust `cargo test`: 312 passed, 0 failed (`evidence/test-runs/cargo-test-full-2026-12-05.log`)
-- Vitest: 42 passed (`vitest-baseline-2026-12-05.log`). Fix: added `vitest.config.mts` so Vitest no longer tries to load Playwright specs.
-- Playwright (Chromium): 43 passed (`playwright-baseline-2026-12-05.log`). Fix: the public-form test typed before React hydration and was flaky (failed 1 of 2 full runs); it now waits for network idle.
-- MCP stdio: 17/17 (`mcp-baseline-2026-12-05.log`).
-Total 414 tests on one revision.
+## Not run / not verified
+Firefox and WebKit (not installed); Docker Compose stack and `validate-compose.sh`; live MinIO/ClamAV; Postmark, SendGrid, Stripe, HubSpot, hosted AI models with real accounts; visual-regression comparison of editor vs PDF; `cargo audit`.
