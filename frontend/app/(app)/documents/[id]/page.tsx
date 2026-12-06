@@ -8,6 +8,8 @@ import { DocEditor, BLOCKS, EditorHandle, Outline, Collab } from "@/components/E
 import { useCollab } from "@/lib/collab";
 import { exportDocx, importDocx } from "@/lib/docx";
 import { uploadImage } from "@/components/editor/nodes";
+import dynamic from "next/dynamic";
+const PdfFieldEditor = dynamic(() => import("@/components/pdf/PdfFieldEditor").then(m => m.PdfFieldEditor), { ssr: false });
 
 export default function DocumentPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params); const router = useRouter(); const toast = useToast();
@@ -16,7 +18,7 @@ export default function DocumentPage({ params }: { params: Promise<{ id: string 
   const [modal, setModal] = useState<string | null>(null); const [recovery, setRecovery] = useState<any>(null);
   const [outline, setOutline] = useState<Outline>([]); const [stats, setStats] = useState({ words: 0, characters: 0 }); const [zoom, setZoom] = useState(1);
   const ed = useRef<EditorHandle>(null);
-  const live = useCollab(doc?.id, !!doc?.editable); const rev = useRef<number>(0); const pending = useRef<any>(null); const timer = useRef<any>(null); const title = useRef<string>("");
+  const live = useCollab(doc?.kind === "pdf" ? undefined : doc?.id, !!doc?.editable); const rev = useRef<number>(0); const pending = useRef<any>(null); const timer = useRef<any>(null); const title = useRef<string>("");
   useEffect(() => { if (doc) { rev.current = doc.revision; title.current = doc.title;
     const local = localStorage.getItem(`wd-draft-${id}`); if (local) { const l = JSON.parse(local); if (l.revision === doc.revision && JSON.stringify(l.content) !== JSON.stringify(doc.content) && doc.editable) setRecovery(l); else localStorage.removeItem(`wd-draft-${id}`); } } }, [doc?.id]);
   const flush = useCallback(async () => { if (!pending.current) return; const body = { ...pending.current, base_revision: rev.current, checkpoint: false }; pending.current = null; setSaving("saving");
@@ -45,14 +47,23 @@ export default function DocumentPage({ params }: { params: Promise<{ id: string 
         {doc.status === "completed" && <button className="btn sm" onClick={() => setModal("verify")}><ShieldCheck /> Verify integrity</button>}
         <button className="btn sm" onClick={async () => { const d: any = await api(`/documents/${id}/duplicate`, { body: {} }); router.push(`/documents/${d.id}`); }}><Copy /> Duplicate</button>
         <a className="btn sm" href={`/api/v1/documents/${id}/export.pdf`} onClick={() => flush()}><Download /> PDF</a>
-        <button className="btn sm" title="Download as Word" onClick={async () => { await flush(); const b = await exportDocx(doc.title, ed.current?.editor?.getJSON() || doc.content, doc.page_settings || {}, doc.variables || {}); const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `${doc.title}.docx`; a.click(); }}><FileDown /> DOCX</button>
-        {editable && <label className="btn sm" title="Import a Word document into this draft"><FileUp /> Import<input type="file" hidden accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={async e => { const f = e.target.files?.[0]; if (!f) return; try { const r = await importDocx(f, uploadImage); ed.current?.editor?.chain().focus().insertContent(r.html).run(); toast(r.messages.length ? `Imported with ${r.messages.length} note(s)` : "Imported"); } catch (er: any) { toast(er.message, true); } e.target.value = ""; }} /></label>}
-        <button className="btn sm" onClick={() => window.open(`/api/v1/documents/${id}/export.html`, "_blank")}><Eye /> Print preview</button>
+        {doc.kind !== "pdf" && <button className="btn sm" title="Download as Word" onClick={async () => { await flush(); const b = await exportDocx(doc.title, ed.current?.editor?.getJSON() || doc.content, doc.page_settings || {}, doc.variables || {}); const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `${doc.title}.docx`; a.click(); }}><FileDown /> DOCX</button>}
+        {doc.kind !== "pdf" && editable && <label className="btn sm" title="Import a Word document into this draft"><FileUp /> Import<input type="file" hidden accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={async e => { const f = e.target.files?.[0]; if (!f) return; try { const r = await importDocx(f, uploadImage); ed.current?.editor?.chain().focus().insertContent(r.html).run(); toast(r.messages.length ? `Imported with ${r.messages.length} note(s)` : "Imported"); } catch (er: any) { toast(er.message, true); } e.target.value = ""; }} /></label>}
+        {doc.kind !== "pdf" && <button className="btn sm" onClick={() => window.open(`/api/v1/documents/${id}/export.html`, "_blank")}><Eye /> Print preview</button>}
         {(doc.status === "draft" || doc.status === "approved") && <button className="btn sm primary" onClick={() => { flush(); setModal("send"); }}><Send /> Send for signature</button>}
       </div>
     </div>
     {recovery && <div className="notice row" style={{ borderRadius: 0 }}><AlertTriangle size={14} /> Unsaved changes from {ago(new Date(recovery.at).toISOString())} were recovered from this browser.
       <button className="btn sm" onClick={() => { ed.current?.editor?.commands.setContent(recovery.content); queue({ content: recovery.content }); setRecovery(null); }}>Restore</button><button className="btn sm ghost" onClick={() => { localStorage.removeItem(`wd-draft-${id}`); setRecovery(null); }}>Discard</button></div>}
+    {doc.kind === "pdf" ? <div className="pdf-layout">
+      <PdfFieldEditor docId={id} editable={["draft", "approved", "awaiting_approval"].includes(doc.status)} recipients={doc.recipients || []} />
+      <aside className="editor-side pdf-side-tabs">
+        <div className="seg mb-16" style={{ width: "100%" }}>{[["people", "Signers"], ["chat", "Comments"], ["hist", "History"]].map(([k, l]) => <button key={k} className={tab === k || (k === "people" && !["chat", "hist"].includes(tab)) ? "on" : ""} style={{ flex: 1 }} onClick={() => setTab(k)}>{l}</button>)}</div>
+        {!["chat", "hist"].includes(tab) && <RecipientsPanel doc={doc} reload={reload} />}
+        {tab === "chat" && <CommentsPanel id={id} />}
+        {tab === "hist" && <HistoryPanel id={id} editable={false} onRestore={() => reload()} />}
+      </aside>
+    </div> :
     <div className="editor-layout">
       <aside className="editor-rail">
         <div className="nav-section" style={{ paddingTop: 0 }}>Blocks</div>
@@ -75,7 +86,7 @@ export default function DocumentPage({ params }: { params: Promise<{ id: string 
         {tab === "chat" && <CommentsPanel id={id} />}
         {tab === "hist" && <HistoryPanel id={id} editable={editable} onRestore={() => { reload(); }} />}
       </aside>
-    </div>
+    </div>}
     {modal === "send" && <SendModal doc={doc} onClose={() => setModal(null)} onSent={() => { setModal(null); reload(); }} />}
     {modal === "verify" && <VerifyModal id={id} onClose={() => setModal(null)} />}
   </div>;

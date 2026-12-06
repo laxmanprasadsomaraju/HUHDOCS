@@ -42,6 +42,9 @@ urlencoding = "2"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 rust_xlsxwriter = "0.79"
 lettre = { version = "0.11", default-features = false, features = ["tokio1", "tokio1-rustls-tls", "smtp-transport", "builder", "hostname"] }
+lopdf = { version = "0.48", default-features = false }
+png = "0.18"
+flate2 = "1"
 
 [dev-dependencies]
 rust_decimal_macros = "1"

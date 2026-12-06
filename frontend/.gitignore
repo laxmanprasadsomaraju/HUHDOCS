@@ -1,3 +1,4 @@
 e2e/.auth/
 e2e-results.json
 test-results/
+public/pdf.worker.min.mjs

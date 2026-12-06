@@ -8,7 +8,9 @@
     "build": "next build",
     "start": "next start -p 3000",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "prebuild": "node scripts/copy-pdf-worker.mjs",
+    "predev": "node scripts/copy-pdf-worker.mjs"
   },
   "dependencies": {
     "@floating-ui/dom": "^1.8.0",
@@ -44,6 +46,7 @@
     "lucide-react": "^1.87.0",
     "mammoth": "^1.13.0",
     "next": "16.5.0",
+    "pdfjs-dist": "^5.7.284",
     "react": "19.2.1",
     "react-dom": "19.2.1",
     "y-protocols": "^1.0.7",

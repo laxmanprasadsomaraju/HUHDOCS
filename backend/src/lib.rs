@@ -9,6 +9,7 @@ pub mod idempotency;
 pub mod lifecycle;
 pub mod mailer;
 pub mod pdf;
+pub mod pdffields;
 pub mod render;
 pub mod reportexpr;
 pub mod richhtml;

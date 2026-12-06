@@ -15,6 +15,7 @@ fi
 if ! command -v psql >/dev/null; then
   sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq postgresql postgresql-contrib >/dev/null
 fi
+command -v cc >/dev/null && command -v rsync >/dev/null || sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq build-essential rsync pkg-config poppler-utils >/dev/null
 sudo pg_ctlcluster 17 main start 2>/dev/null || sudo service postgresql start
 sudo -u postgres psql -qc "DO \$\$BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='wigmore') THEN CREATE ROLE wigmore LOGIN SUPERUSER PASSWORD 'wigmore'; END IF; END\$\$;"
 for db in wigmore wigmore_test; do sudo -u postgres psql -qtAc "SELECT 1 FROM pg_database WHERE datname='$db'" | grep -q 1 || sudo -u postgres createdb -O wigmore $db; done

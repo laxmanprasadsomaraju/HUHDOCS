@@ -10,6 +10,7 @@ pub mod documents;
 pub mod identity;
 pub mod integrations;
 pub mod migration;
+pub mod pdf_fields;
 pub mod payments;
 pub mod platform;
 pub mod quote_selection;
@@ -45,7 +46,8 @@ pub fn router() -> Router<AppState> {
             .merge(integrations::routes())
             .merge(admin::routes())
             .merge(platform::routes())
-            .merge(migration::routes()))
+            .merge(migration::routes())
+            .merge(pdf_fields::routes()))
 }
 
 async fn ready(axum::extract::State(st): axum::extract::State<AppState>) -> (axum::http::StatusCode, Json<Value>) {

@@ -36,7 +36,10 @@ async fn set_recipients(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid
     let list = b.get("recipients").and_then(|r| r.as_array()).cloned().unwrap_or_default();
     if list.is_empty() || list.len() > 50 { return Err(AppError::BadRequest("provide 1–50 recipients".into())); }
     let mut tx = st.pool.begin().await?;
-    sqlx::query("DELETE FROM recipients WHERE document_id=$1 AND org_id=$2").bind(id).bind(a.org_id).execute(&mut *tx).await?;
+    // Upsert by email: recipients that stay keep their id (and the fields placed for them).
+    let kind: String = sqlx::query_scalar("SELECT kind FROM documents WHERE id=$1").bind(id).fetch_one(&mut *tx).await?;
+    let keep: Vec<String> = list.iter().filter_map(|r| s(r, "email").map(|e| e.to_lowercase())).collect();
+    sqlx::query("DELETE FROM recipients WHERE document_id=$1 AND org_id=$2 AND NOT (email = ANY($3))").bind(id).bind(a.org_id).bind(&keep).execute(&mut *tx).await?;
     let mut ids = vec![];
     for (i, r) in list.iter().enumerate() {
         let email = req_s(r, "email")?.to_lowercase();
@@ -45,12 +48,21 @@ async fn set_recipients(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid
         let code_hash = match (auth_method.as_str(), s(r, "access_code")) { ("access_code", Some(c)) if c.len() >= 4 => Some(hash_password(&c)?), ("access_code", _) => return Err(AppError::BadRequest("access_code (≥4 chars) required".into())), _ => None };
         let contact = s(r, "contact_id").map(|c| parse_uuid(&c)).transpose()?;
         let deadline: Option<chrono::DateTime<chrono::Utc>> = s(r, "deadline").map(|d| d.parse()).transpose().map_err(|_| AppError::BadRequest("deadline must be RFC 3339".into()))?;
-        let rid: Uuid = sqlx::query_scalar("INSERT INTO recipients (org_id, document_id, contact_id, name, email, role, signing_order, auth_method, access_code_hash, deadline) VALUES ($1,$2,(SELECT id FROM contacts WHERE id=$3 AND org_id=$1),$4,$5,$6,$7,$8,$9,$10) RETURNING id")
+        let existing: Option<Uuid> = sqlx::query_scalar("SELECT id FROM recipients WHERE document_id=$1 AND org_id=$2 AND email=$3").bind(id).bind(a.org_id).bind(&email).fetch_optional(&mut *tx).await?;
+        if let Some(rid) = existing {
+            sqlx::query("UPDATE recipients SET name=$2, role=$3, signing_order=$4, auth_method=$5, access_code_hash=coalesce($6, access_code_hash), deadline=$7, contact_id=(SELECT id FROM contacts WHERE id=$8 AND org_id=$9), phone=$10 WHERE id=$1")
+                .bind(rid).bind(req_s(r, "name")?).bind(s(r, "role").unwrap_or_else(|| "signer".into())).bind(r.get("signing_order").and_then(|x| x.as_i64()).unwrap_or(i as i64 + 1) as i32)
+                .bind(&auth_method).bind(code_hash).bind(deadline).bind(contact).bind(a.org_id).bind(s(r, "phone"))
+                .execute(&mut *tx).await.map_err(|e| match e { sqlx::Error::Database(d) if d.is_check_violation() => AppError::BadRequest("invalid role or auth_method".into()), o => o.into() })?;
+            if s(r, "role").unwrap_or_else(|| "signer".into()) != "signer" { sqlx::query("DELETE FROM signature_fields WHERE recipient_id=$1").bind(rid).execute(&mut *tx).await?; }
+            ids.push(rid); continue;
+        }
+        let rid: Uuid = sqlx::query_scalar("INSERT INTO recipients (org_id, document_id, contact_id, name, email, role, signing_order, auth_method, access_code_hash, deadline, phone) VALUES ($1,$2,(SELECT id FROM contacts WHERE id=$3 AND org_id=$1),$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id")
             .bind(a.org_id).bind(id).bind(contact).bind(req_s(r, "name")?).bind(&email).bind(s(r, "role").unwrap_or_else(|| "signer".into()))
-            .bind(r.get("signing_order").and_then(|x| x.as_i64()).unwrap_or(i as i64 + 1) as i32).bind(&auth_method).bind(code_hash).bind(deadline)
+            .bind(r.get("signing_order").and_then(|x| x.as_i64()).unwrap_or(i as i64 + 1) as i32).bind(&auth_method).bind(code_hash).bind(deadline).bind(s(r, "phone"))
             .fetch_one(&mut *tx).await.map_err(|e| match e { sqlx::Error::Database(d) if d.is_check_violation() => AppError::BadRequest("invalid role or auth_method".into()), o => o.into() })?;
         let role = s(r, "role").unwrap_or_else(|| "signer".into());
-        if role == "signer" {
+        if role == "signer" && (kind != "pdf" || r.get("fields").is_some()) {
             let fields = r.get("fields").and_then(|f| f.as_array()).cloned().unwrap_or_else(|| vec![json!({"kind":"signature","label":"Signature"}), json!({"kind":"date","label":"Date signed","required":false})]);
             for f in fields {
                 sqlx::query("INSERT INTO signature_fields (org_id, document_id, recipient_id, kind, label, required, options) VALUES ($1,$2,$3,$4,$5,$6,$7)")
@@ -107,6 +119,14 @@ async fn send(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>, Json(b)
     if signers == 0 { return Err(AppError::BadRequest("add at least one signer before sending".into())); }
     let hash = super::documents::content_hash(&d["content"], &d["variables"]);
     let rev = d["revision"].as_i64().unwrap_or(1) as i32;
+    let mut pdf_evidence = json!(null);
+    if d["kind"] == "pdf" {
+        let unplaced: Vec<String> = sqlx::query_scalar("SELECT r.name FROM recipients r WHERE r.document_id=$1 AND r.role='signer' AND NOT EXISTS (SELECT 1 FROM signature_fields f WHERE f.recipient_id=r.id AND f.page IS NOT NULL AND f.kind IN ('signature','initials'))").bind(id).fetch_all(&st.pool).await?;
+        if !unplaced.is_empty() { return Err(AppError::BadRequest(format!("place a signature field on the PDF for: {}", unplaced.join(", ")))); }
+        let layout = super::pdf_fields::layout_hash(&st, id).await?;
+        sqlx::query("UPDATE documents SET fields_hash=$2 WHERE id=$1").bind(id).bind(&layout).execute(&st.pool).await?;
+        pdf_evidence = json!({"source_pdf_sha256": d["source_sha256"], "fields_layout_sha256": layout});
+    }
     let mut tx = st.pool.begin().await?;
     sqlx::query("INSERT INTO document_versions (org_id, document_id, revision, content, variables, content_hash, author_id, immutable) VALUES ($1,$2,$3,$4,$5,$6,$7,true)
                  ON CONFLICT (document_id, revision) DO NOTHING").bind(a.org_id).bind(id).bind(rev).bind(&d["content"]).bind(&d["variables"]).bind(&hash).bind(a.user_id).execute(&mut *tx).await?;
@@ -116,7 +136,7 @@ async fn send(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>, Json(b)
     sqlx::query("UPDATE document_versions SET immutable=true WHERE document_id=$1 AND revision=$2 AND NOT immutable").bind(id).bind(rev).execute(&mut *tx).await?;
     sqlx::query("UPDATE documents SET frozen_revision=$3, frozen_hash=$4, status='sent', sent_at=now(), expires_at=coalesce(expires_at, now() + make_interval(days => $5::int)), updated_at=now() WHERE id=$1 AND org_id=$2")
         .bind(id).bind(a.org_id).bind(rev).bind(&hash).bind(b.get("expires_in_days").and_then(|x| x.as_i64()).unwrap_or(30) as i32).execute(&mut *tx).await?;
-    audit::record(&mut tx, a.org_id, Some(id), &a.actor(), "document.sent", json!({"revision": rev, "document_hash": hash, "signature_level": d["signature_level"], "mode": d["signing_mode"]}), audit::Ctx { ip: None, ua: None }).await?;
+    audit::record(&mut tx, a.org_id, Some(id), &a.actor(), "document.sent", json!({"revision": rev, "document_hash": hash, "signature_level": d["signature_level"], "mode": d["signing_mode"], "pdf": pdf_evidence}), audit::Ctx { ip: None, ua: None }).await?;
     tx.commit().await?;
     let links = dispatch_next(&st, a.org_id, id, &s(&b, "message").unwrap_or_else(|| "Please review and sign the attached document.".into())).await?;
     activity(&st.pool, a.org_id, Some(id), None, "sent").await?;
@@ -197,11 +217,12 @@ async fn open(State(st): State<AppState>, headers: HeaderMap, Path(token): Path<
         activity(&st.pool, c.org, Some(c.doc), Some(c.rid), "viewed").await?;
         crate::worker::emit(&st.pool, c.org, "document.viewed", json!({"document_id": c.doc, "recipient": c.email})).await?;
     }
-    let fields: Value = sqlx::query_scalar(&list_sql("SELECT id, kind, label, required, options FROM signature_fields WHERE recipient_id=$1 ORDER BY kind='signature' DESC")).bind(c.rid).fetch_one(&st.pool).await?;
+    let fields: Value = sqlx::query_scalar(&list_sql("SELECT id, kind, label, required, options, page, x::float8 AS x, y::float8 AS y, w::float8 AS w, h::float8 AS h, group_name, option_value, max_length, font_size::float8 AS font_size FROM signature_fields WHERE recipient_id=$1 ORDER BY page NULLS FIRST, sort, kind='signature' DESC")).bind(c.rid).fetch_one(&st.pool).await?;
+    let (doc_kind, pdf_pages): (String, Option<Value>) = sqlx::query_as("SELECT kind, pdf_pages FROM documents WHERE id=$1").bind(c.doc).fetch_one(&st.pool).await?;
     let html = super::documents::doc_html(&st, c.org, &title, &content, &vars, &page, None).await?;
     Ok(Json(json!({
         "title": title, "organization": org_name, "brand_color": brand, "signature_level": level, "document_hash": hash,
-        "recipient": {"name": c.name, "email": c.email, "status": c.rstatus}, "fields": fields, "html": html,
+        "recipient": {"name": c.name, "email": c.email, "status": c.rstatus}, "fields": fields, "html": html, "kind": doc_kind, "pdf_pages": pdf_pages,
         "blocks": render::to_plain_text(&content, vars.as_object().unwrap_or(&Map::new())),
         "consent_text": "I agree to use electronic records and signatures for this document. I understand that my electronic signature is legally binding to the same extent as a handwritten signature where permitted by law (e.g. eIDAS Regulation (EU) No 910/2014, ESIGN Act). I may request a paper copy or withdraw consent by contacting the sender before signing."
     })))
@@ -262,7 +283,8 @@ async fn complete(State(st): State<AppState>, headers: HeaderMap, Path(token): P
     let method = s(&sig, "method").unwrap_or_default(); let value = s(&sig, "value").unwrap_or_default();
     let initials = s(&b, "initials");
     let provided = b.get("fields").and_then(|f| f.as_object()).cloned().unwrap_or_default();
-    let fields: Vec<(Uuid, String, String, bool, Vec<String>)> = sqlx::query_as("SELECT id, kind, label, required, options FROM signature_fields WHERE recipient_id=$1").bind(c.rid).fetch_all(&st.pool).await?;
+    let fields: Vec<(Uuid, String, String, bool, Vec<String>, Option<String>, Option<i32>)> = sqlx::query_as("SELECT id, kind, label, required, options, group_name, max_length FROM signature_fields WHERE recipient_id=$1").bind(c.rid).fetch_all(&st.pool).await?;
+    let mut radio_groups: std::collections::HashMap<String, (bool, usize)> = Default::default();
     let ip = client_ip(&headers);
     let ua = headers.get(header::USER_AGENT).and_then(|v| v.to_str().ok()).unwrap_or("").chars().take(300).collect::<String>();
     let mut tx = st.pool.begin().await?;
@@ -270,19 +292,26 @@ async fn complete(State(st): State<AppState>, headers: HeaderMap, Path(token): P
     let rs: String = sqlx::query_scalar("SELECT status FROM recipients WHERE id=$1 FOR UPDATE").bind(c.rid).fetch_one(&mut *tx).await?;
     if rs == "signed" { return Err(AppError::Conflict("already signed".into())); }
     let mut sig_hash = String::new();
-    for (fid, kind, label, required, options) in &fields {
+    for (fid, kind, label, required, options, group, max_len) in &fields {
         let v: Option<String> = match kind.as_str() {
             "signature" => { if value.is_empty() { None } else { valid_signature(&method, &value).map_err(AppError::BadRequest)?; sig_hash = sha256_hex(value.as_bytes()); Some(value.clone()) } }
             "initials" => initials.clone().filter(|i| !i.trim().is_empty() && i.len() <= 8),
             "date" => Some(chrono::Utc::now().format("%Y-%m-%d").to_string()),
+            "name" => Some(c.name.clone()),
+            "email" => Some(c.email.clone()),
+            "radio" => { let on = provided.get(&fid.to_string()).map(|x| x == &json!("true") || x == &json!(true)).unwrap_or(false);
+                let e = radio_groups.entry(group.clone().unwrap_or_default()).or_insert((false, 0)); e.0 |= *required; if on { e.1 += 1; }
+                Some(on.to_string()) }
             _ => provided.get(&fid.to_string()).and_then(|x| match x { Value::String(s) => Some(s.clone()), Value::Bool(b) => Some(b.to_string()), _ => None }).filter(|s| !s.is_empty()),
         };
         if kind == "dropdown" { if let Some(val) = &v { if !options.contains(val) { return Err(AppError::BadRequest(format!("'{label}': invalid option"))); } } }
         if kind == "checkbox" && *required && v.as_deref() != Some("true") { return Err(AppError::BadRequest(format!("'{label}' must be checked"))); }
-        if *required && v.is_none() { return Err(AppError::BadRequest(format!("required field '{}' is missing", if label.is_empty() { kind } else { label }))); }
+        if kind == "text" { if let (Some(val), Some(m)) = (&v, max_len) { if val.chars().count() > *m as usize { return Err(AppError::BadRequest(format!("'{label}' is longer than {m} characters"))); } } }
+        if *required && v.is_none() && kind != "radio" { return Err(AppError::BadRequest(format!("required field '{}' is missing", if label.is_empty() { kind } else { label }))); }
         if let Some(v) = v { if v.len() > 800_000 { return Err(AppError::BadRequest("field value too large".into())); }
             sqlx::query("UPDATE signature_fields SET value=$2, signature_method=CASE WHEN kind='signature' THEN $3 ELSE NULL END, filled_at=now() WHERE id=$1").bind(fid).bind(&v).bind(if kind == "signature" { Some(method.clone()) } else { None }).execute(&mut *tx).await?; }
     }
+    for (g, (req, n)) in &radio_groups { if *n > 1 { return Err(AppError::BadRequest(format!("choose only one option in '{g}'"))); } if *req && *n == 0 { return Err(AppError::BadRequest(format!("choose an option in '{g}'"))); } }
     sqlx::query("UPDATE recipients SET status='signed', signed_at=now(), consent_at=now(), token_hash=NULL WHERE id=$1").bind(c.rid).execute(&mut *tx).await?;
     let hash: String = sqlx::query_scalar("SELECT frozen_hash FROM documents WHERE id=$1").bind(c.doc).fetch_one(&mut *tx).await?;
     audit::record(&mut tx, c.org, Some(c.doc), &format!("recipient:{}<{}>", c.rid, c.email), "recipient.signed",
@@ -324,8 +353,16 @@ pub async fn finalize(st: &AppState, org: Uuid, doc: Uuid) -> AppResult<()> {
     stamp_signatures(&mut full, &signers, &mut 0);
     let mut cert = certificate_nodes(st, org, doc, &d).await?;
     if let Some((_, hash, qid)) = &frozen_terms { cert.insert(5, json!({"type":"paragraph","content":[{"type":"text","text": format!("Commercial terms: adjusted by the recipient and recalculated by the quote engine; accepted quote {qid}; terms SHA-256 {hash}")}]})); }
-    if let Some(arr) = full.get_mut("content").and_then(|c| c.as_array_mut()) { arr.extend(cert); }
-    let pdf = super::documents::render_pdf(st, org, &d, &full, &vars, None).await?;
+    if d["kind"] == "pdf" { cert.insert(1.min(cert.len()), json!({"type":"paragraph","content":[{"type":"text","text": format!("Original PDF SHA-256: {} · Field layout SHA-256: {}", d["source_sha256"].as_str().unwrap_or("—"), d["fields_hash"].as_str().unwrap_or("—"))}]})); }
+    if let Some(arr) = full.get_mut("content").and_then(|c| c.as_array_mut()) { arr.extend(cert.clone()); }
+    let pdf = if d["kind"] == "pdf" {
+        // Uploaded PDF: flatten every value into the original at its stored coordinates, then
+        // append the completion certificate pages.
+        let flat = super::pdf_fields::flatten(st, org, doc).await?;
+        let cert_doc = json!({"type": "doc", "content": cert});
+        let cert_pdf = super::documents::render_pdf(st, org, &d, &cert_doc, &vars, None).await?;
+        crate::pdffields::append(&flat, &cert_pdf).map_err(|e| AppError::Other(anyhow::anyhow!(e)))?
+    } else { super::documents::render_pdf(st, org, &d, &full, &vars, None).await? };
     let pdf_hash = sha256_hex(&pdf);
     let (_fid, key) = super::documents::put_object(st, org, &format!("{}-signed.pdf", d["title"].as_str().unwrap_or("document")), "application/pdf", &pdf).await?;
     sqlx::query("UPDATE documents SET file_key=$3 WHERE id=$1 AND org_id=$2").bind(doc).bind(org).bind(&key).execute(&st.pool).await?;
@@ -413,6 +450,13 @@ async fn verify(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>) -> Ap
         let bytes = super::documents::read_object(&st, a.org_id, k).await?;
         let recorded: Option<String> = sqlx::query_scalar("SELECT details->>'signed_pdf_sha256' FROM audit_events WHERE org_id=$1 AND document_id=$2 AND action='document.status_changed' AND details->>'to'='completed' ORDER BY id DESC LIMIT 1").bind(a.org_id).bind(id).fetch_optional(&st.pool).await?.flatten();
         if let Some(r) = recorded { checks.push(json!({"check":"signed PDF matches recorded SHA-256", "ok": sha256_hex(&bytes) == r})); }
+    }
+    if d["kind"] == "pdf" {
+        if let (Some(k), Some(h)) = (d["source_file_key"].as_str(), d["source_sha256"].as_str()) {
+            let src = super::documents::read_object(&st, a.org_id, k).await?;
+            checks.push(json!({"check":"original uploaded PDF matches its recorded SHA-256", "ok": sha256_hex(&src) == h}));
+        }
+        if let Some(fh) = d["fields_hash"].as_str() { checks.push(json!({"check":"signature field layout unchanged since sending", "ok": super::pdf_fields::layout_hash(&st, id).await? == fh})); }
     }
     let (ok, n, bad) = audit::verify_chain(&st.pool, a.org_id).await?;
     checks.push(json!({"check":"organisation audit chain intact", "ok": ok, "events": n, "first_invalid_event": bad}));

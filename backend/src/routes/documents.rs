@@ -488,11 +488,14 @@ async fn upload(State(st): State<AppState>, a: Auth, mut mp: Multipart) -> AppRe
     let title = name.rsplit_once('.').map(|(n, _)| n.to_string()).unwrap_or(name.clone());
     match mime {
         "application/pdf" => {
+            let pages = crate::pdffields::inspect(&bytes).map_err(AppError::BadRequest)?;
+            if pages.len() > 500 { return Err(AppError::BadRequest("PDFs over 500 pages are not supported".into())); }
             let (_fid, key) = put_object(&st, a.org_id, &name, mime, &bytes).await?;
             let content = json!({"type":"doc","content":[{"type":"heading","attrs":{"level":1},"content":[{"type":"text","text": title}]},{"type":"paragraph","content":[{"type":"text","text":"Uploaded PDF — signature fields are placed on the original file."}]},{"type":"signatureField","attrs":{"role":"Signer"}}]});
             let id = insert_document(&st, &a, &title, "pdf", content, json!({}), None).await?;
-            sqlx::query("UPDATE documents SET file_key=$3 WHERE id=$1 AND org_id=$2").bind(id).bind(a.org_id).bind(&key).execute(&st.pool).await?;
-            Ok((StatusCode::CREATED, Json(json!({"id": id, "type": "pdf", "pages": pdf::page_count(&bytes)}))))
+            let page_meta: Vec<Value> = pages.iter().map(|p| json!({"w": p.width(), "h": p.height(), "rotate": p.rotate})).collect();
+            sqlx::query("UPDATE documents SET file_key=$3, source_file_key=$3, source_sha256=$4, pdf_pages=$5 WHERE id=$1 AND org_id=$2").bind(id).bind(a.org_id).bind(&key).bind(security::sha256_hex(&bytes)).bind(json!(page_meta)).execute(&st.pool).await?;
+            Ok((StatusCode::CREATED, Json(json!({"id": id, "type": "pdf", "pages": pages.len(), "page_sizes": page_meta}))))
         }
         _ => {
             let content = docx_to_content(&bytes).map_err(AppError::BadRequest)?;
