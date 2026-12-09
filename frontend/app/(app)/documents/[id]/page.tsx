@@ -116,20 +116,48 @@ function VariablesPanel({ doc, editable, onSave }: { doc: any; editable: boolean
 function RecipientsPanel({ doc, reload }: { doc: any; reload: () => void }) {
   const toast = useToast(); const locked = !["draft", "approved", "awaiting_approval"].includes(doc.status);
   const [rows, setRows] = useState<any[]>(doc.recipients?.length ? doc.recipients : [{ name: "", email: "", role: "signer", signing_order: 1, auth_method: "email_link" }]);
-  const [mode, setMode] = useState(doc.signing_mode);
+  const [mode, setMode] = useState(doc.signing_mode); const [reassign, setReassign] = useState<any>(null); const [roles, setRoles] = useState(false);
+  const { data: caps } = useApi<any>("/signing/capabilities");
   const save = async () => { try { await api(`/documents/${doc.id}/recipients`, { body: { signing_mode: mode, recipients: rows.map((r, i) => ({ ...r, signing_order: mode === "parallel" ? 1 : (r.signing_order || i + 1) })) } }); toast("Recipients saved"); reload(); } catch (e: any) { toast(e.message, true); } };
   return <div><div className="row between mb-8"><span className="panel-title">Recipients</span>{!locked && <div className="seg"><button className={mode === "sequential" ? "on" : ""} onClick={() => setMode("sequential")}>In order</button><button className={mode === "parallel" ? "on" : ""} onClick={() => setMode("parallel")}>Any order</button></div>}</div>
     {rows.map((r, i) => <div key={i} className="panel panel-body mb-8" style={{ padding: 10 }}>
-      {locked ? <div className="row between"><div><div style={{ fontWeight: 500 }}>{r.signing_order}. {r.name}</div><div className="tiny muted">{r.email} · {r.auth_method}</div>{r.decline_reason && <div className="tiny" style={{ color: "var(--bad)" }}>“{r.decline_reason}”</div>}</div><Status s={r.status} /></div> : <>
+      {locked ? <><div className="row between"><div><div style={{ fontWeight: 500 }}>{r.signing_order}. {r.name}</div><div className="tiny muted">{r.email} · {r.auth_method.replace(/_/g, " ")}</div>{r.decline_reason && <div className="tiny" style={{ color: "var(--bad)" }}>“{r.decline_reason}”</div>}</div><Status s={r.status} /></div>
+        {["sent", "viewed", "partially_signed"].includes(doc.status) && ["pending", "sent", "viewed"].includes(r.status) && ["signer", "approver"].includes(r.role) && <div className="row mt-8 gap-8">
+          <button className="btn sm" data-testid={`in-person-${i}`} onClick={async () => { try { const v: any = await api(`/documents/${doc.id}/recipients/${r.id}/in-person`, { body: {} }); if (confirm(`Hand this device to ${r.name}. The signing session opens now and expires in 30 minutes.`)) window.open(v.url, "_blank"); } catch (e: any) { toast(e.message, true); } }}>Sign in person</button>
+          <button className="btn sm ghost" onClick={() => setReassign(r)}>Reassign</button></div>}</> : <>
         <input className="input mb-8" placeholder="Full name" value={r.name} onChange={e => setRows(rows.map((x, j) => j === i ? { ...x, name: e.target.value } : x))} />
         <input className="input mb-8" placeholder="email@company.com" value={r.email} onChange={e => setRows(rows.map((x, j) => j === i ? { ...x, email: e.target.value } : x))} />
         <div className="row"><select className="select" value={r.role} onChange={e => setRows(rows.map((x, j) => j === i ? { ...x, role: e.target.value } : x))}><option value="signer">Signer</option><option value="approver">Approver</option><option value="viewer">Viewer</option><option value="cc">CC</option></select>
-          <select className="select" value={r.auth_method} onChange={e => setRows(rows.map((x, j) => j === i ? { ...x, auth_method: e.target.value } : x))}><option value="email_link">Email link</option><option value="email_otp">Email code (OTP)</option><option value="access_code">Access code</option></select></div>
+          <select className="select" aria-label="Authentication" value={r.auth_method} onChange={e => setRows(rows.map((x, j) => j === i ? { ...x, auth_method: e.target.value } : x))}><option value="email_link">Email link</option><option value="email_otp">Email code (OTP)</option><option value="sms_otp" disabled={caps && !caps.auth_methods?.sms_otp}>SMS code{caps && !caps.auth_methods?.sms_otp ? " (not configured)" : ""}</option><option value="access_code">Access code</option><option value="id_verification" disabled={caps && !caps.auth_methods?.id_verification}>ID document check{caps && !caps.auth_methods?.id_verification ? " (not configured)" : ""}</option></select></div>
         {r.auth_method === "access_code" && <input className="input mt-8" placeholder="Access code to share separately" value={r.access_code || ""} onChange={e => setRows(rows.map((x, j) => j === i ? { ...x, access_code: e.target.value } : x))} />}
+        {r.auth_method === "sms_otp" && <input className="input mt-8" aria-label="Mobile number" placeholder="Mobile in international format, e.g. +353871234567" value={r.phone || ""} onChange={e => setRows(rows.map((x, j) => j === i ? { ...x, phone: e.target.value.replace(/[\s()-]/g, "") } : x))} />}
         <button className="btn sm ghost danger mt-8" onClick={() => setRows(rows.filter((_, j) => j !== i))}>Remove</button></>}
     </div>)}
-    {!locked && <div className="row"><button className="btn sm" onClick={() => setRows([...rows, { name: "", email: "", role: "signer", signing_order: rows.length + 1, auth_method: "email_link" }])}>Add recipient</button><button className="btn sm primary" onClick={save}>Save</button></div>}
+    {!locked && <div className="row"><button className="btn sm" onClick={() => setRows([...rows, { name: "", email: "", role: "signer", signing_order: rows.length + 1, auth_method: "email_link" }])}>Add recipient</button>{doc.template_id && <button className="btn sm ghost" onClick={() => setRoles(true)}>Fill template roles</button>}<button className="btn sm primary" onClick={save}>Save</button></div>}
+    {reassign && <ReassignModal doc={doc} r={reassign} onClose={() => setReassign(null)} onDone={() => { setReassign(null); reload(); }} />}
+    {roles && <TemplateRolesModal doc={doc} onClose={() => setRoles(false)} onApply={(rs, m) => { setRows(rs); if (m) setMode(m); setRoles(false); toast("Roles filled — review and save"); }} />}
   </div>;
+}
+
+function ReassignModal({ doc, r, onClose, onDone }: { doc: any; r: any; onClose: () => void; onDone: () => void }) {
+  const toast = useToast(); const [name, setName] = useState(""); const [email, setEmail] = useState(""); const [reason, setReason] = useState("");
+  return <Modal title={`Reassign ${r.name}`} onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!name || !email} onClick={async () => { try { await api(`/documents/${doc.id}/recipients/${r.id}/reassign`, { body: { name, email, reason } }); toast(`Reassigned to ${name}`); onDone(); } catch (e: any) { toast(e.message, true); } }}>Reassign</button></>}>
+    <div className="small muted mb-16">{r.name}'s link stops working immediately. The new signer gets the same fields; an access code or ID check is replaced by an email code, because it can't carry over to another person. The change is recorded in the audit trail.</div>
+    <Field label="New signer name"><input className="input" value={name} onChange={e => setName(e.target.value)} /></Field>
+    <Field label="New signer email"><input className="input" type="email" value={email} onChange={e => setEmail(e.target.value)} /></Field>
+    <Field label="Reason (shown to both people)"><input className="input" value={reason} onChange={e => setReason(e.target.value)} /></Field>
+  </Modal>;
+}
+
+function TemplateRolesModal({ doc, onClose, onApply }: { doc: any; onClose: () => void; onApply: (rows: any[], mode?: string) => void }) {
+  const { data } = useApi<any>(`/templates/${doc.template_id}/settings`); const [people, setPeople] = useState<Record<string, any>>({}); const [err, setErr] = useState<string | null>(null);
+  const roles = (data?.roles || []) as any[];
+  return <Modal title="Fill template roles" onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!roles.length} onClick={async () => { try { const v: any = await api(`/documents/${doc.id}/apply-template-roles`, { body: { assignments: Object.fromEntries(Object.entries(people).filter(([, p]: any) => p.email)) } }); onApply(v.recipients, v.signing_mode); } catch (e: any) { setErr(e.message); } }}>Apply</button></>}>
+    {err && <div className="error-box mb-16">{err}</div>}
+    {!roles.length && <div className="muted small">This template defines no roles. Add them in Templates → Settings.</div>}
+    {roles.map(r => <div key={r.role} className="panel panel-body mb-8" style={{ padding: 10 }}><div className="row between mb-8"><strong>{r.role}</strong><span className="tiny muted">{r.kind || "signer"} · {(r.auth_method || "email link").replace(/_/g, " ")}{r.required === false ? " · optional" : ""}</span></div>
+      <div className="row"><input className="input" aria-label={`${r.role} name`} placeholder="Name" value={people[r.role]?.name || ""} onChange={e => setPeople({ ...people, [r.role]: { ...people[r.role], name: e.target.value } })} /><input className="input" aria-label={`${r.role} email`} placeholder="Email" value={people[r.role]?.email || ""} onChange={e => setPeople({ ...people, [r.role]: { ...people[r.role], email: e.target.value } })} /></div></div>)}
+  </Modal>;
 }
 
 function PagePanel({ doc, editable, onChange, onMeta }: { doc: any; editable: boolean; onChange: (p: any) => void; onMeta: (m: any) => void }) {
@@ -234,6 +262,7 @@ function VerifyModal({ id, onClose }: { id: string; onClose: () => void }) {
   return <Modal title="Integrity & evidence" wide onClose={onClose}>{!data ? "Checking…" : <>
     <div className="row mb-16" style={{ color: data.valid ? "var(--ok)" : "var(--bad)" }}>{data.valid ? <CheckCircle2 /> : <AlertTriangle />}<strong>{data.valid ? "All integrity checks passed" : "Integrity check failed"}</strong></div>
     {data.checks.map((c: any, i: number) => <div key={i} className="row small mb-8">{c.ok ? <CheckCircle2 size={14} color="var(--ok)" /> : <AlertTriangle size={14} color="var(--bad)" />}{c.check}{c.events && <span className="faint">({c.events} events)</span>}</div>)}
+    <div className="row mb-8"><a className="btn sm" href={`/api/v1/documents/${id}/audit.csv`}><Download size={13} /> Audit trail (CSV)</a></div>
     {cert && <><div className="divider" /><div className="small muted">Signed revision {cert.document.frozen_revision} · SHA-256</div><div className="mono tiny mb-16" style={{ wordBreak: "break-all" }}>{cert.document.document_hash}</div>
       <table className="t"><thead><tr><th>Signer</th><th>Auth</th><th>Method</th><th>Signed</th></tr></thead><tbody>{cert.recipients.map((r: any) => <tr key={r.email}><td>{r.name}<div className="tiny muted">{r.email}</div></td><td className="small">{r.auth_method}</td><td className="small">{r.signature_method || "—"}</td><td className="small">{fmtDateTime(r.signed_at)}</td></tr>)}</tbody></table></>}
   </>}</Modal>;

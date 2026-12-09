@@ -135,19 +135,21 @@ pub const MSA: &str = "This Master Services Agreement is effective as of 1 March
 
 // ───────── Integrations & migration ─────────
 #[tokio::test] async fn connector_credentials_encrypted_and_honest_status() { let t = setup().await; let (o, org, _) = t.org().await;
-    let (_, v) = t.post("/api/v1/integrations/salesforce/connect", &o, json!({"api_key":"sf-secret-123"})).await; assert_eq!(v["status"], "credentials_saved"); assert_eq!(v["availability"], "planned");
+    // OAuth providers refuse a bare API key and point to the OAuth flow
+    let (s, v) = t.post("/api/v1/integrations/salesforce/connect", &o, json!({"api_key":"sf-secret-123"})).await; assert_eq!(s, StatusCode::BAD_REQUEST); assert!(v.to_string().contains("oauth/start"), "{v}");
+    // a manually issued access token can be stored (encrypted) for evaluation
+    let (s, v) = t.post("/api/v1/integrations/salesforce/connect", &o, json!({"access_token":"sf-secret-123", "config": {"instance_url": "https://acme.my.salesforce.com"}})).await; assert_eq!(s, StatusCode::OK, "{v}"); assert_eq!(v["status"], "connected");
     let enc: String = sqlx::query_scalar("SELECT encrypted_credentials FROM connectors WHERE org_id=$1::uuid AND provider='salesforce'").bind(&org).fetch_one(&t.st.pool).await.unwrap(); assert!(!enc.contains("sf-secret-123"));
     let (_, cat) = t.get("/api/v1/integrations", &o).await; assert!(!cat.to_string().contains("sf-secret-123"));
-    let (_, r) = t.post("/api/v1/integrations/salesforce/test", &o, json!({})).await; assert_eq!(r["ok"], false); assert!(r["message"].as_str().unwrap().contains("planned"));
-    let (_, logs) = t.get("/api/v1/integrations/salesforce/logs", &o).await; assert_eq!(logs[0]["status"], "not_implemented");
-    let m = t.member(&o, "member").await; let (s, _) = t.post("/api/v1/integrations/hubspot/connect", &m, json!({"api_key":"x"})).await; assert_eq!(s, StatusCode::FORBIDDEN); }
+    assert!(cat.as_array().unwrap().iter().all(|c| c["live_verified"] == false), "no live verification claimed");
+    let m = t.member(&o, "member").await; let (s, _) = t.post("/api/v1/integrations/hubspot/connect", &m, json!({"access_token":"x"})).await; assert_eq!(s, StatusCode::FORBIDDEN); }
 #[tokio::test] async fn hubspot_crm_update_against_stub_server() { let t = setup().await; let (o, org, _) = t.org().await;
     // A local stub stands in for HubSpot's API so the real HTTP code path is exercised (not a live HubSpot account).
     let seen: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(vec![])); let s2 = seen.clone();
-    let app = axum::Router::new().route("/crm/v3/objects/contacts/{email}", axum::routing::patch(move |axum::extract::Path(e): axum::extract::Path<String>, h: axum::http::HeaderMap, body: String| { let s = s2.clone(); async move { s.lock().unwrap().push(format!("{e}|{}|{body}", h.get("authorization").unwrap().to_str().unwrap())); axum::Json(json!({"id":"1"})) } }));
+    let app = axum::Router::new().route("/api.hubapi.com/crm/v3/objects/contacts/{email}", axum::routing::patch(move |axum::extract::Path(e): axum::extract::Path<String>, h: axum::http::HeaderMap, body: String| { let s = s2.clone(); async move { s.lock().unwrap().push(format!("{e}|{}|{body}", h.get("authorization").unwrap().to_str().unwrap())); axum::Json(json!({"id":"1"})) } }));
     let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap(); let addr = l.local_addr().unwrap(); tokio::spawn(async move { axum::serve(l, app).await.unwrap(); });
-    unsafe { std::env::set_var("HUBSPOT_BASE_URL", format!("http://{addr}")); }
-    t.post("/api/v1/integrations/hubspot/connect", &o, json!({"api_key":"pat-test-token"})).await;
+    unsafe { std::env::set_var("INTEGRATIONS_MOCK_BASE", format!("http://{addr}")); }
+    let (s, v) = t.post("/api/v1/integrations/hubspot/connect", &o, json!({"access_token":"pat-test-token"})).await; assert_eq!(s, StatusCode::OK, "{v}");
     let r = wigmore_api::routes::integrations::crm_update(&t.st, uuid::Uuid::parse_str(&org).unwrap(), "hubspot", "jane@acme.dev", &json!({"lifecyclestage":"customer"})).await.unwrap(); assert_eq!(r.1["status"], 200);
     let calls = seen.lock().unwrap().clone(); assert_eq!(calls.len(), 1); assert!(calls[0].contains("Bearer pat-test-token")); assert!(calls[0].contains("lifecyclestage")); }
 #[tokio::test] async fn pandadoc_migration() { let t = setup().await; let (o, _, _) = t.org().await;
