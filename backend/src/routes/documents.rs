@@ -110,6 +110,7 @@ async fn create(State(st): State<AppState>, a: Auth, Json(b): Json<Value>) -> Ap
     if vars.get("sender.name").is_none() { vars["sender.name"] = json!(a.name); }
     if vars.get("date").is_none() { vars["date"] = json!(chrono::Utc::now().format("%-d %B %Y").to_string()); }
     let id = insert_document(&st, &a, &title, &kind, content, vars, tpl).await?;
+    if let Some(t) = tpl { super::signing_ext::inherit_template_settings(&st, a.org_id, id, t).await?; }
     if let Some(f) = s(&b, "folder_id") { sqlx::query("UPDATE documents SET folder_id=(SELECT id FROM folders WHERE id=$3 AND org_id=$2) WHERE id=$1").bind(id).bind(a.org_id).bind(parse_uuid(&f)?).execute(&st.pool).await?; }
     Ok((StatusCode::CREATED, Json(json!({"id": id}))))
 }

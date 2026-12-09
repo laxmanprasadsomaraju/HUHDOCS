@@ -45,6 +45,7 @@ async fn set_recipients(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid
         let email = req_s(r, "email")?.to_lowercase();
         if !valid_email(&email) { return Err(AppError::BadRequest(format!("invalid email: {email}"))); }
         let auth_method = s(r, "auth_method").unwrap_or_else(|| "email_link".into());
+        if let Some(p) = s(r, "phone") { if !crate::sms::valid_e164(&p) { return Err(AppError::BadRequest(format!("phone for {email} must be E.164 (+353…)"))); } }
         let code_hash = match (auth_method.as_str(), s(r, "access_code")) { ("access_code", Some(c)) if c.len() >= 4 => Some(hash_password(&c)?), ("access_code", _) => return Err(AppError::BadRequest("access_code (≥4 chars) required".into())), _ => None };
         let contact = s(r, "contact_id").map(|c| parse_uuid(&c)).transpose()?;
         let deadline: Option<chrono::DateTime<chrono::Utc>> = s(r, "deadline").map(|d| d.parse()).transpose().map_err(|_| AppError::BadRequest("deadline must be RFC 3339".into()))?;
@@ -55,12 +56,14 @@ async fn set_recipients(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid
                 .bind(&auth_method).bind(code_hash).bind(deadline).bind(contact).bind(a.org_id).bind(s(r, "phone"))
                 .execute(&mut *tx).await.map_err(|e| match e { sqlx::Error::Database(d) if d.is_check_violation() => AppError::BadRequest("invalid role or auth_method".into()), o => o.into() })?;
             if s(r, "role").unwrap_or_else(|| "signer".into()) != "signer" { sqlx::query("DELETE FROM signature_fields WHERE recipient_id=$1").bind(rid).execute(&mut *tx).await?; }
+            sqlx::query("UPDATE recipients SET template_role=$2 WHERE id=$1").bind(rid).bind(s(r, "template_role")).execute(&mut *tx).await?;
             ids.push(rid); continue;
         }
         let rid: Uuid = sqlx::query_scalar("INSERT INTO recipients (org_id, document_id, contact_id, name, email, role, signing_order, auth_method, access_code_hash, deadline, phone) VALUES ($1,$2,(SELECT id FROM contacts WHERE id=$3 AND org_id=$1),$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id")
             .bind(a.org_id).bind(id).bind(contact).bind(req_s(r, "name")?).bind(&email).bind(s(r, "role").unwrap_or_else(|| "signer".into()))
             .bind(r.get("signing_order").and_then(|x| x.as_i64()).unwrap_or(i as i64 + 1) as i32).bind(&auth_method).bind(code_hash).bind(deadline).bind(s(r, "phone"))
             .fetch_one(&mut *tx).await.map_err(|e| match e { sqlx::Error::Database(d) if d.is_check_violation() => AppError::BadRequest("invalid role or auth_method".into()), o => o.into() })?;
+        sqlx::query("UPDATE recipients SET template_role=$2 WHERE id=$1").bind(rid).bind(s(r, "template_role")).execute(&mut *tx).await?;
         let role = s(r, "role").unwrap_or_else(|| "signer".into());
         if role == "signer" && (kind != "pdf" || r.get("fields").is_some()) {
             let fields = r.get("fields").and_then(|f| f.as_array()).cloned().unwrap_or_else(|| vec![json!({"kind":"signature","label":"Signature"}), json!({"kind":"date","label":"Date signed","required":false})]);
@@ -117,6 +120,11 @@ async fn send(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>, Json(b)
     }
     let signers: i64 = sqlx::query_scalar("SELECT count(*) FROM recipients WHERE document_id=$1 AND org_id=$2 AND role IN ('signer','approver')").bind(id).bind(a.org_id).fetch_one(&st.pool).await?;
     if signers == 0 { return Err(AppError::BadRequest("add at least one signer before sending".into())); }
+    let sms: Vec<(String, Option<String>)> = sqlx::query_as("SELECT name, phone FROM recipients WHERE document_id=$1 AND org_id=$2 AND auth_method='sms_otp'").bind(id).bind(a.org_id).fetch_all(&st.pool).await?;
+    if !sms.is_empty() && !crate::sms::available() { return Err(AppError::BadRequest("SMS verification is not configured on this server (SMS_PROVIDER); choose another authentication method".into())); }
+    if let Some((n, _)) = sms.iter().find(|(_, p)| !p.as_deref().map(crate::sms::valid_e164).unwrap_or(false)) { return Err(AppError::BadRequest(format!("{n} needs a mobile number in E.164 format (+353…) for SMS verification"))); }
+    let idv: i64 = sqlx::query_scalar("SELECT count(*) FROM recipients WHERE document_id=$1 AND org_id=$2 AND auth_method='id_verification'").bind(id).bind(a.org_id).fetch_one(&st.pool).await?;
+    if idv > 0 && std::env::var("STRIPE_IDENTITY_KEY").or_else(|_| std::env::var("STRIPE_SECRET_KEY")).map(|k| k.is_empty()).unwrap_or(true) { return Err(AppError::BadRequest("ID verification is not configured on this server (STRIPE_IDENTITY_KEY)".into())); }
     let pending = crate::redline::pending_suggestions(&d["content"]);
     if pending > 0 { return Err(AppError::Conflict(format!("resolve {pending} suggested change(s) before sending (accept or reject them in the Changes panel)"))); }
     let hash = super::documents::content_hash(&d["content"], &d["variables"]);
@@ -129,6 +137,7 @@ async fn send(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>, Json(b)
         sqlx::query("UPDATE documents SET fields_hash=$2 WHERE id=$1").bind(id).bind(&layout).execute(&st.pool).await?;
         pdf_evidence = json!({"source_pdf_sha256": d["source_sha256"], "fields_layout_sha256": layout});
     }
+    let tpl_settings: Value = match d["template_id"].as_str() { Some(t) => sqlx::query_scalar("SELECT settings FROM templates WHERE id=$1::uuid").bind(t).fetch_optional(&st.pool).await?.unwrap_or(json!({})), None => json!({}) };
     let mut tx = st.pool.begin().await?;
     sqlx::query("INSERT INTO document_versions (org_id, document_id, revision, content, variables, content_hash, author_id, immutable) VALUES ($1,$2,$3,$4,$5,$6,$7,true)
                  ON CONFLICT (document_id, revision) DO NOTHING").bind(a.org_id).bind(id).bind(rev).bind(&d["content"]).bind(&d["variables"]).bind(&hash).bind(a.user_id).execute(&mut *tx).await?;
@@ -137,10 +146,10 @@ async fn send(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>, Json(b)
     if existing != hash { return Err(AppError::Conflict("revision snapshot mismatch; save the document and retry".into())); }
     sqlx::query("UPDATE document_versions SET immutable=true WHERE document_id=$1 AND revision=$2 AND NOT immutable").bind(id).bind(rev).execute(&mut *tx).await?;
     sqlx::query("UPDATE documents SET frozen_revision=$3, frozen_hash=$4, status='sent', sent_at=now(), expires_at=coalesce(expires_at, now() + make_interval(days => $5::int)), updated_at=now() WHERE id=$1 AND org_id=$2")
-        .bind(id).bind(a.org_id).bind(rev).bind(&hash).bind(b.get("expires_in_days").and_then(|x| x.as_i64()).unwrap_or(30) as i32).execute(&mut *tx).await?;
+        .bind(id).bind(a.org_id).bind(rev).bind(&hash).bind(b.get("expires_in_days").and_then(|x| x.as_i64()).or(tpl_settings["expires_in_days"].as_i64()).unwrap_or(30).clamp(1, 365) as i32).execute(&mut *tx).await?;
     audit::record(&mut tx, a.org_id, Some(id), &a.actor(), "document.sent", json!({"revision": rev, "document_hash": hash, "signature_level": d["signature_level"], "mode": d["signing_mode"], "pdf": pdf_evidence}), audit::Ctx { ip: None, ua: None }).await?;
     tx.commit().await?;
-    let links = dispatch_next(&st, a.org_id, id, &s(&b, "message").unwrap_or_else(|| "Please review and sign the attached document.".into())).await?;
+    let links = dispatch_next(&st, a.org_id, id, &s(&b, "message").or(tpl_settings["message"].as_str().map(String::from)).unwrap_or_else(|| "Please review and sign the attached document.".into())).await?;
     activity(&st.pool, a.org_id, Some(id), None, "sent").await?;
     crate::worker::emit(&st.pool, a.org_id, "document.sent", json!({"document_id": id})).await?;
     // Links are returned to the API caller for development/testing (they are also emailed).
@@ -159,7 +168,7 @@ async fn remind(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>) -> Ap
 pub async fn send_reminders(st: &AppState, org: Uuid, doc: Option<Uuid>, manual: bool) -> AppResult<usize> {
     let rows: Vec<(Uuid, Uuid, String, String, String)> = sqlx::query_as("SELECT r.id, r.document_id, r.name, r.email, d.title FROM recipients r JOIN documents d ON d.id=r.document_id
         WHERE r.org_id=$1 AND ($2::uuid IS NULL OR r.document_id=$2) AND r.status IN ('sent','viewed') AND r.token_hash IS NOT NULL AND d.status IN ('sent','viewed','partially_signed')
-        AND ($3 OR coalesce(r.last_reminder_at, d.sent_at, r.created_at) < now() - interval '3 days') AND (NOT $3 OR r.last_reminder_at IS NULL OR r.last_reminder_at < now() - interval '1 hour') AND r.reminder_count < 10").bind(org).bind(doc).bind(manual).fetch_all(&st.pool).await?;
+        AND ($3 OR coalesce(r.last_reminder_at, d.sent_at, r.created_at) < now() - make_interval(days => d.reminder_days)) AND (NOT $3 OR r.last_reminder_at IS NULL OR r.last_reminder_at < now() - interval '1 hour') AND r.reminder_count < 10").bind(org).bind(doc).bind(manual).fetch_all(&st.pool).await?;
     for (rid, _d, name, email, title) in &rows {
         let link = issue_link(st, org, *rid, 14).await?;
         sqlx::query("UPDATE recipients SET last_reminder_at=now(), reminder_count=reminder_count+1 WHERE id=$1").bind(rid).execute(&st.pool).await?;
@@ -235,27 +244,35 @@ fn mask(e: &str) -> String { match e.split_once('@') { Some((u, d)) => format!("
 
 async fn send_otp(State(st): State<AppState>, headers: HeaderMap, Path(token): Path<String>) -> AppResult<Json<Value>> {
     let c = resolve_token(&st, &token, &headers).await?;
-    if c.auth_method != "email_otp" { return Err(AppError::BadRequest("this recipient does not use email codes".into())); }
+    if c.auth_method != "email_otp" && c.auth_method != "sms_otp" { return Err(AppError::BadRequest("this recipient does not use one-time codes".into())); }
     if !st.login_limiter.check(&format!("otp:{}", c.rid)) { return Err(AppError::RateLimited); }
     let code: String = (0..6).map(|_| char::from(b'0' + rand::random::<u8>() % 10)).collect();
     sqlx::query("UPDATE recipients SET otp_hash=$2, otp_expires_at=now() + interval '10 minutes' WHERE id=$1").bind(c.rid).bind(sha256_hex(format!("{}:{code}", c.rid).as_bytes())).execute(&st.pool).await?;
+    if c.auth_method == "sms_otp" {
+        let phone: Option<String> = sqlx::query_scalar("SELECT phone FROM recipients WHERE id=$1").bind(c.rid).fetch_one(&st.pool).await?;
+        let phone = phone.ok_or(AppError::BadRequest("no phone number on file for this recipient".into()))?;
+        crate::sms::send(&st, c.org, &phone, &format!("Your Wigmore Doc signing code is {code}. It expires in 10 minutes. Never share it.")).await?;
+        return Ok(Json(json!({"sent_to": crate::sms::mask_phone(&phone), "channel": "sms"})));
+    }
     super::email(&st.pool, Some(c.org), &c.email, "Your Wigmore Doc verification code", &format!("Your code is {code}. It expires in 10 minutes.")).await?;
-    Ok(Json(json!({"sent_to": mask(&c.email)})))
+    Ok(Json(json!({"sent_to": mask(&c.email), "channel": "email"})))
 }
 
 async fn verify_identity(State(st): State<AppState>, headers: HeaderMap, Path(token): Path<String>, Json(b): Json<Value>) -> AppResult<Json<Value>> {
     let c = resolve_token(&st, &token, &headers).await?;
     if !st.login_limiter.check(&format!("verify:{}", c.rid)) { return Err(AppError::RateLimited); }
+    let mut idv_evidence = json!(null);
     let ok = match c.auth_method.as_str() {
-        "email_otp" => {
+        "email_otp" | "sms_otp" => {
             let r: (Option<String>, Option<chrono::DateTime<chrono::Utc>>) = sqlx::query_as("SELECT otp_hash, otp_expires_at FROM recipients WHERE id=$1").bind(c.rid).fetch_one(&st.pool).await?;
             r.1.map(|e| e > chrono::Utc::now()).unwrap_or(false) && r.0.as_deref() == Some(&sha256_hex(format!("{}:{}", c.rid, req_s(&b, "code")?).as_bytes()))
         }
+        "id_verification" => { let (ok, ev) = super::signing_ext::idv_check(&st, c.org, c.doc, c.rid).await?; idv_evidence = ev; ok }
         "access_code" => { let h: Option<String> = sqlx::query_scalar("SELECT access_code_hash FROM recipients WHERE id=$1").bind(c.rid).fetch_one(&st.pool).await?; h.map(|h| verify_password(&req_s(&b, "code").unwrap_or_default(), &h)).unwrap_or(false) }
         _ => true,
     };
     let mut tx = st.pool.begin().await?;
-    audit::record(&mut tx, c.org, Some(c.doc), &format!("recipient:{}<{}>", c.rid, c.email), if ok { "recipient.identity_verified" } else { "recipient.identity_failed" }, json!({"method": c.auth_method}), audit::Ctx { ip: Some(&client_ip(&headers)), ua: None }).await?;
+    audit::record(&mut tx, c.org, Some(c.doc), &format!("recipient:{}<{}>", c.rid, c.email), if ok { "recipient.identity_verified" } else { "recipient.identity_failed" }, json!({"method": c.auth_method, "id_verification": idv_evidence}), audit::Ctx { ip: Some(&client_ip(&headers)), ua: None }).await?;
     tx.commit().await?;
     if !ok { return Err(AppError::Unauthorized); }
     sqlx::query("UPDATE recipients SET otp_hash='verified' WHERE id=$1").bind(c.rid).execute(&st.pool).await?;
@@ -316,8 +333,9 @@ async fn complete(State(st): State<AppState>, headers: HeaderMap, Path(token): P
     for (g, (req, n)) in &radio_groups { if *n > 1 { return Err(AppError::BadRequest(format!("choose only one option in '{g}'"))); } if *req && *n == 0 { return Err(AppError::BadRequest(format!("choose an option in '{g}'"))); } }
     sqlx::query("UPDATE recipients SET status='signed', signed_at=now(), consent_at=now(), token_hash=NULL WHERE id=$1").bind(c.rid).execute(&mut *tx).await?;
     let hash: String = sqlx::query_scalar("SELECT frozen_hash FROM documents WHERE id=$1").bind(c.doc).fetch_one(&mut *tx).await?;
+    let host: Option<(Uuid, String)> = sqlx::query_as("SELECT u.id, u.email FROM recipients r JOIN users u ON u.id=r.in_person_host WHERE r.id=$1").bind(c.rid).fetch_optional(&mut *tx).await?;
     audit::record(&mut tx, c.org, Some(c.doc), &format!("recipient:{}<{}>", c.rid, c.email), "recipient.signed",
-        json!({"document_hash": hash, "signature_method": method, "signature_hash": sig_hash, "consent": true, "auth_method": c.auth_method}), audit::Ctx { ip: Some(&ip), ua: Some(&ua) }).await?;
+        json!({"document_hash": hash, "signature_method": method, "signature_hash": sig_hash, "consent": true, "auth_method": c.auth_method, "in_person": host.as_ref().map(|(id, e)| json!({"host_user_id": id, "host_email": e}))}), audit::Ctx { ip: Some(&ip), ua: Some(&ua) }).await?;
     tx.commit().await?;
     activity(&st.pool, c.org, Some(c.doc), Some(c.rid), "signed").await?;
     crate::worker::emit(&st.pool, c.org, "document.signed", json!({"document_id": c.doc, "recipient": c.email})).await?;

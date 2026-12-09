@@ -16,6 +16,7 @@ pub mod platform;
 pub mod quote_selection;
 pub mod reports;
 pub mod signing;
+pub mod signing_ext;
 
 use crate::{error::{AppError, AppResult}, AppState};
 use axum::{routing::get, Json, Router};
@@ -47,7 +48,8 @@ pub fn router() -> Router<AppState> {
             .merge(admin::routes())
             .merge(platform::routes())
             .merge(migration::routes())
-            .merge(pdf_fields::routes()))
+            .merge(pdf_fields::routes())
+            .merge(signing_ext::routes()))
 }
 
 async fn ready(axum::extract::State(st): axum::extract::State<AppState>) -> (axum::http::StatusCode, Json<Value>) {

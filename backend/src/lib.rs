@@ -3,6 +3,7 @@
 //! so it can be unit tested without a database.
 pub mod audit;
 pub mod auth;
+pub mod connectors;
 pub mod cpq;
 pub mod error;
 pub mod idempotency;
@@ -16,6 +17,7 @@ pub mod reportexpr;
 pub mod richhtml;
 pub mod routes;
 pub mod security;
+pub mod sms;
 pub mod seed;
 pub mod storage;
 pub mod templates_seed;
@@ -124,6 +126,7 @@ pub fn production_preflight(cfg: &Config) -> Result<(), String> {
     if std::env::var("MAIL_TRANSPORT").map(|t| t == "capture" || t.is_empty()).unwrap_or(true) { bad.push("MAIL_TRANSPORT must be smtp, postmark or sendgrid (capture keeps emails on the server)"); }
     if cfg.allow_private_webhooks { bad.push("ALLOW_PRIVATE_WEBHOOKS must be false"); }
     if !cfg.public_app_url.starts_with("https://") { bad.push("PUBLIC_APP_URL must be https"); }
+    if crate::connectors::mock_base().is_some() { bad.push("INTEGRATIONS_MOCK_BASE must not be set (test-only provider mock)"); }
     if bad.is_empty() { Ok(()) } else { Err(bad.join("; ")) }
 }
 

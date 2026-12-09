@@ -93,6 +93,7 @@ pub async fn scheduled(st: &AppState) -> anyhow::Result<()> {
     // Automatic signature reminders
     let orgs: Vec<Uuid> = sqlx::query_scalar("SELECT DISTINCT org_id FROM recipients WHERE status IN ('sent','viewed') AND token_hash IS NOT NULL").fetch_all(&st.pool).await?;
     for o in orgs { let _ = routes::signing::send_reminders(st, o, None, false).await; }
+    let _ = routes::signing_ext::payment_reminders(st, None, None, false).await;
     // Scheduled workflows: definition.schedule_minutes
     let wfs: Vec<(Uuid, Uuid, i64)> = sqlx::query_as("SELECT id, org_id, (definition->>'schedule_minutes')::bigint FROM workflows WHERE active AND trigger='schedule' AND definition ? 'schedule_minutes'").fetch_all(&st.pool).await?;
     for (w, o, mins) in wfs {
