@@ -1,5 +1,6 @@
 pub mod admin;
 pub mod ai;
+pub mod ai_grounded;
 pub mod automation;
 pub mod collab;
 pub mod catalogue;

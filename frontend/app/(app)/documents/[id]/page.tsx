@@ -1,8 +1,9 @@
 "use client";
+import { AskPanel } from "@/components/ai/AskPanel";
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { GitPullRequestArrow } from "lucide-react";
-import { Send, Download, Copy, History, MessageSquare, Users, Settings2, Braces, ShieldCheck, CheckCircle2, AlertTriangle, GripVertical, Lock, Eye, Ban, Bell, Stamp, ListTree, FileDown, FileUp, ZoomIn, ZoomOut } from "lucide-react";
+import { Sparkles, Send, Download, Copy, History, MessageSquare, Users, Settings2, Braces, ShieldCheck, CheckCircle2, AlertTriangle, GripVertical, Lock, Eye, Ban, Bell, Stamp, ListTree, FileDown, FileUp, ZoomIn, ZoomOut } from "lucide-react";
 import { api, ago, fmtDateTime } from "@/lib/api";
 import { useApi, Status, useToast, Modal, Field, ErrorBox } from "@/components/ui";
 import { DocEditor, BLOCKS, EditorHandle, Outline, Collab, listChanges } from "@/components/Editor";
@@ -86,7 +87,7 @@ export default function DocumentPage({ params }: { params: Promise<{ id: string 
         <div className="statusbar" role="status"><span>{stats.words.toLocaleString()} words · {stats.characters.toLocaleString()} characters</span><span className="row gap-4"><button className="btn xs ghost" aria-label="Zoom out" onClick={() => setZoom(z => Math.max(.5, +(z - .1).toFixed(2)))}><ZoomOut size={13} /></button><span data-testid="zoom">{Math.round(zoom * 100)}%</span><button className="btn xs ghost" aria-label="Zoom in" onClick={() => setZoom(z => Math.min(2, +(z + .1).toFixed(2)))}><ZoomIn size={13} /></button></span></div>
       </main>
       <aside className="editor-side">
-        <div className="seg mb-16" style={{ width: "100%" }}>{[["outline", <ListTree key="o" size={14} />, "Outline"], ["vars", <Braces key="v" size={14} />, "Fields"], ["people", <Users key="p" size={14} />, "Signers"], ["page", <Settings2 key="s" size={14} />, "Page"], ["chat", <MessageSquare key="c" size={14} />, "Comments"], ["changes", <GitPullRequestArrow key="g" size={14} />, "Changes"], ["hist", <History key="h" size={14} />, "History"]].map(([k, icon, l]) =>
+        <div className="seg mb-16" style={{ width: "100%" }}>{[["outline", <ListTree key="o" size={14} />, "Outline"], ["vars", <Braces key="v" size={14} />, "Fields"], ["people", <Users key="p" size={14} />, "Signers"], ["page", <Settings2 key="s" size={14} />, "Page"], ["chat", <MessageSquare key="c" size={14} />, "Comments"], ["changes", <GitPullRequestArrow key="g" size={14} />, "Changes"], ["ask", <Sparkles key="a" size={14} />, "Ask AI"], ["hist", <History key="h" size={14} />, "History"]].map(([k, icon, l]) =>
           <button key={k as string} className={tab === k ? "on" : ""} style={{ flex: 1, padding: 0 }} title={l as string} aria-label={l as string} onClick={() => setTab(k as string)}>{icon}</button>)}</div>
         {tab === "outline" && <div><div className="panel-title mb-8">Outline</div>{outline.length === 0 && <div className="small faint">Add headings to build the outline.</div>}
           {outline.map((o, i) => <button key={i} className="outline-item" style={{ paddingLeft: (o.level - 1) * 12 + 6 }} onClick={() => { const e = ed.current?.editor; if (!e) return; e.chain().focus().setTextSelection(o.pos + 1).scrollIntoView().run(); }}>{o.text || "Untitled heading"}</button>)}</div>}
@@ -95,6 +96,7 @@ export default function DocumentPage({ params }: { params: Promise<{ id: string 
         {tab === "page" && <PagePanel doc={doc} editable={editable} onChange={p => { setData({ ...doc, page_settings: p }); queue({ page_settings: p }); }} onMeta={m => queue(m)} />}
         {tab === "chat" && <CommentsPanel id={id} ed={ed} />}
         {tab === "changes" && <ChangesPanel id={id} ed={ed} editable={editable} />}
+        {tab === "ask" && <AskPanel documentId={id} />}
         {tab === "hist" && <HistoryPanel id={id} editable={editable} onRestore={() => { reload(); }} />}
       </aside>
     </div>}

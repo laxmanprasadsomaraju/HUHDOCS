@@ -170,4 +170,15 @@ export const routes = [
       else if (c.user.startsWith("unverified")) token = signJwt({ ...claims, email_verified: false });
       else token = signJwt(claims);
       return { access_token: "mock-oidc-access", token_type: "Bearer", expires_in: 300, id_token: token }; } },
+
+  // ── OpenAI-compatible model stub (deterministic) for grounding tests. The real-model check is scripts/verify-ai.sh.
+  { host: "llm.local", method: "POST", path: "/v1/chat/completions", respond: ({ json }) => {
+      const user = json.messages.find((m) => m.role === "user").content; const q = (user.match(/Question: (.*)/) || [])[1] || "";
+      let content;
+      if (/liability/i.test(q)) content = "Liability is capped at twelve months of fees paid [S1].";
+      else if (/hallucinate/i.test(q)) content = "The contract renews automatically every year and includes free hardware.";
+      else if (/ghost/i.test(q)) content = "The fee is 100 EUR [S7].";
+      else if (/needs/i.test(user) || /Customer needs/.test(user)) content = '{"users": 40, "support": "prem", "region": "mars"}';
+      else content = "NOT_IN_SOURCES";
+      return { id: "chatcmpl-mock", object: "chat.completion", model: json.model, choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content } }], usage: { prompt_tokens: Math.ceil(user.length / 4), completion_tokens: Math.ceil(content.length / 4) } }; } },
 ];

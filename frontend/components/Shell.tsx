@@ -2,7 +2,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Home, FileText, LayoutTemplate, Library, Users, Building2, Package, Receipt, ScrollText, DoorOpen, ClipboardList, Workflow, BarChart3, Plug, Code2, Settings, ShieldCheck, Search, Bell, Moon, Sun, ChevronsUpDown, LogOut, Plus, Check } from "lucide-react";
+import { Home, FileText, LayoutTemplate, Library, Users, Building2, Package, Receipt, ScrollText, DoorOpen, ClipboardList, Workflow, BarChart3, Plug, Code2, Settings, ShieldCheck, Search, Bell, Moon, Sun, ChevronsUpDown, LogOut, Plus, Check , Sparkles } from "lucide-react";
 import { api, ago } from "@/lib/api";
 import { useApi } from "./ui";
 
@@ -11,7 +11,7 @@ export const NAV = [
     { href: "/", label: "Home", icon: Home, key: "g h" }, { href: "/documents", label: "Documents", icon: FileText, key: "g d" }, { href: "/templates", label: "Templates", icon: LayoutTemplate, key: "g t" }, { href: "/library", label: "Content Library", icon: Library } ] },
   { section: "Customers", items: [ { href: "/contacts", label: "Contacts", icon: Users, key: "g c" }, { href: "/companies", label: "Companies", icon: Building2 } ] },
   { section: "Revenue", items: [ { href: "/products", label: "Product Catalogue", icon: Package }, { href: "/quotes", label: "Quotes", icon: Receipt, key: "g q" }, { href: "/contracts", label: "Contracts", icon: ScrollText }, { href: "/deal-rooms", label: "Deal Rooms", icon: DoorOpen } ] },
-  { section: "Automate", items: [ { href: "/forms", label: "Forms", icon: ClipboardList }, { href: "/workflows", label: "Workflows", icon: Workflow }, { href: "/reports", label: "Reports", icon: BarChart3, key: "g r" } ] },
+  { section: "Automate", items: [ { href: "/forms", label: "Forms", icon: ClipboardList }, { href: "/workflows", label: "Workflows", icon: Workflow }, { href: "/reports", label: "Reports", icon: BarChart3, key: "g r" }, { href: "/assistant", label: "AI Assistant", icon: Sparkles } ] },
   { section: "Platform", items: [ { href: "/integrations", label: "Integrations", icon: Plug }, { href: "/developer", label: "Developer Centre", icon: Code2 }, { href: "/settings", label: "Settings", icon: Settings }, { href: "/admin", label: "Administration", icon: ShieldCheck } ] },
 ];
 

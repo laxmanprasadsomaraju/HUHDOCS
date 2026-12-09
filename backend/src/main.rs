@@ -22,6 +22,14 @@ async fn main() -> anyhow::Result<()> {
         "seed" => {
             if wigmore_api::is_production() && std::env::var("ALLOW_DEMO_SEED").as_deref() != Ok("true") { anyhow::bail!("demo seed is disabled when APP_ENV=production (demo accounts use a published password)"); }
             seed::seed_demo(&pool).await?; println!("demo data seeded (password: {})", seed::DEMO_PASSWORD); }
+        "verify-audit" => {
+            // Recompute every organisation's audit hash chain (used by scripts/dr-drill.sh after a restore).
+            let orgs: Vec<(uuid::Uuid, String)> = sqlx::query_as("SELECT id, name FROM organizations ORDER BY created_at").fetch_all(&pool).await?;
+            let mut bad_orgs = 0;
+            for (id, name) in &orgs { let (ok, n, bad) = wigmore_api::audit::verify_chain(&pool, *id).await?; if !ok { bad_orgs += 1; } println!("{} {id} events={n} {}{}", if ok { "OK  " } else { "FAIL" }, name.chars().take(40).collect::<String>(), bad.map(|b| format!(" first_bad={b}")).unwrap_or_default()); }
+            println!("organisations={} broken_chains={bad_orgs}", orgs.len());
+            if bad_orgs > 0 { std::process::exit(3); }
+        }
         "seed-scale" => {
             let n = |i: usize, d: i64| args.get(i).and_then(|s| s.parse().ok()).unwrap_or(d);
             let t = std::time::Instant::now();
