@@ -23,12 +23,12 @@ test("connect HubSpot through OAuth, import contacts, view the activity log, dis
   await card.getByRole("button", { name: "Manage" }).click();
   await page.getByRole("button", { name: "Import contacts now" }).click();
   await expect(page.getByText(/Synchronised 3 contacts/)).toBeVisible();
-  await page.screenshot({ path: `${EVI}/hubspot-manage.png` });
+  await page.waitForTimeout(500); await page.screenshot({ path: `${EVI}/hubspot-manage.png` });
   await page.getByRole("button", { name: "Close", exact: true }).and(page.locator(".btn:not(.icon)")).click();
   await card.getByRole("button", { name: "Logs" }).click();
   const logs = page.getByTestId("integration-logs");
   await expect(logs).toContainText("pull.contacts"); await expect(logs).toContainText("oauth.token");
-  await page.screenshot({ path: `${EVI}/hubspot-logs.png` });
+  await page.waitForTimeout(500); await page.screenshot({ path: `${EVI}/hubspot-logs.png` });
   await page.keyboard.press("Escape");
   const contacts = (await api("GET", "/contacts?q=northwind.ie")).body; expect(JSON.stringify(contacts)).toContain("aoife@northwind.ie");
   page.once("dialog", d => d.accept());
