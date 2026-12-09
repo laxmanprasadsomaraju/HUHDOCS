@@ -3,6 +3,13 @@ export DATABASE_URL=postgres://wigmore:wigmore@localhost:5432/wigmore STORAGE_DI
 export GOTENBERG_URL=http://localhost:3001 PDF_RENDERER=gotenberg NO_PROXY=localhost,127.0.0.1 no_proxy=localhost,127.0.0.1
 export COLLAB_SECRET=dev-collab-secret-0123456789 COLLAB_PUBLIC_URL=ws://localhost:1234
 export MAIL_TRANSPORT=smtp SMTP_HOST=127.0.0.1 SMTP_PORT=1025 SMTP_TLS=none MAIL_FROM="Wigmore Doc <no-reply@wigmore.local>"
+# Local demo/e2e only: provider contract mock + test OAuth apps (never in production; preflight refuses it)
+if [ "${MOCK_PROVIDERS:-1}" = "1" ]; then
+  pgrep -f "mock-providers/server.mjs" >/dev/null || setsid -f sh -c "exec node /workspace/work/wigmore-doc/scripts/mock-providers/server.mjs 4545 > /tmp/mock.log 2>&1 < /dev/null"
+  export INTEGRATIONS_MOCK_BASE=http://127.0.0.1:4545 OAUTH_REDIRECT_URI=http://localhost:3000/api/v1/integrations/oauth/callback
+  for p in HUBSPOT SALESFORCE PIPEDRIVE ZOHO GOOGLE MICROSOFT DROPBOX SLACK QUICKBOOKS XERO; do export ${p}_CLIENT_ID=demo-${p,,} ${p}_CLIENT_SECRET=demo-secret-${p,,}; done
+  export SLACK_SIGNING_SECRET=demo-slack-signing SMS_PROVIDER=twilio TWILIO_ACCOUNT_SID=AC0123456789abcdef TWILIO_AUTH_TOKEN=demo TWILIO_FROM=+15005550006 STRIPE_IDENTITY_KEY=sk_test_mock
+fi
 pkill -f "^/workspace/cache/wigmore-api-bin serve"; sleep 1
 cp /tmp/wt/debug/wigmore-api /workspace/cache/wigmore-api-bin
 cd /workspace/work/wigmore-doc/backend

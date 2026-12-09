@@ -22,4 +22,6 @@ for db in wigmore wigmore_test; do sudo -u postgres psql -qtAc "SELECT 1 FROM pg
 mkdir -p /tmp/wstore
 cp deploy/sandbox/start-*.sh deploy/sandbox/sync-web.sh /tmp/ 2>/dev/null; chmod +x /tmp/*.sh
 cp deploy/sandbox/*.sh /tmp/; chmod +x /tmp/*.sh
+# browser system libraries for Playwright (chromium, firefox, webkit)
+[ -d /tmp/wfe/node_modules ] && (cd /tmp/wfe && sudo -E env PATH=$PATH npx playwright install-deps chromium firefox webkit >/dev/null 2>&1 || true)
 echo BOOTSTRAP_DONE

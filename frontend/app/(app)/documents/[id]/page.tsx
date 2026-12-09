@@ -30,7 +30,11 @@ export default function DocumentPage({ params }: { params: Promise<{ id: string 
     try { const r: any = await api(`/documents/${id}`, { method: "PUT", body }); rev.current = r.revision; localStorage.removeItem(`wd-draft-${id}`); setSaving("saved"); }
     catch (e: any) { if (e.status === 409) { setSaving("conflict"); toast(e.message, true); } else { setSaving("idle"); toast("Autosave failed — your changes are kept locally.", true); } } }, [id]);
   const queue = (patch: any) => { if (!doc?.editable && !("title" in patch && doc?.status === "draft")) return; pending.current = { ...(pending.current || {}), ...patch }; if (patch.content) localStorage.setItem(`wd-draft-${id}`, JSON.stringify({ revision: rev.current, content: patch.content, at: Date.now() })); setSaving("saving"); clearTimeout(timer.current); timer.current = setTimeout(flush, 1100); };
-  const checkpoint = async () => { await flush(); const c = ed.current?.editor?.getJSON(); const r: any = await api(`/documents/${id}`, { method: "PUT", body: { content: c, base_revision: rev.current, checkpoint: true } }); rev.current = r.revision; toast(`Version ${r.revision} saved`); };
+  const checkpoint = async () => { try { await flush(); const c = ed.current?.editor?.getJSON();
+    const put = () => api(`/documents/${id}`, { method: "PUT", body: { content: c, base_revision: rev.current, checkpoint: true } });
+    // live collaboration saves through the collab server, so our revision can be behind: refresh once and retry
+    let r: any; try { r = await put(); } catch (e: any) { if (e.status !== 409) throw e; rev.current = (await api(`/documents/${id}`)).revision; r = await put(); }
+    rev.current = r.revision; toast(`Version ${r.revision} saved`); } catch (e: any) { toast(`Could not save a version: ${e.message}`, true); } };
   useEffect(() => { const f = (e: any) => { pendingAnchor.current = e.detail; setTab("chat"); }; window.addEventListener("wigmore:comment", f); return () => window.removeEventListener("wigmore:comment", f); }, []);
   useEffect(() => { const k = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key === "s") { e.preventDefault(); checkpoint(); } }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); });
   useEffect(() => { const b = (e: BeforeUnloadEvent) => { if (pending.current) { flush(); e.preventDefault(); } }; window.addEventListener("beforeunload", b); return () => window.removeEventListener("beforeunload", b); }, [flush]);

@@ -1,7 +1,7 @@
 "use client";
 import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { FilePlus2, Upload, Trash2, Archive, Tag, RotateCcw, FolderPlus, Search } from "lucide-react";
+import { FilePlus2, Upload, Trash2, Archive, Tag, RotateCcw, FolderPlus, Search, Download } from "lucide-react";
 import { api, ago } from "@/lib/api";
 import { useApi, Status, Loading, PageHead, Empty, ErrorBox, useToast, FormModal } from "@/components/ui";
 
@@ -17,10 +17,12 @@ export default function Documents() {
   const bulk = async (action: string, extra: any = {}) => { const r: any = await api("/documents/bulk", { body: { ids: sel, action, ...extra } }); toast(`${r.affected} document(s) updated`); setSel([]); reload(); };
   const upload = async (f: File) => { const fd = new FormData(); fd.append("file", f); try { const r: any = await api("/documents/upload", { body: fd }); toast(r.note || "Uploaded"); router.push(`/documents/${r.id}`); } catch (e: any) { toast(e.message, true); } };
   const items = data?.items || [];
+  const downloadSigned = async (ids: string[]) => { try { const r: any = await api("/documents/bulk-download", { body: { document_ids: ids }, raw: true }); const skipped = r.headers.get("x-skipped-documents"); const b = await r.blob(); const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `signed-documents.zip`; a.click(); toast(skipped && skipped !== "0" ? `Downloaded; ${skipped} not-yet-completed document(s) skipped` : "Downloaded"); } catch (e: any) { toast(e.message.includes("400") ? "None of the selected documents are completed yet" : e.message, true); } };
   return <div className="page">
     <PageHead title="Documents" sub={data ? `${data.total} documents` : " "} actions={<>
       <input ref={fileRef} type="file" hidden accept=".pdf,.docx" onChange={e => e.target.files?.[0] && upload(e.target.files[0])} />
       <button className="btn" onClick={() => fileRef.current?.click()}><Upload /> Upload PDF / Word</button>
+      {status === "completed" && <button className="btn" onClick={() => downloadSigned([])}><Download /> Download all signed</button>}
       <button className="btn" onClick={() => router.push("/templates")}>From template</button>
       <button className="btn primary" onClick={async () => { const d: any = await api("/documents", { body: { title: "Untitled document" } }); router.push(`/documents/${d.id}`); }}><FilePlus2 /> New</button></>} />
     <div className="toolbar">
@@ -36,6 +38,7 @@ export default function Documents() {
     {sel.length > 0 && <div className="toolbar panel" style={{ padding: 8 }}><strong className="small">{sel.length} selected</strong>
       {view === "trash" ? <button className="btn sm" onClick={() => bulk("restore")}><RotateCcw /> Restore</button> : <><button className="btn sm" onClick={() => bulk("archive")}><Archive /> Archive</button><button className="btn sm" onClick={() => setModal("tag")}><Tag /> Tag</button>
         <select className="select" style={{ width: 160, height: 26 }} onChange={e => e.target.value && bulk("move", { folder_id: e.target.value })} defaultValue=""><option value="">Move to folder…</option>{(folders || []).map(f => <option key={f.id} value={f.id}>{f.name}</option>)}</select>
+        <button className="btn sm" onClick={() => downloadSigned(sel)}><Download /> Download signed PDFs</button>
         <button className="btn sm danger" onClick={() => bulk("trash")}><Trash2 /> Move to recycle bin</button></>}</div>}
     {error ? <ErrorBox msg={error} /> : loading && !data ? <Loading rows={8} /> : items.length === 0 ? <div className="panel"><Empty title={view === "trash" ? "Recycle bin is empty" : "No documents match"} body={view === "trash" ? "Deleted documents stay here for 30 days." : "Try clearing filters, or create a new document."} /></div> :
       <div className="table-wrap"><table className="t"><thead><tr><th className="sel"><input type="checkbox" aria-label="Select all" checked={sel.length === items.length} onChange={e => setSel(e.target.checked ? items.map((d: any) => d.id) : [])} /></th><th>Title</th><th>Status</th><th>Signers</th><th>Owner</th><th>Tags</th><th className="r">Updated</th></tr></thead>

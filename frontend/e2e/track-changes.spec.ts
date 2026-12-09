@@ -66,7 +66,7 @@ test.describe("track changes", () => {
     // 4. history: checkpoint, redline modal and PDF, negotiation timeline
     await owner.keyboard.press("Control+s"); await expect(owner.getByText(/Version \d+ saved/)).toBeVisible();
     await owner.getByRole("button", { name: "History" }).click();
-    await owner.getByRole("button", { name: "Compare" }).first().click();
+    await owner.getByRole("button", { name: "Compare" }).last().click(); // oldest version (v1) vs current
     const red = owner.getByTestId("redline"); await expect(red.locator("del.tc-del").first()).toHaveText("100"); await expect(red.locator("ins.tc-ins").first()).toHaveText("120");
     await owner.screenshot({ path: `${EV}/redline.png` });
     const pdf = await owner.request.get(`/api/v1/documents/${id}/redline.pdf?from=1`); expect(pdf.status()).toBe(200); fs.writeFileSync(`${EV}/redline.pdf`, await pdf.body());
