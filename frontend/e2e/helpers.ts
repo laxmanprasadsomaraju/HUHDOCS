@@ -6,7 +6,7 @@ export async function login(page: Page, email = "demo@wigmore.dev") {
   const st = JSON.parse(fs.readFileSync(`e2e/.auth/${email}.json`, "utf8"));
   await page.context().addCookies(st.cookies);
   await page.goto("/");
-  await page.locator(".sidebar").waitFor({ timeout: 15_000 });
+  await page.locator(".topbar").waitFor({ timeout: 15_000 }); // sidebar is a drawer on mobile
 }
 export async function apiOf(page: Page) {
   const csrf = (await page.context().cookies()).find(c => c.name === "wd_csrf")?.value || "";
@@ -22,3 +22,6 @@ export async function mailLink(api: Awaited<ReturnType<typeof apiOf>>, to: strin
   const m = mb.find(x => x.to_email === to && re.test(x.body)); if (!m) throw new Error(`no mail to ${to}`);
   return new URL(m.body.match(/https?:\/\/\S+/)![0].replace(/\.$/, "")).pathname + new URL(m.body.match(/https?:\/\/\S+/)![0].replace(/\.$/, "")).search;
 }
+
+/** On small screens the navigation is a drawer behind the menu button. */
+export async function openNav(page: Page) { const b = page.getByRole("button", { name: "Open menu" }); if (await b.isVisible()) await b.click(); }

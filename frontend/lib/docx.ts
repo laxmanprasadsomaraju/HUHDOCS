@@ -105,10 +105,67 @@ export async function exportDocx(title: string, doc: J, page: any = {}, vars: Re
 }
 
 /** .docx → editor-ready HTML. Images are uploaded via `upload` and referenced by URL. */
-export async function importDocx(file: File, upload: (f: File) => Promise<string>): Promise<{ html: string; messages: string[] }> {
-  const mammoth: any = await import("mammoth");
-  const res = await mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() }, {
+const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const unxml = (t: string) => t.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+const attr = (tag: string, name: string) => unxml((tag.match(new RegExp(`${name}="([^"]*)"`)) || [])[1] || "");
+const INS = "\uE000", DEL = "\uE002", END_INS = "\uE001", END_DEL = "\uE003", SEP = "\uE005";
+
+/** Pre-processes word/document.xml so Word's tracked changes survive mammoth: text inside <w:ins>
+ *  and <w:del> is wrapped in private-use sentinels (with the author index), and deletions are made
+ *  visible to mammoth. The sentinels become <ins>/<del data-change> marks after conversion. */
+export function markTrackedChanges(xml: string, authors: string[]): string {
+  const idx = (tag: string) => { const a = attr(tag, "w:author") || "Word"; let i = authors.indexOf(a); if (i < 0) { authors.push(a); i = authors.length - 1; } return i; };
+  xml = xml.replace(/(<w:ins\b[^>]*>)([\s\S]*?)<\/w:ins>/g, (_m, open, body) => { const i = idx(open); return body.replace(/(<w:t(?:\s[^>]*)?>)([\s\S]*?)(<\/w:t>)/g, (_x: string, a: string, t: string, b: string) => `${a}${INS}${i}${SEP}${t}${END_INS}${b}`); });
+  xml = xml.replace(/<w:del\b([^>]*)>([\s\S]*?)<\/w:del>/g, (_m, attrs, body) => { const i = idx(`<w:del${attrs}>`); return body.replace(/<w:delText(\s[^>]*)?>([\s\S]*?)<\/w:delText>/g, (_x: string, a: string, t: string) => `<w:t${a || ""}>${DEL}${i}${SEP}${t}${END_DEL}</w:t>`); });
+  return xml;
+}
+export function sentinelsToMarks(html: string, authors: string[], at: string): { html: string; count: number } {
+  let n = 0;
+  const rep = (kind: "ins" | "del", open: string, close: string) => (h: string) => h.replace(new RegExp(`${open}(\\d+)${SEP}([\\s\\S]*?)${close}`, "g"), (_m, i, t) => { n++; const a = esc(authors[+i] || "Word"); return `<${kind} data-change="${kind === "ins" ? "insertion" : "deletion"}" data-change-id="docx-${kind}-${n}" data-author="${a}" data-at="${at}">${t}</${kind}>`; });
+  html = rep("del", DEL, END_DEL)(rep("ins", INS, END_INS)(html));
+  return { html, count: n };
+}
+/** Text of Word headers/footers (first non-empty), for page_settings.header_text / footer_text. */
+export function headerFooterText(files: Record<string, Uint8Array>): { header?: string; footer?: string } {
+  const dec = new TextDecoder(); const out: { header?: string; footer?: string } = {};
+  for (const kind of ["header", "footer"] as const) {
+    const names = Object.keys(files).filter(f => new RegExp(`^word/${kind}\\d*\\.xml$`).test(f)).sort();
+    for (const n of names) {
+      const xml = dec.decode(files[n]);
+      // PAGE / NUMPAGES fields become the renderer's {page} / {pages} placeholders
+      const withFields = xml.replace(/<w:instrText[^>]*>\s*PAGE\s*<\/w:instrText>/g, "<w:t>{page}</w:t>").replace(/<w:instrText[^>]*>\s*NUMPAGES\s*<\/w:instrText>/g, "<w:t>{pages}</w:t>").replace(/<w:fldSimple[^>]*w:instr="\s*PAGE\s*"[^>]*>[\s\S]*?<\/w:fldSimple>/g, "<w:t>{page}</w:t>").replace(/<w:fldSimple[^>]*w:instr="\s*NUMPAGES\s*"[^>]*>[\s\S]*?<\/w:fldSimple>/g, "<w:t>{pages}</w:t>");
+      const text = [...withFields.matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g)].map(m => unxml(m[1])).join("").replace(/\s+/g, " ").trim().replace(/\{page\}\d+/g, "{page}").replace(/\{pages\}\d+/g, "{pages}");
+      if (text) { out[kind] = text.slice(0, 200); break; }
+    }
+  }
+  return out;
+}
+/** Word comments (word/comments.xml) keyed by id, with author and text. */
+export function wordComments(files: Record<string, Uint8Array>): { id: string; author: string; text: string; anchor: string }[] {
+  const f = files["word/comments.xml"]; if (!f) return [];
+  const xml = new TextDecoder().decode(f); const doc = files["word/document.xml"] ? new TextDecoder().decode(files["word/document.xml"]) : "";
+  return [...xml.matchAll(/<w:comment\b([^>]*)>([\s\S]*?)<\/w:comment>/g)].map(m => {
+    const id = attr(`<x${m[1]}>`, "w:id"); const text = [...m[2].matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g)].map(x => unxml(x[1])).join("").trim();
+    const range = doc.match(new RegExp(`<w:commentRangeStart[^>]*w:id="${id}"[^>]*/>([\\s\\S]*?)<w:commentRangeEnd[^>]*w:id="${id}"`));
+    const anchor = range ? [...range[1].matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g)].map(x => unxml(x[1])).join("").trim() : "";
+    return { id, author: attr(`<x${m[1]}>`, "w:author") || "Word", text, anchor };
+  }).filter(c => c.text);
+}
+
+export type DocxImport = { html: string; messages: string[]; trackedChanges: number; comments: { id: string; author: string; text: string; anchor: string }[]; header?: string; footer?: string };
+
+export async function importDocx(file: File, upload: (f: File) => Promise<string>): Promise<DocxImport> {
+  const mammoth: any = await import("mammoth"); const { unzipSync, zipSync, strToU8, strFromU8 } = await import("fflate");
+  const files = unzipSync(new Uint8Array(await file.arrayBuffer()));
+  const authors: string[] = [];
+  if (files["word/document.xml"]) files["word/document.xml"] = strToU8(markTrackedChanges(strFromU8(files["word/document.xml"]), authors));
+  const patched = zipSync(files);
+  const input: any = { arrayBuffer: patched.buffer.slice(patched.byteOffset, patched.byteOffset + patched.byteLength) };
+  const B = (globalThis as any).Buffer; if (B && typeof window === "undefined") input.buffer = B.from(patched); // mammoth's Node build reads `buffer`
+  const res = await mammoth.convertToHtml(input, {
     convertImage: mammoth.images.imgElement(async (img: any) => { const b64 = await img.read("base64"); const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0)); const url = await upload(new File([bin], "image." + (img.contentType.split("/")[1] || "png"), { type: img.contentType })); return { src: url }; }),
   });
-  return { html: res.value, messages: (res.messages || []).map((m: any) => m.message) };
+  const { html, count } = sentinelsToMarks(res.value, authors, new Date().toISOString());
+  const hf = headerFooterText(files);
+  return { html, messages: (res.messages || []).map((m: any) => m.message), trackedChanges: count, comments: wordComments(files), ...hf };
 }

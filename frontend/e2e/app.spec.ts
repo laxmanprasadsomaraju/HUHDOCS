@@ -1,8 +1,8 @@
 import { test, expect } from "@playwright/test";
-import { login, apiOf, trackErrors, mailLink, PW } from "./helpers";
+import { login, openNav, apiOf, trackErrors, mailLink, PW } from "./helpers";
 
 test.describe("authentication & multi-login", () => {
-  test("login page renders and rejects a wrong password", async ({ page }) => {
+  test("login page renders and rejects a wrong password @xb @mobile", async ({ page }) => {
     await page.goto("/login");
     await page.fill("input[type=email]", "demo@wigmore.dev"); await page.fill("input[type=password]", "wrong-password-123");
     await page.press("input[type=password]", "Enter");
@@ -12,8 +12,8 @@ test.describe("authentication & multi-login", () => {
   test("unauthenticated app route redirects to login", async ({ page }) => {
     await page.goto("/documents"); await page.waitForURL(/\/login/); expect(page.url()).toContain("next=");
   });
-  test("owner logs in and sees their organisation", async ({ page }) => {
-    await login(page); await expect(page.locator(".sidebar")).toContainText("Wigmore Demo Ltd");
+  test("owner logs in and sees their organisation @xb @mobile", async ({ page }) => {
+    await login(page); await openNav(page); await expect(page.locator(".sidebar")).toContainText("Wigmore Demo Ltd");
   });
   test("a second tenant sees only its own organisation (tenant isolation in UI)", async ({ browser }) => {
     const a = await browser.newContext(); const b = await browser.newContext();
@@ -51,7 +51,7 @@ test.describe("every navigation page renders without runtime errors", () => {
 });
 
 test.describe("shell UX", () => {
-  test("command palette opens with Ctrl+K and navigates", async ({ page }) => {
+  test("command palette opens with Ctrl+K and navigates @xb", async ({ page }) => {
     await login(page); await page.keyboard.press("Control+k");
     const input = page.locator(".cmdk input, [role=dialog] input").first(); await expect(input).toBeVisible();
     await input.fill("Reports"); await page.keyboard.press("Enter"); await page.waitForURL(/\/reports/);
@@ -61,14 +61,14 @@ test.describe("shell UX", () => {
     const theme = await page.evaluate(() => document.documentElement.dataset.theme || document.documentElement.className);
     expect(theme).toMatch(/dark/);
   });
-  test("template gallery filters by category", async ({ page }) => {
+  test("template gallery filters by category @xb", async ({ page }) => {
     await login(page); await page.goto("/templates"); await page.getByRole("button", { name: "NDA", exact: true }).click();
     const cards = page.locator("text=Legal example"); await expect(cards.first()).toBeVisible();
   });
 });
 
 test.describe("documents & e-signature (real browser)", () => {
-  test("create from template, two sequential signers sign, PDF + verification", async ({ page, browser }) => {
+  test("create from template, two sequential signers sign, PDF + verification @xb", async ({ page, browser }) => {
     await login(page); const api = await apiOf(page);
     const tpls = (await api("GET", "/templates")).body; const tpl = (tpls.items || tpls).find((t: any) => /Sales Proposal/.test(t.name));
     const doc = (await api("POST", "/documents", { template_id: tpl.id, title: "PW E2E proposal", variables: { "client.company": "PW GmbH" } })).body;
@@ -85,7 +85,8 @@ test.describe("documents & e-signature (real browser)", () => {
       await sp.locator("label.check input[type=checkbox]").last().check();
       await sp.getByRole("button", { name: "Sign document" }).click(); await expect(sp.getByText(/Thank you/)).toBeVisible({ timeout: 30_000 }); // final signature renders the signed PDF through Gotenberg
     }
-    const d = (await api("GET", `/documents/${doc.id}`)).body; expect(d.status).toBe("completed");
+    // the final signature seals the PDF (Gotenberg); allow for slower engines/CI by polling the status
+    await expect.poll(async () => (await api("GET", `/documents/${doc.id}`)).body.status, { timeout: 60_000 }).toBe("completed");
     const v = (await api("GET", `/documents/${doc.id}/verify`)).body; expect(v.valid).toBe(true);
     const pdf = await page.request.get(`/api/v1/documents/${doc.id}/export.pdf`); expect(pdf.status()).toBe(200); expect((await pdf.body()).subarray(0, 5).toString()).toBe("%PDF-");
     await ctx.close();
@@ -108,7 +109,7 @@ test.describe("documents & e-signature (real browser)", () => {
     await sp.locator("label.check input[type=checkbox]").last().check(); await sp.getByRole("button", { name: "Sign document" }).click();
     await expect(sp.getByText("typed signature must be 2–120 characters")).toBeVisible();
   });
-  test("signer can decline with a reason", async ({ page, browser }) => {
+  test("signer can decline with a reason @xb @mobile", async ({ page, browser }) => {
     await login(page); const api = await apiOf(page);
     const doc = (await api("POST", "/documents", { title: "decline", content: { type: "doc", content: [] } })).body;
     await api("POST", `/documents/${doc.id}/recipients`, { recipients: [{ name: "Dana Decline", email: `d${Date.now()}@pw.example` }] });
@@ -126,7 +127,7 @@ test.describe("documents & e-signature (real browser)", () => {
 });
 
 test.describe("public form, deal room, payment", () => {
-  test("public form submission is stored", async ({ page, browser }) => {
+  test("public form submission is stored @xb @mobile", async ({ page, browser }) => {
     const pub = await (await browser.newContext()).newPage(); await pub.goto("/f/demo-request"); await pub.waitForLoadState("networkidle"); // wait for hydration before typing
     const inputs = pub.locator("form input:not([name=website]):not([type=checkbox])");
     const n = await inputs.count(); for (let i = 0; i < n; i++) { const t = await inputs.nth(i).getAttribute("type"); await inputs.nth(i).fill(t === "email" ? `lead${Date.now()}@pw.example` : "Playwright"); }
@@ -141,7 +142,7 @@ test.describe("public form, deal room, payment", () => {
     const r = await request.post("/api/v1/public/forms/demo-request", { data: { data: { email: "bot@spam.example" }, _hp: "http://spam" } }); expect(r.status()).toBe(201);
     const after = ((await api("GET", `/forms/${f.id}/submissions`)).body); expect((after.items || after).length).toBe(n0);
   });
-  test("deal room: stakeholder invite link opens the room, comments and milestones work", async ({ page, browser }) => {
+  test("deal room: stakeholder invite link opens the room, comments and milestones work @xb @mobile", async ({ page, browser }) => {
     await login(page); const api = await apiOf(page);
     const room = (await api("POST", "/deal-rooms", { name: `PW room ${Date.now()}`, welcome_message: "Welcome", password: "room-pass-123" })).body;
     await api("POST", `/deal-rooms/${room.id}/milestones`, { title: "Legal review", owner_side: "buyer" });
@@ -165,11 +166,11 @@ test.describe("public form, deal room, payment", () => {
 });
 
 test.describe("CPQ, reports, settings, GDPR", () => {
-  test("quote builder calculates through the backend engine", async ({ page }) => {
+  test("quote builder calculates through the backend engine @xb", async ({ page }) => {
     await login(page); await page.goto("/quotes/new", { waitUntil: "networkidle" });
     await expect(page.getByText(/Total|TCV/i).first()).toBeVisible();
   });
-  test("report runs and exports CSV", async ({ page }) => {
+  test("report runs and exports CSV @xb", async ({ page }) => {
     await login(page); const api = await apiOf(page);
     const r = (await api("POST", "/reports/run", { dataset: "quote_lines", metrics: ["revenue"], group_by: ["product"], relative: "all_time" })).body;
     expect(r.rows || r.data).toBeTruthy();

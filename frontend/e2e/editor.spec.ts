@@ -14,7 +14,7 @@ const shot = (n: string) => `../evidence/02-editor/${n}.png`;
 test.beforeAll(() => fs.mkdirSync("../evidence/02-editor", { recursive: true }));
 
 test.describe("document editor", () => {
-  test("toolbar: font, size, bold, colour persist through autosave", async ({ page }) => {
+  test("toolbar: font, size, bold, colour persist through autosave @xb", async ({ page }) => {
     const errs = trackErrors(page); const { id, api } = await newDoc(page);
     await page.locator(".ProseMirror p").first().click(); await page.keyboard.press("ControlOrMeta+A");
     await page.getByLabel("Font", { exact: true }).selectOption({ label: "Georgia" });
@@ -26,7 +26,7 @@ test.describe("document editor", () => {
     expect(run.marks.find((m: any) => m.type === "textStyle").attrs).toMatchObject({ fontFamily: "Georgia, serif", fontSize: "14pt" });
     expect(errs).toEqual([]);
   });
-  test("slash command inserts a table; table bubble merges cells", async ({ page }) => {
+  test("slash command inserts a table; table bubble merges cells @xb", async ({ page }) => {
     const { id, api } = await newDoc(page);
     await page.locator(".ProseMirror p").first().click(); await page.keyboard.press("End"); await page.keyboard.press("Enter");
     await page.keyboard.type("/tab"); await expect(page.locator(".slash-menu")).toBeVisible(); await page.keyboard.press("Enter");
@@ -39,7 +39,7 @@ test.describe("document editor", () => {
     const t = (await api("GET", `/documents/${id}`)).body.content.content.find((n: any) => n.type === "table");
     expect(t.content[0].content[0].attrs.colspan).toBe(2);
   });
-  test("find & replace: case-insensitive count and replace all", async ({ page }) => {
+  test("find & replace: case-insensitive count and replace all @xb", async ({ page }) => {
     const { id, api } = await newDoc(page);
     await page.locator(".ProseMirror").click(); await page.keyboard.press("ControlOrMeta+F");
     await page.getByLabel("Find", { exact: true }).fill("beta"); await expect(page.getByTestId("find-count")).toHaveText("1 / 3");

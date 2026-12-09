@@ -22,13 +22,13 @@ const dataAttrs = (a: any, kind: string) => ({ "data-change": kind, "data-change
 export const Insertion = Mark.create({
   name: "insertion", inclusive: false, excludes: "deletion",
   addAttributes() { return Object.fromEntries(Object.entries(changeAttrs).map(([k, v]) => [k, { ...v, parseHTML: (el: HTMLElement) => el.getAttribute(k === "id" ? "data-change-id" : `data-${k === "authorId" ? "author-id" : k}`), renderHTML: () => ({}) }])); },
-  parseHTML() { return [{ tag: "ins[data-change]" }]; },
+  parseHTML() { return [{ tag: "ins[data-change]", priority: 100 }]; },
   renderHTML({ mark, HTMLAttributes }) { return ["ins", mergeAttributes(HTMLAttributes, dataAttrs(mark.attrs, "insertion"), { class: "tc-ins" }), 0]; },
 });
 export const Deletion = Mark.create({
   name: "deletion", inclusive: false, excludes: "insertion",
   addAttributes() { return Object.fromEntries(Object.entries(changeAttrs).map(([k, v]) => [k, { ...v, parseHTML: (el: HTMLElement) => el.getAttribute(k === "id" ? "data-change-id" : `data-${k === "authorId" ? "author-id" : k}`), renderHTML: () => ({}) }])); },
-  parseHTML() { return [{ tag: "del[data-change]" }]; },
+  parseHTML() { return [{ tag: "del[data-change]", priority: 100 }]; },
   renderHTML({ mark, HTMLAttributes }) { return ["del", mergeAttributes(HTMLAttributes, dataAttrs(mark.attrs, "deletion"), { class: "tc-del" }), 0]; },
 });
 export const CommentAnchor = Mark.create({

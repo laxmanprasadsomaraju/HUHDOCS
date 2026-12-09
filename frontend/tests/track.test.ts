@@ -90,3 +90,12 @@ describe("track changes (suggesting mode)", () => {
     ed.commands.removeCommentAnchor("c-1"); expect(marksOf(ed).some(m => m.marks.includes("commentAnchor"))).toBe(false);
   });
 });
+
+describe("DOCX tracked changes round into suggestion marks", () => {
+  it("parses <ins>/<del data-change> from the DOCX importer as pending suggestions", () => {
+    const html = '<p>The monthly fee is <del data-change="deletion" data-change-id="docx-del-1" data-author="Ann Buyer" data-at="t">100</del><ins data-change="insertion" data-change-id="docx-ins-2" data-author="Ann Buyer" data-at="t">120</ins> EUR.</p>';
+    const ed = new Editor({ extensions: [StarterKit, TrackChanges.configure({ user: { id: "me", name: "Me" } })], content: html });
+    const ch = listChanges(ed.state.doc);
+    expect(ch.map((c: any) => [c.type, c.text, c.author])).toEqual([["deletion", "100", "Ann Buyer"], ["insertion", "120", "Ann Buyer"]]);
+  });
+});

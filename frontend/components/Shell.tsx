@@ -2,7 +2,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Home, FileText, LayoutTemplate, Library, Users, Building2, Package, Receipt, ScrollText, DoorOpen, ClipboardList, Workflow, BarChart3, Plug, Code2, Settings, ShieldCheck, Search, Bell, Moon, Sun, ChevronsUpDown, LogOut, Plus, Check , Sparkles } from "lucide-react";
+import { Home, FileText, LayoutTemplate, Library, Users, Building2, Package, Receipt, ScrollText, DoorOpen, ClipboardList, Workflow, BarChart3, Plug, Code2, Settings, ShieldCheck, Search, Bell, Moon, Sun, ChevronsUpDown, LogOut, Plus, Check , Sparkles , Menu as MenuIcon } from "lucide-react";
 import { api, ago } from "@/lib/api";
 import { useApi } from "./ui";
 
@@ -42,9 +42,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
     const parts = path.split("/").filter(Boolean); const all = NAV.flatMap(g => g.items);
     return [{ href: "/", label: me?.organization?.name || "Wigmore Doc" }, ...parts.map((p, i) => { const href = "/" + parts.slice(0, i + 1).join("/"); const item = all.find(x => x.href === href); return { href, label: item?.label || (p.length > 20 ? "Detail" : p.replace(/-/g, " ")) }; })];
   }, [path, me]);
+  const [drawer, setDrawer] = useState(false);
   const logout = async () => { await api("/auth/logout", { body: {} }); router.push("/login"); };
-  return <MeCtx.Provider value={me}><div className="shell">
-    <aside className="sidebar">
+  return <MeCtx.Provider value={me}><div className={`shell${drawer ? " drawer-open" : ""}`} data-testid="app-shell">
+    {drawer && <div className="drawer-scrim" onClick={() => setDrawer(false)} aria-hidden />}
+    <aside className="sidebar" onClick={e => { if ((e.target as HTMLElement).closest("a")) setDrawer(false); }}>
       <div className="brand"><div className="brand-mark">W</div><div className="brand-name">Wigmore Doc</div></div>
       <button className="org-switch" onClick={() => setOrgs(true)} aria-label="Switch organisation"><div className="grow"><div className="ellipsis" style={{ fontWeight: 600 }}>{me?.organization?.name || "…"}</div><div className="tiny muted">{me?.role} · {me?.organization?.plan_id} plan</div></div><ChevronsUpDown size={14} className="muted" /></button>
       {NAV.map(g => <div key={g.section}><div className="nav-section">{g.section}</div>{g.items.map(it => { const Icon = it.icon; const active = it.href === "/" ? path === "/" : path.startsWith(it.href); return <Link key={it.href} href={it.href} className={`nav-item ${active ? "active" : ""}`}><Icon />{it.label}</Link>; })}</div>)}
@@ -52,6 +54,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     </aside>
     <div className="main">
       <header className="topbar">
+        <button className="btn ghost icon mobile-only" aria-label="Open menu" aria-expanded={drawer} onClick={() => setDrawer(!drawer)}><MenuIcon size={18} /></button>
         <nav className="crumbs" aria-label="Breadcrumb">{crumbs.map((c, i) => <React.Fragment key={c.href}>{i > 0 && <span className="faint">/</span>}{i === crumbs.length - 1 ? <span className="cur" style={{ textTransform: i ? "capitalize" : "none" }}>{c.label}</span> : <Link href={c.href}>{c.label}</Link>}</React.Fragment>)}</nav>
         <button className="search-trigger" onClick={() => setCmd(true)}><Search size={14} /> <span className="grow" style={{ textAlign: "left" }}>Search or jump to…</span><span className="kbd">⌘K</span></button>
         <button className="btn ghost icon" onClick={toggleTheme} aria-label="Toggle theme">{theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}</button>

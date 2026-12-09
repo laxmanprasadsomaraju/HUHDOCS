@@ -81,7 +81,7 @@ test("signer delegates to a colleague; sender hosts an in-person signature; SMS 
   await ctx.close();
 });
 
-test("template roles and inherited settings", async ({ page }) => {
+test("template roles and inherited settings @xb", async ({ page }) => {
   await login(page); const api = await apiOf(page);
   const name = `Roles template ${Date.now()}`;
   const t = (await api("POST", "/templates", { name, category: "Agreement", content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Agreement body" }] }] } })).body;
@@ -92,7 +92,7 @@ test("template roles and inherited settings", async ({ page }) => {
   await ts.getByRole("button", { name: "Add role" }).click(); await ts.getByLabel("Role name").fill("Client");
   await ts.getByLabel("Remind every (days)").fill("2");
   await ts.getByRole("button", { name: "Save settings" }).click();
-  await expect(page.getByText(/Template settings saved/)).toBeVisible();
+  await expect.poll(async () => (await api("GET", `/templates/${t.id}/settings`)).body.roles?.length, { timeout: 15_000 }).toBe(1);
   await page.screenshot({ path: `${EVS}/template-settings.png` });
   const st = (await api("GET", `/templates/${t.id}/settings`)).body; expect(st.roles[0].role).toBe("Client"); expect(st.settings.reminder_days).toBe(2);
   const d = (await api("POST", "/documents", { template_id: t.id })).body;
