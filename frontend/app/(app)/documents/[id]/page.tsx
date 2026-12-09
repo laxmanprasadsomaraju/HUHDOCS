@@ -1,15 +1,18 @@
 "use client";
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { GitPullRequestArrow } from "lucide-react";
 import { Send, Download, Copy, History, MessageSquare, Users, Settings2, Braces, ShieldCheck, CheckCircle2, AlertTriangle, GripVertical, Lock, Eye, Ban, Bell, Stamp, ListTree, FileDown, FileUp, ZoomIn, ZoomOut } from "lucide-react";
 import { api, ago, fmtDateTime } from "@/lib/api";
 import { useApi, Status, useToast, Modal, Field, ErrorBox } from "@/components/ui";
-import { DocEditor, BLOCKS, EditorHandle, Outline, Collab } from "@/components/Editor";
+import { DocEditor, BLOCKS, EditorHandle, Outline, Collab, listChanges } from "@/components/Editor";
 import { useCollab } from "@/lib/collab";
 import { exportDocx, importDocx } from "@/lib/docx";
 import { uploadImage } from "@/components/editor/nodes";
 import dynamic from "next/dynamic";
 const PdfFieldEditor = dynamic(() => import("@/components/pdf/PdfFieldEditor").then(m => m.PdfFieldEditor), { ssr: false });
+
+export const pendingAnchor: { current: { text: string; from: number; to: number } | null } = { current: null };
 
 export default function DocumentPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params); const router = useRouter(); const toast = useToast();
@@ -18,6 +21,8 @@ export default function DocumentPage({ params }: { params: Promise<{ id: string 
   const [modal, setModal] = useState<string | null>(null); const [recovery, setRecovery] = useState<any>(null);
   const [outline, setOutline] = useState<Outline>([]); const [stats, setStats] = useState({ words: 0, characters: 0 }); const [zoom, setZoom] = useState(1);
   const ed = useRef<EditorHandle>(null);
+  const { data: me } = useApi<any>("/auth/me"); const [suggesting, setSuggesting] = useState(false);
+  const user = me?.user ? { id: me.user.id, name: me.user.name } : undefined;
   const live = useCollab(doc?.kind === "pdf" ? undefined : doc?.id, !!doc?.editable); const rev = useRef<number>(0); const pending = useRef<any>(null); const timer = useRef<any>(null); const title = useRef<string>("");
   useEffect(() => { if (doc) { rev.current = doc.revision; title.current = doc.title;
     const local = localStorage.getItem(`wd-draft-${id}`); if (local) { const l = JSON.parse(local); if (l.revision === doc.revision && JSON.stringify(l.content) !== JSON.stringify(doc.content) && doc.editable) setRecovery(l); else localStorage.removeItem(`wd-draft-${id}`); } } }, [doc?.id]);
@@ -26,6 +31,7 @@ export default function DocumentPage({ params }: { params: Promise<{ id: string 
     catch (e: any) { if (e.status === 409) { setSaving("conflict"); toast(e.message, true); } else { setSaving("idle"); toast("Autosave failed — your changes are kept locally.", true); } } }, [id]);
   const queue = (patch: any) => { if (!doc?.editable && !("title" in patch && doc?.status === "draft")) return; pending.current = { ...(pending.current || {}), ...patch }; if (patch.content) localStorage.setItem(`wd-draft-${id}`, JSON.stringify({ revision: rev.current, content: patch.content, at: Date.now() })); setSaving("saving"); clearTimeout(timer.current); timer.current = setTimeout(flush, 1100); };
   const checkpoint = async () => { await flush(); const c = ed.current?.editor?.getJSON(); const r: any = await api(`/documents/${id}`, { method: "PUT", body: { content: c, base_revision: rev.current, checkpoint: true } }); rev.current = r.revision; toast(`Version ${r.revision} saved`); };
+  useEffect(() => { const f = (e: any) => { pendingAnchor.current = e.detail; setTab("chat"); }; window.addEventListener("wigmore:comment", f); return () => window.removeEventListener("wigmore:comment", f); }, []);
   useEffect(() => { const k = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key === "s") { e.preventDefault(); checkpoint(); } }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); });
   useEffect(() => { const b = (e: BeforeUnloadEvent) => { if (pending.current) { flush(); e.preventDefault(); } }; window.addEventListener("beforeunload", b); return () => window.removeEventListener("beforeunload", b); }, [flush]);
   if (error) return <div className="page"><ErrorBox msg={error} /></div>;
@@ -71,19 +77,20 @@ export default function DocumentPage({ params }: { params: Promise<{ id: string 
         <LibraryBlocks editable={editable} onInsert={c => ed.current?.insert(c)} />
       </aside>
       <main className="editor-canvas">
-        {live.ready ? <DocEditor key={live.collab ? "collab" : "rest"} ref={ed} content={doc.content} editable={editable && (!live.collab || live.write)} page={page} zoom={zoom} onOutline={setOutline} onStats={setStats} collab={live.collab}
+        {live.ready ? <DocEditor key={live.collab ? "collab" : "rest"} ref={ed} content={doc.content} editable={editable && (!live.collab || live.write)} page={page} zoom={zoom} onOutline={setOutline} onStats={setStats} collab={live.collab} user={user} suggesting={suggesting} onSuggestingChange={setSuggesting}
           onChange={c => { if (!live.collab) queue({ content: c }); }} /> : <div className="sheet skeleton-sheet" />}
         <div className="statusbar" role="status"><span>{stats.words.toLocaleString()} words · {stats.characters.toLocaleString()} characters</span><span className="row gap-4"><button className="btn xs ghost" aria-label="Zoom out" onClick={() => setZoom(z => Math.max(.5, +(z - .1).toFixed(2)))}><ZoomOut size={13} /></button><span data-testid="zoom">{Math.round(zoom * 100)}%</span><button className="btn xs ghost" aria-label="Zoom in" onClick={() => setZoom(z => Math.min(2, +(z + .1).toFixed(2)))}><ZoomIn size={13} /></button></span></div>
       </main>
       <aside className="editor-side">
-        <div className="seg mb-16" style={{ width: "100%" }}>{[["outline", <ListTree key="o" size={14} />, "Outline"], ["vars", <Braces key="v" size={14} />, "Fields"], ["people", <Users key="p" size={14} />, "Signers"], ["page", <Settings2 key="s" size={14} />, "Page"], ["chat", <MessageSquare key="c" size={14} />, "Comments"], ["hist", <History key="h" size={14} />, "History"]].map(([k, icon, l]) =>
+        <div className="seg mb-16" style={{ width: "100%" }}>{[["outline", <ListTree key="o" size={14} />, "Outline"], ["vars", <Braces key="v" size={14} />, "Fields"], ["people", <Users key="p" size={14} />, "Signers"], ["page", <Settings2 key="s" size={14} />, "Page"], ["chat", <MessageSquare key="c" size={14} />, "Comments"], ["changes", <GitPullRequestArrow key="g" size={14} />, "Changes"], ["hist", <History key="h" size={14} />, "History"]].map(([k, icon, l]) =>
           <button key={k as string} className={tab === k ? "on" : ""} style={{ flex: 1, padding: 0 }} title={l as string} aria-label={l as string} onClick={() => setTab(k as string)}>{icon}</button>)}</div>
         {tab === "outline" && <div><div className="panel-title mb-8">Outline</div>{outline.length === 0 && <div className="small faint">Add headings to build the outline.</div>}
           {outline.map((o, i) => <button key={i} className="outline-item" style={{ paddingLeft: (o.level - 1) * 12 + 6 }} onClick={() => { const e = ed.current?.editor; if (!e) return; e.chain().focus().setTextSelection(o.pos + 1).scrollIntoView().run(); }}>{o.text || "Untitled heading"}</button>)}</div>}
         {tab === "vars" && <VariablesPanel doc={doc} editable={editable} onSave={v => { setData({ ...doc, variables: v }); queue({ variables: v }); }} />}
         {tab === "people" && <RecipientsPanel doc={doc} reload={reload} />}
         {tab === "page" && <PagePanel doc={doc} editable={editable} onChange={p => { setData({ ...doc, page_settings: p }); queue({ page_settings: p }); }} onMeta={m => queue(m)} />}
-        {tab === "chat" && <CommentsPanel id={id} />}
+        {tab === "chat" && <CommentsPanel id={id} ed={ed} />}
+        {tab === "changes" && <ChangesPanel id={id} ed={ed} editable={editable} />}
         {tab === "hist" && <HistoryPanel id={id} editable={editable} onRestore={() => { reload(); }} />}
       </aside>
     </div>}
@@ -145,29 +152,66 @@ function PagePanel({ doc, editable, onChange, onMeta }: { doc: any; editable: bo
   </div>;
 }
 
-function CommentsPanel({ id }: { id: string }) {
+function CommentsPanel({ id, ed }: { id: string; ed?: React.RefObject<EditorHandle | null> }) {
   const { data, reload } = useApi<any[]>(`/documents/${id}/comments`); const [body, setBody] = useState(""); const [reply, setReply] = useState<string | null>(null);
-  const post = async () => { if (!body.trim()) return; await api(`/documents/${id}/comments`, { body: { body, parent_id: reply } }); setBody(""); setReply(null); reload(); };
+  const [anchor, setAnchor] = useState(pendingAnchor.current); useEffect(() => { pendingAnchor.current = null; }, []);
+  const post = async () => {
+    if (!body.trim()) return; const e = ed?.current?.editor; let anchorId: string | undefined;
+    if (anchor && e && !reply) { anchorId = (globalThis.crypto?.randomUUID?.() ?? String(Date.now())).slice(0, 12); e.chain().setTextSelection({ from: anchor.from, to: anchor.to }).addCommentAnchor(anchorId).run(); }
+    await api(`/documents/${id}/comments`, { body: { body, parent_id: reply, anchor: anchorId, anchor_text: anchor && !reply ? anchor.text.slice(0, 300) : undefined } }); setBody(""); setReply(null); setAnchor(null); reload();
+  };
+  const jump = (aid: string) => { const el = document.querySelector(`[data-comment-id="${aid}"]`); el?.scrollIntoView({ behavior: "smooth", block: "center" }); el?.classList.add("flash"); setTimeout(() => el?.classList.remove("flash"), 1200); };
   const roots = (data || []).filter(c => !c.parent_id);
-  return <div><div className="panel-title mb-8">Comments</div>
-    {roots.length === 0 && <div className="small faint mb-8">No comments yet. Mention a teammate with @email.</div>}
-    {roots.map(c => <div key={c.id} className="panel panel-body mb-8" style={{ padding: 10, opacity: c.resolved ? .55 : 1 }}>
+  return <div data-testid="comments-panel"><div className="panel-title mb-8">Comments</div>
+    {roots.length === 0 && <div className="small faint mb-8">Select text and choose Comment to discuss a passage. Mention a teammate with @email.</div>}
+    {roots.map(c => <div key={c.id} className={`panel panel-body mb-8 comment ${c.anchor ? "anchored" : ""}`} style={{ padding: 10, opacity: c.resolved ? .55 : 1 }} data-testid="comment">
+      {c.anchor_text && <button className="quote" onClick={() => jump(c.anchor)} title="Show in document">“{c.anchor_text}”</button>}
       <div className="row between"><strong className="small">{c.author_label}</strong><span className="tiny faint">{ago(c.created_at)}</span></div><div className="small" style={{ whiteSpace: "pre-wrap" }}>{c.body}</div>
       {(data || []).filter(r => r.parent_id === c.id).map(r => <div key={r.id} style={{ borderLeft: "2px solid var(--line)", paddingLeft: 8, marginTop: 6 }}><strong className="tiny">{r.author_label}</strong><div className="small">{r.body}</div></div>)}
-      <div className="row mt-8"><button className="btn sm ghost" onClick={() => setReply(c.id)}>Reply</button><button className="btn sm ghost" onClick={async () => { await api(`/documents/${id}/comments/${c.id}/resolve`, { body: {} }); reload(); }}>{c.resolved ? "Reopen" : "Resolve"}</button></div></div>)}
+      <div className="row mt-8"><button className="btn sm ghost" onClick={() => setReply(c.id)}>Reply</button><button className="btn sm ghost" onClick={async () => { await api(`/documents/${id}/comments/${c.id}/resolve`, { body: {} }); if (!c.resolved && c.anchor) ed?.current?.editor?.commands.removeCommentAnchor(c.anchor); reload(); }}>{c.resolved ? "Reopen" : "Resolve"}</button></div></div>)}
     {reply && <div className="tiny muted mb-8">Replying… <button className="btn sm ghost" onClick={() => setReply(null)}>cancel</button></div>}
-    <textarea className="textarea" placeholder="Write a comment… use @name@company.com to mention" value={body} onChange={e => setBody(e.target.value)} /><button className="btn sm primary mt-8" onClick={post}>Comment</button></div>;
+    {anchor && !reply && <div className="quote mb-8" data-testid="comment-anchor">On “{anchor.text.slice(0, 120)}” <button className="btn xs ghost" onClick={() => setAnchor(null)}>×</button></div>}
+    <textarea className="textarea" aria-label="Comment" placeholder="Write a comment… use @name@company.com to mention" value={body} onChange={e => setBody(e.target.value)} /><button className="btn sm primary mt-8" onClick={post}>Comment</button></div>;
+}
+
+function Negotiation({ id }: { id: string }) {
+  const { data } = useApi<any>(`/documents/${id}/negotiation`);
+  const ev = (data?.events || []) as any[];
+  return <><div className="panel-title mt-16 mb-8">Negotiation history</div>
+    {ev.length === 0 && <div className="small faint">Accepted and rejected suggestions, redlines and signatures appear here.</div>}
+    <div className="timeline" data-testid="negotiation">{ev.slice(-40).reverse().map(e => <div key={e.id} className="tl-item small"><div style={{ fontWeight: 500 }}>{e.action.replace("negotiation.", "suggestion ").replace(/[._]/g, " ")}{e.details?.text ? ` — “${e.details.text}”` : ""}</div><div className="tiny muted">{(e.actor.split("<")[1]?.replace(">", "") || e.actor)}{e.details?.author ? ` · proposed by ${e.details.author}` : ""} · {fmtDateTime(e.created_at)}</div></div>)}</div></>;
+}
+
+function ChangesPanel({ id, ed, editable }: { id: string; ed: React.RefObject<EditorHandle | null>; editable: boolean }) {
+  const [, force] = useState(0); const toast = useToast();
+  useEffect(() => { const e = ed.current?.editor; if (!e) return; const f = () => force(x => x + 1); e.on("update", f); return () => { e.off("update", f); }; }, [ed.current?.editor]);
+  const e = ed.current?.editor; const changes = e ? listChanges(e.state.doc) : [];
+  const log = (action: string, c: any) => api(`/documents/${id}/negotiation`, { body: { action, change_id: c?.id, change_type: c?.type, author: c?.author, text: c?.text?.slice(0, 500) } }).catch(() => {});
+  const act = (fn: () => void, action: string, c?: any) => { fn(); log(action, c); toast(action === "accepted" || action === "accepted_all" ? "Accepted" : "Rejected"); };
+  return <div data-testid="changes-panel"><div className="row between mb-8"><div className="panel-title">Suggested changes</div><span className="badge plain">{changes.length}</span></div>
+    {changes.length === 0 && <div className="small faint">No pending suggestions. Switch the toolbar to Suggesting to propose edits others can accept or reject.</div>}
+    {changes.length > 0 && editable && <div className="row gap-4 mb-8"><button className="btn sm" onClick={() => act(() => e.commands.acceptAll(), "accepted_all")}>Accept all</button><button className="btn sm ghost" onClick={() => act(() => e.commands.rejectAll(), "rejected_all")}>Reject all</button></div>}
+    {changes.map(c => <div key={c.id} className={`change ${c.type}`} data-testid="change">
+      <div className="row between"><strong className="small">{c.author}</strong><span className="tiny faint">{c.at ? ago(c.at) : ""}</span></div>
+      <div className="small"><span className="tiny muted">{c.type === "insertion" ? "Added" : "Deleted"}</span> <span className={c.type === "insertion" ? "tc-ins" : "tc-del"}>{c.text}</span></div>
+      {editable && <div className="row gap-4 mt-4"><button className="btn xs" aria-label={`Accept change by ${c.author}`} onClick={() => act(() => e.commands.acceptChange(c.id), "accepted", c)}>Accept</button><button className="btn xs ghost" aria-label={`Reject change by ${c.author}`} onClick={() => act(() => e.commands.rejectChange(c.id), "rejected", c)}>Reject</button>
+        <button className="btn xs ghost" onClick={() => { e.chain().focus().setTextSelection(c.from).scrollIntoView().run(); }}>Show</button></div>}
+    </div>)}
+  </div>;
 }
 
 function HistoryPanel({ id, editable, onRestore }: { id: string; editable: boolean; onRestore: () => void }) {
   const { data: versions } = useApi<any[]>(`/documents/${id}/versions`); const { data: acts } = useApi<any[]>(`/documents/${id}/activity`); const [diff, setDiff] = useState<any>(null); const toast = useToast();
   return <div><div className="panel-title mb-8">Versions</div>
     {(versions || []).map(v => <div key={v.revision} className="row between small" style={{ padding: "5px 0", borderBottom: "1px solid var(--line)" }}><div><strong>v{v.revision}</strong> {v.immutable && <Lock size={11} />} <span className="muted">{v.author}</span><div className="tiny faint">{fmtDateTime(v.created_at)}</div></div>
-      <div className="row gap-4"><button className="btn sm ghost" onClick={async () => setDiff(await api(`/documents/${id}/diff?from=${v.revision}`))}>Compare</button>{editable && <button className="btn sm ghost" onClick={async () => { await api(`/documents/${id}/versions/${v.revision}/restore`, { body: {} }); toast(`Restored v${v.revision}`); onRestore(); }}>Restore</button>}</div></div>)}
+      <div className="row gap-4"><button className="btn sm ghost" onClick={async () => setDiff(await api(`/documents/${id}/compare?from=${v.revision}`))}>Compare</button>{editable && <button className="btn sm ghost" onClick={async () => { await api(`/documents/${id}/versions/${v.revision}/restore`, { body: {} }); toast(`Restored v${v.revision}`); onRestore(); }}>Restore</button>}</div></div>)}
     <div className="panel-title mt-16 mb-8">Activity</div>
     <div className="timeline">{(acts || []).slice(0, 30).map(a => <div key={a.id} className="tl-item small"><div style={{ fontWeight: 500 }}>{a.action.replace(/[._]/g, " ")}</div><div className="tiny muted">{a.actor.split("<")[1]?.replace(">", "") || a.actor} · {fmtDateTime(a.created_at)}</div><div className="tiny faint mono">#{a.hash.slice(0, 10)}</div></div>)}</div>
-    {diff && <Modal title={`Changes since v${diff.from}`} wide onClose={() => setDiff(null)}><div className="small muted mb-8">+{diff.added} added · −{diff.removed} removed</div>
-      <div className="mono" style={{ fontSize: 12 }}>{diff.lines.map((l: any, i: number) => <div key={i} style={{ background: l.op === "added" ? "var(--ok-soft)" : l.op === "removed" ? "var(--bad-soft)" : "transparent", padding: "1px 6px", whiteSpace: "pre-wrap" }}>{l.op === "added" ? "+ " : l.op === "removed" ? "− " : "  "}{l.text}</div>)}</div></Modal>}
+    <Negotiation id={id} />
+    {diff && <Modal title={`Redline: v${diff.from} → v${diff.to}`} wide onClose={() => setDiff(null)}>
+      <div className="row between mb-8"><div className="small muted">{diff.stats.blocks_changed} changed · {diff.stats.blocks_added} added · {diff.stats.blocks_removed} removed</div><a className="btn sm" href={`/api/v1/documents/${id}/redline.pdf?from=${diff.from}`}>Redline PDF</a></div>
+      <div className="redline" data-testid="redline">{(diff.doc.content || []).map((b: any, i: number) => <p key={i}>{(b.content || []).map((t: any, k: number) => { const m = t.marks?.[0]?.type; return m === "insertion" ? <ins key={k} className="tc-ins">{t.text}</ins> : m === "deletion" ? <del key={k} className="tc-del">{t.text}</del> : <span key={k}>{t.text ?? ""}</span>; })}</p>)}</div>
+    </Modal>}
   </div>;
 }
 

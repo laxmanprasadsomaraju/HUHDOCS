@@ -22,6 +22,8 @@ import { Bold, Italic, Underline as U, Strikethrough, List, ListOrdered, ListChe
 import { SignatureField, InitialsField, FormField, PricingTable, PaymentBlock, ApprovalBlock, Video, Columns, Column, Conditional, Variable, PageBreak, SectionBreak, CoverPage, Figure, uploadImage, MERGE_FIELDS } from "./editor/nodes";
 import { SearchReplace } from "./editor/search";
 import { slashExtension, SlashItem } from "./editor/slash";
+import { TrackChanges, TrackUser } from "./editor/track";
+export { listChanges } from "./editor/track";
 export { SignatureField, PricingTable, PageBreak, PaymentBlock, FormField, Video, Columns, Column, Conditional, Variable } from "./editor/nodes";
 
 const para = (text: string) => ({ type: "paragraph", content: text ? [{ type: "text", text }] : [] });
@@ -71,7 +73,7 @@ export function pageDims(p: PageSettings) {
   return p.orientation === "landscape" ? { w: base[1] * MM, h: base[0] * MM } : { w: base[0] * MM, h: base[1] * MM };
 }
 
-export const DocEditor = forwardRef<EditorHandle, { content: any; editable: boolean; onChange: (json: any) => void; page?: PageSettings; zoom?: number; collab?: Collab | null; onOutline?: (o: Outline) => void; onStats?: (s: { words: number; characters: number }) => void; pageSize?: string; margin?: number; bg?: string }>(function DocEditor(props, ref) {
+export const DocEditor = forwardRef<EditorHandle, { content: any; editable: boolean; onChange: (json: any) => void; page?: PageSettings; zoom?: number; collab?: Collab | null; onOutline?: (o: Outline) => void; onStats?: (s: { words: number; characters: number }) => void; user?: TrackUser; suggesting?: boolean; onSuggestingChange?: (on: boolean) => void; pageSize?: string; margin?: number; bg?: string }>(function DocEditor(props, ref) {
   const { content, editable, onChange, collab, onOutline, onStats } = props;
   const page: PageSettings = props.page || { size: props.pageSize, margin_mm: props.margin, background: props.bg };
   const zoom = props.zoom || 1;
@@ -95,7 +97,7 @@ export const DocEditor = forwardRef<EditorHandle, { content: any; editable: bool
       FileHandler.configure({ allowedMimeTypes: ["image/png", "image/jpeg", "image/gif", "image/webp"],
         onDrop: (e: any, files: File[], pos: number) => files.forEach(async f => { const url = await uploadImage(f); e.chain().insertContentAt(pos, { type: "image", attrs: { src: url, alt: f.name } }).focus().run(); }),
         onPaste: (e: any, files: File[]) => files.forEach(async f => { const url = await uploadImage(f); e.chain().focus().insertContent({ type: "image", attrs: { src: url, alt: f.name } }).run(); }) }),
-      SearchReplace, slashExtension(() => items),
+      SearchReplace, slashExtension(() => items), TrackChanges.configure({ user: props.user || { id: "anon", name: "Someone" } }),
       SignatureField, InitialsField, FormField, PricingTable, PaymentBlock, ApprovalBlock, Video, Columns, Column, Conditional, Variable, PageBreak, SectionBreak, CoverPage, Figure,
       ...(collab ? [Collaboration.configure({ document: collab.doc }), CollaborationCaret.configure({ provider: collab.provider, user: collab.user })] : []),
     ],
@@ -111,6 +113,7 @@ export const DocEditor = forwardRef<EditorHandle, { content: any; editable: bool
   }, [collab?.doc]);
   editorRef.current = editor;
   useEffect(() => { editor?.setEditable(editable); }, [editable, editor]);
+  useEffect(() => { if (!editor) return; (editor.storage as any).trackChanges.user = props.user || { id: "anon", name: "Someone" }; editor.commands.setSuggesting(!!props.suggesting); }, [editor, props.suggesting, props.user?.id]);
   useEffect(() => { const f = () => setFindOpen(true); window.addEventListener("wigmore:find", f); return () => window.removeEventListener("wigmore:find", f); }, []);
   // outline + statistics
   useEffect(() => { if (!editor) return; const upd = () => {
@@ -121,7 +124,7 @@ export const DocEditor = forwardRef<EditorHandle, { content: any; editable: bool
   const dims = pageDims(page); const pad = (page.margin_mm ?? 20) * MM;
   if (!editor) return <div className="sheet" style={{ width: dims.w, minHeight: dims.h, padding: pad }}><div className="skeleton" style={{ width: "60%" }} /></div>;
   return <div className="doc-editor">
-    {editable && <Toolbar editor={editor} onFind={() => setFindOpen(o => !o)} />}
+    {editable && <Toolbar editor={editor} onFind={() => setFindOpen(o => !o)} suggesting={!!props.suggesting} onSuggesting={props.onSuggestingChange} />}
     {findOpen && <FindBar editor={editor} onClose={() => setFindOpen(false)} />}
     {editable && <DragHandle editor={editor}><div className="drag-handle" title="Drag to move · click for options" aria-label="Drag block"><GripVertical size={14} /></div></DragHandle>}
     {editable && <BubbleMenu editor={editor} shouldShow={({ editor: e, state }) => !state.selection.empty && !e.isActive("image") && !e.isActive("table") && e.isEditable} options={{ placement: "top" }}>
@@ -131,7 +134,7 @@ export const DocEditor = forwardRef<EditorHandle, { content: any; editable: bool
         <B label="Underline" on={editor.isActive("underline")} cmd={() => editor.chain().focus().toggleUnderline().run()}><U /></B>
         <B label="Highlight" on={editor.isActive("highlight")} cmd={() => editor.chain().focus().toggleHighlight({ color: "#fde68a" }).run()}><Highlighter /></B>
         <B label="Link" on={editor.isActive("link")} cmd={() => setLink(editor)}><Link2 /></B>
-        <B label="Comment" cmd={() => window.dispatchEvent(new CustomEvent("wigmore:comment", { detail: { text: editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to, " ") } }))}><Plus /></B>
+        <B label="Comment" cmd={() => window.dispatchEvent(new CustomEvent("wigmore:comment", { detail: { text: editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to, " "), from: editor.state.selection.from, to: editor.state.selection.to } }))}><Plus /></B>
       </div></BubbleMenu>}
     {editable && <BubbleMenu editor={editor} pluginKey="tableMenu" shouldShow={({ editor: e }) => e.isActive("table") && e.isEditable} options={{ placement: "top-start" }}>
       <div className="bubble" role="toolbar" aria-label="Table">
@@ -155,7 +158,7 @@ const B = ({ on, cmd, children, label, disabled }: any) => <button type="button"
 function setLink(editor: any) { const prev = editor.getAttributes("link").href || ""; const url = window.prompt("Link URL (leave empty to remove)", prev); if (url === null) return; if (!url) editor.chain().focus().unsetLink().run(); else if (/^(https?:|mailto:|tel:)/i.test(url) || !/^[a-z]+:/i.test(url)) editor.chain().focus().extendMarkRange("link").setLink({ href: /^[a-z]+:/i.test(url) ? url : `https://${url}` }).run(); }
 function pickImage(editor: any) { const i = document.createElement("input"); i.type = "file"; i.accept = "image/png,image/jpeg,image/gif,image/webp"; i.onchange = async () => { const f = i.files?.[0]; if (!f) return; try { const url = await uploadImage(f); editor.chain().focus().insertContent({ type: "image", attrs: { src: url, alt: f.name.replace(/\.[^.]+$/, "") } }).run(); } catch (e: any) { alert(e.message); } }; i.click(); }
 
-function Toolbar({ editor, onFind }: { editor: any; onFind: () => void }) {
+function Toolbar({ editor, onFind, suggesting, onSuggesting }: { editor: any; onFind: () => void; suggesting?: boolean; onSuggesting?: (on: boolean) => void }) {
   const s = useEditorState({ editor, selector: ({ editor: e }) => ({
     block: e.isActive("heading", { level: 1 }) ? "h1" : e.isActive("heading", { level: 2 }) ? "h2" : e.isActive("heading", { level: 3 }) ? "h3" : e.isActive("heading", { level: 4 }) ? "h4" : "p",
     font: e.getAttributes("textStyle").fontFamily || "", size: e.getAttributes("textStyle").fontSize || "", lh: e.getAttributes("paragraph").lineHeight || e.getAttributes("textStyle").lineHeight || "",
@@ -187,6 +190,7 @@ function Toolbar({ editor, onFind }: { editor: any; onFind: () => void }) {
     <B label="Insert table" cmd={() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}><TableIcon /></B><B label="Divider" cmd={() => editor.chain().focus().setHorizontalRule().run()}><Minus /></B>
     <select className="tsel" aria-label="Insert merge field" value="" onChange={e => e.target.value && editor.chain().focus().insertContent({ type: "variable", attrs: { name: e.target.value } }).run()}><option value="">{"{{ }} Field"}</option>{MERGE_FIELDS.map(f => <option key={f} value={f}>{f}</option>)}</select>
     <span className="sep" /><B label="Find and replace (Ctrl+F)" cmd={onFind}><Search /></B>
+    {onSuggesting && <><span className="sep" /><button type="button" className={`txt mode-toggle ${suggesting ? "on" : ""}`} aria-pressed={!!suggesting} onMouseDown={e => { e.preventDefault(); onSuggesting(!suggesting); }} title="Suggesting: edits are tracked for review">{suggesting ? "Suggesting" : "Editing"}</button></>}
   </div>;
 }
 

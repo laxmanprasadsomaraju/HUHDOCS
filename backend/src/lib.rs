@@ -10,6 +10,7 @@ pub mod lifecycle;
 pub mod mailer;
 pub mod pdf;
 pub mod pdffields;
+pub mod redline;
 pub mod render;
 pub mod reportexpr;
 pub mod richhtml;

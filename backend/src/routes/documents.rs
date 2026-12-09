@@ -17,6 +17,9 @@ pub fn routes() -> Router<AppState> {
         .route("/documents/{id}/versions", get(versions))
         .route("/documents/{id}/versions/{rev}/restore", post(restore_version))
         .route("/documents/{id}/diff", get(diff))
+        .route("/documents/{id}/compare", get(compare))
+        .route("/documents/{id}/redline.pdf", get(redline_pdf))
+        .route("/documents/{id}/negotiation", get(negotiation).post(log_negotiation))
         .route("/documents/{id}/activity", get(activity_timeline))
         .route("/documents/{id}/comments", get(comments).post(add_comment))
         .route("/documents/{id}/comments/{cid}/resolve", post(resolve_comment))
@@ -299,6 +302,55 @@ async fn diff(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>, Query(q
     Ok(Json(json!({"from": from, "to": to, "added": added, "removed": removed, "lines": d})))
 }
 
+async fn version_content(st: &AppState, org: Uuid, id: Uuid, rev: Option<i32>) -> AppResult<(Value, i32)> {
+    let r: Option<(Value, i32)> = match rev {
+        Some(r) => sqlx::query_as("SELECT content, revision FROM document_versions WHERE document_id=$1 AND org_id=$2 AND revision=$3").bind(id).bind(org).bind(r).fetch_optional(&st.pool).await?,
+        None => sqlx::query_as("SELECT content, revision FROM documents WHERE id=$1 AND org_id=$2 AND deleted_at IS NULL").bind(id).bind(org).fetch_optional(&st.pool).await?,
+    };
+    r.ok_or(AppError::NotFound)
+}
+
+/// Visual comparison of two revisions (default: v1 → current) as a redlined document.
+async fn compare(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>, Query(q): Query<HashMap<String, String>>) -> AppResult<Json<Value>> {
+    a.require("read")?;
+    let from = q.get("from").and_then(|x| x.parse().ok()).unwrap_or(1); let to = q.get("to").and_then(|x| x.parse().ok());
+    let (old, fr) = version_content(&st, a.org_id, id, Some(from)).await?; let (new, tr) = version_content(&st, a.org_id, id, to).await?;
+    let (doc, stats) = crate::redline::compare(&old, &new);
+    Ok(Json(json!({"from": fr, "to": tr, "stats": stats, "doc": doc})))
+}
+
+async fn redline_pdf(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>, Query(q): Query<HashMap<String, String>>) -> AppResult<impl IntoResponse> {
+    a.require("read")?;
+    let d = load_doc(&st, a.org_id, id).await?;
+    let from = q.get("from").and_then(|x| x.parse().ok()).unwrap_or(1); let to = q.get("to").and_then(|x| x.parse().ok());
+    let (old, fr) = version_content(&st, a.org_id, id, Some(from)).await?; let (new, tr) = version_content(&st, a.org_id, id, to).await?;
+    let (mut doc, stats) = crate::redline::compare(&old, &new);
+    let head = json!({"type":"paragraph","content":[{"type":"text","text": format!("Redline: v{fr} → v{tr} · {} changed, {} added, {} removed blocks. Insertions are underlined in green, deletions struck through in red.", stats["blocks_changed"], stats["blocks_added"], stats["blocks_removed"]), "marks":[{"type":"italic"}]}]});
+    if let Some(arr) = doc.get_mut("content").and_then(|c| c.as_array_mut()) { arr.insert(0, head); }
+    let pdf = render_pdf(&st, a.org_id, &d, &doc, &d["variables"], Some("REDLINE")).await?;
+    audit::record_pool(&st.pool, a.org_id, Some(id), &a.actor(), "document.redline_exported", json!({"from": fr, "to": tr})).await?;
+    Ok(([(header::CONTENT_TYPE, "application/pdf".to_string()), (header::CONTENT_DISPOSITION, format!("attachment; filename=\"redline-v{fr}-v{tr}.pdf\""))], pdf))
+}
+
+/// Negotiation history: accepted/rejected suggestions, redlines and versions, in one timeline.
+async fn log_negotiation(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>, Json(b): Json<Value>) -> AppResult<(StatusCode, Json<Value>)> {
+    a.require("write")?;
+    load_doc(&st, a.org_id, id).await?;
+    let action = req_s(&b, "action")?;
+    if !["accepted", "rejected", "accepted_all", "rejected_all", "suggested"].contains(&action.as_str()) { return Err(AppError::BadRequest("unknown negotiation action".into())); }
+    let clip = |k: &str, n: usize| s(&b, k).map(|v| v.chars().take(n).collect::<String>());
+    audit::record_pool(&st.pool, a.org_id, Some(id), &a.actor(), &format!("negotiation.{action}"), json!({"change_id": clip("change_id", 64), "change_type": clip("change_type", 16), "author": clip("author", 120), "text": clip("text", 500)})).await?;
+    Ok((StatusCode::CREATED, Json(json!({"ok": true}))))
+}
+
+async fn negotiation(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>) -> AppResult<Json<Value>> {
+    a.require("read")?;
+    load_doc(&st, a.org_id, id).await?;
+    let events: Value = sqlx::query_scalar(&list_sql("SELECT id, actor, action, details, created_at FROM audit_events WHERE org_id=$1 AND document_id=$2 AND (action LIKE 'negotiation.%' OR action IN ('document.redline_exported','document.sent','document.restored','quote_selection.decided','recipient.signed')) ORDER BY id")).bind(a.org_id).bind(id).fetch_one(&st.pool).await?;
+    let versions: Value = sqlx::query_scalar(&list_sql("SELECT revision, content_hash, immutable, created_at FROM document_versions WHERE document_id=$1 AND org_id=$2 ORDER BY revision")).bind(id).bind(a.org_id).fetch_one(&st.pool).await?;
+    Ok(Json(json!({"events": events, "versions": versions})))
+}
+
 async fn activity_timeline(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>) -> AppResult<Json<Value>> {
     a.require("read")?;
     load_doc(&st, a.org_id, id).await?;
@@ -308,7 +360,7 @@ async fn activity_timeline(State(st): State<AppState>, a: Auth, Path(id): Path<U
 async fn comments(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>) -> AppResult<Json<Value>> {
     a.require("read")?;
     load_doc(&st, a.org_id, id).await?;
-    Ok(Json(sqlx::query_scalar(&list_sql("SELECT id, parent_id, author_label, body, mentions, anchor, resolved, created_at FROM document_comments WHERE document_id=$1 AND org_id=$2 ORDER BY created_at")).bind(id).bind(a.org_id).fetch_one(&st.pool).await?))
+    Ok(Json(sqlx::query_scalar(&list_sql("SELECT id, parent_id, author_label, body, mentions, anchor, anchor_text, resolved, created_at FROM document_comments WHERE document_id=$1 AND org_id=$2 ORDER BY created_at")).bind(id).bind(a.org_id).fetch_one(&st.pool).await?))
 }
 
 async fn add_comment(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>, Json(b): Json<Value>) -> AppResult<(StatusCode, Json<Value>)> {
@@ -319,8 +371,8 @@ async fn add_comment(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>, 
     let re = regex::Regex::new(r"@([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})").unwrap();
     let mentions: Vec<String> = re.captures_iter(&body).map(|c| c[1].to_lowercase()).collect();
     let parent = s(&b, "parent_id").map(|p| parse_uuid(&p)).transpose()?;
-    let cid: Uuid = sqlx::query_scalar("INSERT INTO document_comments (org_id, document_id, parent_id, author_id, author_label, body, mentions, anchor) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id")
-        .bind(a.org_id).bind(id).bind(parent).bind(a.user_id).bind(&a.name).bind(&body).bind(&mentions).bind(s(&b, "anchor")).fetch_one(&st.pool).await?;
+    let cid: Uuid = sqlx::query_scalar("INSERT INTO document_comments (org_id, document_id, parent_id, author_id, author_label, body, mentions, anchor, anchor_text) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id")
+        .bind(a.org_id).bind(id).bind(parent).bind(a.user_id).bind(&a.name).bind(&body).bind(&mentions).bind(s(&b, "anchor").map(|x| x.chars().take(64).collect::<String>())).bind(s(&b, "anchor_text").map(|x| x.chars().take(300).collect::<String>())).fetch_one(&st.pool).await?;
     for m in &mentions {
         let u: Option<Uuid> = sqlx::query_scalar("SELECT u.id FROM users u JOIN memberships m ON m.user_id=u.id WHERE m.org_id=$1 AND u.email=$2").bind(a.org_id).bind(m).fetch_optional(&st.pool).await?;
         if let Some(u) = u { notify(&st.pool, a.org_id, Some(u), &format!("{} mentioned you", a.name), &format!("in “{}”", d["title"].as_str().unwrap_or("")), Some(&format!("/documents/{id}"))).await?; }

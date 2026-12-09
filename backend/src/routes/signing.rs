@@ -117,6 +117,8 @@ async fn send(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>, Json(b)
     }
     let signers: i64 = sqlx::query_scalar("SELECT count(*) FROM recipients WHERE document_id=$1 AND org_id=$2 AND role IN ('signer','approver')").bind(id).bind(a.org_id).fetch_one(&st.pool).await?;
     if signers == 0 { return Err(AppError::BadRequest("add at least one signer before sending".into())); }
+    let pending = crate::redline::pending_suggestions(&d["content"]);
+    if pending > 0 { return Err(AppError::Conflict(format!("resolve {pending} suggested change(s) before sending (accept or reject them in the Changes panel)"))); }
     let hash = super::documents::content_hash(&d["content"], &d["variables"]);
     let rev = d["revision"].as_i64().unwrap_or(1) as i32;
     let mut pdf_evidence = json!(null);

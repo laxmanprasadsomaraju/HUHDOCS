@@ -62,6 +62,10 @@ fn text_with_marks(n: &Value, ctx: &Ctx) -> String {
                 "italic" => format!("<em>{t}</em>"),
                 "underline" => format!("<u>{t}</u>"),
                 "strike" => format!("<s>{t}</s>"),
+                // tracked changes / redline: author is escaped; the colours come from print CSS
+                "insertion" => format!("<ins class=\"tc-ins\" title=\"Inserted by {}\">{t}</ins>", esc(a.get("author").and_then(|x| x.as_str()).unwrap_or(""))),
+                "deletion" => format!("<del class=\"tc-del\" title=\"Deleted by {}\">{t}</del>", esc(a.get("author").and_then(|x| x.as_str()).unwrap_or(""))),
+                "commentAnchor" => t,
                 "code" => format!("<code>{t}</code>"),
                 "subscript" => format!("<sub>{t}</sub>"),
                 "superscript" => format!("<sup>{t}</sup>"),
@@ -286,6 +290,8 @@ pub fn document_html(title: &str, doc: &Value, ctx: &Ctx, page: &Value, brand: &
 @page {{ size: {pw} {ph}; margin: {margin}mm; {hdr_css} {ftr_css} }}
 @page landscape {{ size: {h} {w}; }}
 @page portrait {{ size: {w} {h}; }}
+ins.tc-ins {{ color: #116a3c; background: #e7f6ec; text-decoration: underline; }}
+del.tc-del {{ color: #a1271d; background: #fdecea; text-decoration: line-through; }}
 {first_css}
 html {{ -webkit-print-color-adjust: exact; print-color-adjust: exact; }}
 body {{ font-family: {font}; color:#1b1d1c; font-size:{font_size}; line-height:1.55; margin:0 }}
@@ -322,6 +328,10 @@ mod tests {
     use serde_json::json;
     fn html(doc: Value) -> String { let v = Map::new(); let a = HashMap::new(); document_html("T", &doc, &Ctx { vars: &v, assets: &a }, &json!({}), "#123456", None) }
     fn body(doc: Value) -> String { let v = Map::new(); let a = HashMap::new(); body_html(&doc, &Ctx { vars: &v, assets: &a }) }
+    #[test] fn tracked_changes_render_as_ins_del() {
+        let b = body(json!({"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"new","marks":[{"type":"insertion","attrs":{"author":"<b>x</b>"}}]},{"type":"text","text":"old","marks":[{"type":"deletion","attrs":{"author":"y"}}]}]}]}));
+        assert!(b.contains("<ins class=\"tc-ins\" title=\"Inserted by &lt;b&gt;x&lt;/b&gt;\">new</ins>")); assert!(b.contains("<del class=\"tc-del\""));
+    }
     #[test] fn marks_render() {
         let b = body(json!({"type":"doc","content":[{"type":"paragraph","attrs":{"textAlign":"center"},"content":[{"type":"text","text":"Hi","marks":[{"type":"bold"},{"type":"textStyle","attrs":{"color":"#ff0000","fontFamily":"Georgia, serif","fontSize":"14pt"}}]}]}]}));
         assert!(b.contains("text-align:center")); assert!(b.contains("<strong>Hi</strong>")); assert!(b.contains("color:#ff0000;font-family:Georgia, serif;font-size:14pt;"));

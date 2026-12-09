@@ -321,3 +321,17 @@ table.t { width: 100%; border-collapse: collapse; }
 .pdfsign-field .sig-typed { font-family: "Times New Roman", serif; font-style: italic; color: #0d1f59; font-size: clamp(10px, 2vw, 18px); }
 .pdfsign-field .auto { font-size: clamp(8px, 1.4vw, 12px); color: #444; }
 @media (max-width: 760px) { .pdf-layout { grid-template-columns: 1fr; height: auto; } .pdfed { grid-template-columns: 1fr; } .pdfed-thumbs { display: none; } }
+
+/* ---------- track changes & anchored comments (Phase 3) ---------- */
+.tc-ins, ins.tc-ins { color: #116a3c; background: #e7f6ec; text-decoration: underline; text-decoration-color: #2f9e5f; }
+.tc-del, del.tc-del { color: #a1271d; background: #fdecea; text-decoration: line-through; }
+.cm-anchor { background: #fff3c4; border-bottom: 2px solid #e0b100; }
+.cm-anchor[data-resolved="true"] { background: transparent; border-bottom: 0; }
+.cm-anchor.flash { background: #ffe066; }
+.mode-toggle { border: 1px solid var(--line) !important; border-radius: 6px; padding: 0 8px !important; font-size: 12px; }
+.mode-toggle.on { background: #e7f6ec !important; color: #116a3c; border-color: #2f9e5f !important; }
+.change { border: 1px solid var(--line); border-radius: 6px; padding: 8px; margin-bottom: 6px; border-left: 3px solid #2f9e5f; }
+.change.deletion { border-left-color: #c0392b; }
+.comment .quote, .quote { display: block; width: 100%; text-align: left; font-size: 12px; color: var(--muted); border-left: 3px solid #e0b100; padding: 2px 8px; margin-bottom: 6px; background: #fffbea; border-radius: 0 4px 4px 0; cursor: pointer; }
+.redline { font-family: Georgia, serif; font-size: 14px; line-height: 1.6; max-height: 60vh; overflow: auto; padding: 4px 8px; }
+.redline p { margin: 0 0 10px; }

@@ -57,6 +57,7 @@
     "@playwright/test": "^1.57.0",
     "@types/node": "^24.10.1",
     "@types/react": "^19.2.7",
+    "happy-dom": "^20.14.6",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
   }
