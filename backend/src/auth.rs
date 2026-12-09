@@ -70,20 +70,27 @@ impl FromRequestParts<AppState> for Auth {
         let hash = sha256_hex(token.as_bytes());
         if !st.api_limiter.check(&hash) { return Err(AppError::RateLimited); }
         if token.starts_with("wd_live_") {
-            let row: Option<(Uuid, Uuid, String, Vec<String>, String, String, bool, Vec<String>)> = sqlx::query_as(
-                "SELECT k.user_id, k.org_id, m.role, m.permissions, u.email, u.name, u.is_platform_admin, k.scopes FROM api_keys k
+            let row: Option<(Uuid, Uuid, String, Vec<String>, String, String, bool, Vec<String>, serde_json::Value)> = sqlx::query_as(
+                "SELECT k.user_id, k.org_id, m.role, m.permissions, u.email, u.name, u.is_platform_admin, k.scopes, o.security_policy FROM api_keys k
                  JOIN memberships m ON m.org_id=k.org_id AND m.user_id=k.user_id JOIN users u ON u.id=k.user_id JOIN organizations o ON o.id=k.org_id
                  WHERE k.key_hash=$1 AND k.revoked_at IS NULL AND NOT o.suspended").bind(&hash).fetch_optional(&st.pool).await?;
-            let (user_id, org_id, role, permissions, email, name, pa, scopes) = row.ok_or(AppError::Unauthorized)?;
+            let (user_id, org_id, role, permissions, email, name, pa, scopes, policy) = row.ok_or(AppError::Unauthorized)?;
+            if !crate::routes::sso::policy_allows_ip(&policy, &client_ip(&parts.headers)) { return Err(AppError::Forbidden("access from this network is not allowed by your organisation".into())); }
             sqlx::query("UPDATE api_keys SET last_used_at=now() WHERE key_hash=$1").bind(&hash).execute(&st.pool).await?;
             return Ok(Auth { user_id, org_id, role, permissions, email, name, via_api_key: true, is_platform_admin: pa, scopes });
         }
-        let row: Option<(Uuid, Uuid, String, Vec<String>, String, String, bool, bool, bool)> = sqlx::query_as(
-            "SELECT s.user_id, s.org_id, m.role, m.permissions, u.email, u.name, u.is_platform_admin, s.mfa_passed, u.mfa_enabled FROM sessions s
+        let row: Option<(Uuid, Uuid, String, Vec<String>, String, String, bool, bool, bool, serde_json::Value, bool)> = sqlx::query_as(
+            "SELECT s.user_id, s.org_id, m.role, m.permissions, u.email, u.name, u.is_platform_admin, s.mfa_passed, u.mfa_enabled, o.security_policy, s.via_sso FROM sessions s
              JOIN memberships m ON m.org_id=s.org_id AND m.user_id=s.user_id JOIN users u ON u.id=s.user_id JOIN organizations o ON o.id=s.org_id
              WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at > now() AND (NOT o.suspended OR u.is_platform_admin)").bind(&hash).fetch_optional(&st.pool).await?;
-        let (user_id, org_id, role, permissions, email, name, pa, mfa_passed, mfa_enabled) = row.ok_or(AppError::Unauthorized)?;
+        let (user_id, org_id, role, permissions, email, name, pa, mfa_passed, mfa_enabled, policy, via_sso) = row.ok_or(AppError::Unauthorized)?;
         if mfa_enabled && !mfa_passed { return Err(AppError::Forbidden("MFA verification required".into())); }
+        if !crate::routes::sso::policy_allows_ip(&policy, &client_ip(&parts.headers)) { return Err(AppError::Forbidden("access from this network is not allowed by your organisation".into())); }
+        // Organisation requires MFA: password sessions without MFA may only reach the MFA setup endpoints.
+        let path = parts.uri.path();
+        if policy["require_mfa"].as_bool() == Some(true) && !mfa_enabled && !via_sso && !pa && !(path.ends_with("/auth/mfa/setup") || path.ends_with("/auth/mfa/enable") || path.ends_with("/auth/me") || path.ends_with("/auth/logout")) {
+            return Err(AppError::Forbidden("MFA_SETUP_REQUIRED: your organisation requires two-factor authentication".into()));
+        }
         Ok(Auth { user_id, org_id, role, permissions, email, name, via_api_key: false, is_platform_admin: pa, scopes: vec![] })
     }
 }

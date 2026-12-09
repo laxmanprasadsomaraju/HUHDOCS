@@ -33,17 +33,17 @@ fn slugify(s: &str) -> String {
     format!("{}-{}", if base.is_empty() { "org".into() } else { base }, &random_token(6).to_lowercase())
 }
 
-async fn create_session(st: &AppState, user: Uuid, org: Uuid, mfa_passed: bool, headers: &HeaderMap) -> AppResult<(String, String)> {
+pub(crate) async fn create_session(st: &AppState, user: Uuid, org: Uuid, mfa_passed: bool, headers: &HeaderMap) -> AppResult<(String, String)> {
     let token = format!("wds_{}", random_token(48));
     let csrf = random_token(32);
-    sqlx::query("INSERT INTO sessions (token_hash, user_id, org_id, mfa_passed, ip, user_agent, expires_at) VALUES ($1,$2,$3,$4,$5,$6, now() + interval '12 hours')")
+    sqlx::query("INSERT INTO sessions (token_hash, user_id, org_id, mfa_passed, ip, user_agent, expires_at) VALUES ($1,$2,$3,$4,$5,$6, now() + make_interval(hours => (SELECT LEAST(GREATEST(coalesce((security_policy->>'session_hours')::int, 12), 1), 24) FROM organizations WHERE id=$3)))")
         .bind(sha256_hex(token.as_bytes())).bind(user).bind(org).bind(mfa_passed).bind(client_ip(headers))
         .bind(headers.get(header::USER_AGENT).and_then(|v| v.to_str().ok()).unwrap_or("").chars().take(300).collect::<String>())
         .execute(&st.pool).await?;
     Ok((token, csrf))
 }
 
-fn session_response(st: &AppState, token: &str, csrf: &str, body: Value) -> impl IntoResponse {
+pub(crate) fn session_response(st: &AppState, token: &str, csrf: &str, body: Value) -> impl IntoResponse {
     let secure = if st.cfg.cookie_secure { "; Secure" } else { "" };
     let c1 = format!("wd_session={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=43200{secure}");
     let c2 = format!("wd_csrf={csrf}; Path=/; SameSite=Lax; Max-Age=43200{secure}");
@@ -90,11 +90,19 @@ async fn login(State(st): State<AppState>, headers: HeaderMap, Json(b): Json<Val
         return Err(AppError::Unauthorized);
     }
     sqlx::query("UPDATE users SET failed_logins=0, locked_until=NULL WHERE id=$1").bind(uid).execute(&st.pool).await?;
+    // Enterprise SSO enforcement: members of an enforced domain must sign in through their IdP.
+    // Owners keep password + MFA as a break-glass path so a broken IdP cannot lock the organisation out.
+    if let Some((sso_org, true)) = super::sso::connection_for_email(&st, &email).await? {
+        let role: Option<String> = sqlx::query_scalar("SELECT role FROM memberships WHERE user_id=$1 AND org_id=$2").bind(uid).bind(sso_org).fetch_optional(&st.pool).await?;
+        if role.as_deref() != Some("owner") { return Err(AppError::Forbidden(format!("SSO_REQUIRED: your organisation requires single sign-on. Continue at /api/v1/auth/sso/start?org={sso_org}"))); }
+    }
     let org: Option<Uuid> = match s(&b, "org_id") {
         Some(o) => sqlx::query_scalar("SELECT org_id FROM memberships WHERE user_id=$1 AND org_id=$2").bind(uid).bind(parse_uuid(&o)?).fetch_optional(&st.pool).await?,
         None => sqlx::query_scalar("SELECT org_id FROM memberships WHERE user_id=$1 ORDER BY created_at LIMIT 1").bind(uid).fetch_optional(&st.pool).await?,
     };
     let org = org.ok_or(AppError::Forbidden("no organisation membership".into()))?;
+    let policy: Value = sqlx::query_scalar("SELECT security_policy FROM organizations WHERE id=$1").bind(org).fetch_one(&st.pool).await?;
+    if !super::sso::policy_allows_ip(&policy, &client_ip(&headers)) { audit::record_pool(&st.pool, org, None, &format!("user:{uid}<{email}>"), "auth.login_blocked", json!({"reason": "ip_allowlist", "ip": client_ip(&headers)})).await?; return Err(AppError::Forbidden("sign-in from this network is not allowed by your organisation".into())); }
     let (token, csrf) = create_session(&st, uid, org, !mfa, &headers).await?;
     audit::record_pool(&st.pool, org, None, &format!("user:{uid}<{email}>"), "auth.login", json!({"ip": client_ip(&headers), "mfa_pending": mfa})).await?;
     Ok(session_response(&st, &token, &csrf, json!({"token": token, "csrf": csrf, "mfa_required": mfa, "org_id": org})))

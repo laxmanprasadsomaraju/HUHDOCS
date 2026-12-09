@@ -1,7 +1,19 @@
 // Response shapes follow each provider's public API reference (links per block).
 // Tokens issued by the mock are opaque strings prefixed "mock-"; any bearer that starts with
 // "mock-" is accepted, anything else gets 401, so the tests also prove auth headers are sent.
+import crypto from "node:crypto";
 let seq = 0;
+// ── OIDC test identity provider (issuer = {MOCK}/idp.example.test) ──
+const oidcKey = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
+const jwk = { ...oidcKey.publicKey.export({ format: "jwk" }), kid: "mock-kid-1", use: "sig", alg: "RS256" };
+const codes = {}; // code -> { nonce, client_id, redirect_uri, challenge, email }
+export const oidcUsers = { default: { email: "sso.user@sso-corp.test", name: "Sso User" } };
+const b64u = (b) => Buffer.from(b).toString("base64url");
+function signJwt(payload, kid = "mock-kid-1", key = oidcKey.privateKey) {
+  const h = b64u(JSON.stringify({ alg: "RS256", typ: "JWT", kid })); const p = b64u(JSON.stringify(payload));
+  return `${h}.${p}.${crypto.sign("RSA-SHA256", Buffer.from(`${h}.${p}`), key).toString("base64url")}`;
+}
+const evilKey = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
 const idv = {};
 const tok = (p) => `mock-${p}-${++seq}`;
 const bearerOk = (h) => /^(Bearer|Zoho-oauthtoken) mock-/.test(h.authorization || "");
@@ -138,4 +150,24 @@ export const routes = [
   { host: "api.stripe.com", method: "POST", path: "/v1/identity/verification_sessions", auth: basicOk, respond: ({ text }) => { const f = new URLSearchParams(text); idv[ "vs_mock_" + (++seq) ] = { rid: f.get("metadata[recipient_id]"), status: "requires_input" }; const id = "vs_mock_" + seq; return { id, object: "identity.verification_session", status: "requires_input", type: f.get("type"), url: "https://verify.stripe.com/start/test_" + id, metadata: { recipient_id: f.get("metadata[recipient_id]") } }; } },
   { host: "api.stripe.com", method: "POST", path: /^\/__idv\/(vs_mock_\d+)\/(verified|requires_input|canceled)$/, respond: ({ match }) => { if (idv[match[1]]) idv[match[1]].status = match[2]; return { ok: true }; } },
   { host: "api.stripe.com", method: "GET", path: /^\/v1\/identity\/verification_sessions\/(vs_mock_\d+)$/, auth: basicOk, respond: ({ match }) => { const s = idv[match[1]]; if (!s) return { status: 404, body: { error: { code: "resource_missing" } } }; return { id: match[1], status: s.status, metadata: { recipient_id: s.rid }, verified_outputs: s.status === "verified" ? { first_name: "Aoife", last_name: "Byrne", dob: { day: 1, month: 1, year: 1990 } } : null }; } },
+
+  // ── OIDC identity provider (discovery, authorize, token, JWKS) for SSO tests
+  { host: "idp.example.test", method: "GET", path: "/.well-known/openid-configuration", respond: ({ headers }) => { const base = `http://${headers.host}/idp.example.test`; return { issuer: base, authorization_endpoint: `${base}/authorize`, token_endpoint: `${base}/token`, jwks_uri: `${base}/jwks`, response_types_supported: ["code"], id_token_signing_alg_values_supported: ["RS256"], code_challenge_methods_supported: ["S256"] }; } },
+  { host: "idp.example.test", method: "GET", path: "/jwks", respond: () => ({ keys: [jwk] }) },
+  { host: "idp.example.test", method: "GET", path: "/authorize", respond: ({ url }) => { const q = url.searchParams; if (q.get("code_challenge_method") !== "S256" || !q.get("nonce")) return { status: 400, body: { error: "pkce and nonce required" } };
+      const code = "oidc-code-" + (++seq); codes[code] = { nonce: q.get("nonce"), client_id: q.get("client_id"), redirect_uri: q.get("redirect_uri"), challenge: q.get("code_challenge"), user: q.get("login_hint") || "default" };
+      const r = new URL(q.get("redirect_uri")); r.searchParams.set("code", code); r.searchParams.set("state", q.get("state")); return { redirect: r.toString() }; } },
+  { host: "idp.example.test", method: "POST", path: "/token", respond: ({ text, headers }) => { const f = new URLSearchParams(text); const c = codes[f.get("code")]; if (!c) return { status: 400, body: { error: "invalid_grant" } }; delete codes[f.get("code")];
+      const v = f.get("code_verifier") || ""; if (crypto.createHash("sha256").update(v).digest("base64url") !== c.challenge) return { status: 400, body: { error: "invalid_grant", error_description: "PKCE verification failed" } };
+      const iss = `http://${headers.host}/idp.example.test`; const now = Math.floor(Date.now() / 1000);
+      const who = c.user.includes("@") ? { email: c.user, name: c.user.split("@")[0] } : oidcUsers[c.user] || oidcUsers.default;
+      let claims = { iss, aud: c.client_id, sub: "sub-" + who.email, email: who.email, email_verified: true, name: who.name, nonce: c.nonce, iat: now, exp: now + 300 };
+      let token;
+      if (c.user.startsWith("evil-sig")) token = signJwt(claims, "mock-kid-1", evilKey.privateKey);
+      else if (c.user.startsWith("expired")) token = signJwt({ ...claims, exp: now - 600, iat: now - 900 });
+      else if (c.user.startsWith("wrong-aud")) token = signJwt({ ...claims, aud: "someone-else" });
+      else if (c.user.startsWith("bad-nonce")) token = signJwt({ ...claims, nonce: "replayed" });
+      else if (c.user.startsWith("unverified")) token = signJwt({ ...claims, email_verified: false });
+      else token = signJwt(claims);
+      return { access_token: "mock-oidc-access", token_type: "Bearer", expires_in: 300, id_token: token }; } },
 ];
