@@ -198,7 +198,7 @@ table.t { width: 100%; border-collapse: collapse; }
 .spark span.b { background: var(--brass); }
 @media (max-width: 1000px) { .shell { grid-template-columns: 1fr; } .sidebar { display: none; } .split, .g3, .g4 { grid-template-columns: 1fr; } .auth { grid-template-columns: 1fr; } .auth-art { display: none; } .editor-layout { grid-template-columns: 1fr; } .editor-rail, .editor-side { display: none; } .search-trigger { min-width: 0; } }
 
-@media (max-width: 1600px) { .editor-canvas .sheet, .editor-canvas .etoolbar { zoom: .86; } }
+/* page scaling is fit-to-width in Editor.tsx (no fixed media-query zoom) */
 
 /* ── Editor (Phase 2) ───────────────────────────────────────────── */
 .doc-editor { position: relative; }

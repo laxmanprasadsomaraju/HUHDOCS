@@ -166,7 +166,7 @@ async fn bulk_download_audit_csv_payment_reminders() {
     assert_eq!(s, StatusCode::OK); assert_eq!(h["content-type"], "application/zip"); assert_eq!(h["x-skipped-documents"], "1");
     let mut z = zip::ZipArchive::new(std::io::Cursor::new(b)).unwrap();
     assert_eq!(z.len(), 3, "2 PDFs + manifest");
-    let names: Vec<String> = (0..z.len()).map(|i| z.by_index(i).unwrap().name().to_string()).collect();
+    let names: Vec<String> = (0..z.len()).map(|i| z.by_index(i).unwrap().name().unwrap().to_string()).collect();
     assert!(names.contains(&"Test doc-signed.pdf".to_string()) && names.contains(&"Test doc-signed-2.pdf".to_string()), "{names:?}");
     let mut manifest = String::new(); { use std::io::Read; z.by_name("manifest.csv").unwrap().read_to_string(&mut manifest).unwrap(); }
     let mut pdf = vec![]; { use std::io::Read; z.by_name("Test doc-signed.pdf").unwrap().read_to_end(&mut pdf).unwrap(); }

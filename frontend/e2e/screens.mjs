@@ -1,7 +1,7 @@
 // Captures evidence screenshots of the main screens from the running app (node e2e/screens.mjs).
 import { chromium } from "@playwright/test";
 import fs from "node:fs";
-const B = process.env.BASE_URL || "http://localhost:3000"; const EV = new URL("../../evidence/", import.meta.url).pathname;
+const B = process.env.BASE_URL || "http://localhost:3000"; const EV = process.env.EV || new URL("../../evidence/", import.meta.url).pathname;
 const shots = [["01-dashboard", "/"], ["02-editor", "/documents"], ["04-templates", "/templates"], ["05-cpq", "/quotes"], ["06-products", "/products"], ["07-contacts", "/contacts"], ["09-forms", "/forms"], ["10-deal-rooms", "/deal-rooms"], ["11-contracts", "/contracts"], ["12-reports", "/reports"], ["13-workflows", "/workflows"], ["15-integrations", "/integrations"], ["16-settings", "/settings"], ["17-library", "/library"], ["18-developer", "/developer"]];
 const b = await chromium.launch(); const ctx = await b.newContext({ baseURL: B, viewport: { width: 1440, height: 900 } }); const p = await ctx.newPage();
 const login = async e => { await p.goto("/login"); await p.getByLabel(/email/i).fill(e); await p.getByLabel(/password/i).fill("WigmoreDemo2025!"); await p.getByRole("button", { name: /sign in/i }).click(); await p.waitForURL(u => !u.pathname.startsWith("/login")); };

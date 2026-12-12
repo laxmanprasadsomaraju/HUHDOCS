@@ -76,7 +76,10 @@ export function pageDims(p: PageSettings) {
 export const DocEditor = forwardRef<EditorHandle, { content: any; editable: boolean; onChange: (json: any) => void; page?: PageSettings; zoom?: number; collab?: Collab | null; onOutline?: (o: Outline) => void; onStats?: (s: { words: number; characters: number }) => void; user?: TrackUser; suggesting?: boolean; onSuggestingChange?: (on: boolean) => void; pageSize?: string; margin?: number; bg?: string }>(function DocEditor(props, ref) {
   const { content, editable, onChange, collab, onOutline, onStats } = props;
   const page: PageSettings = props.page || { size: props.pageSize, margin_mm: props.margin, background: props.bg };
-  const zoom = props.zoom || 1;
+  const userZoom = props.zoom || 1;
+  // Fit-to-width: on narrow canvases the page scales down so it never slides under the side panels.
+  const fitRef = useRef<HTMLDivElement>(null); const [avail, setAvail] = useState(0);
+  useEffect(() => { const el = fitRef.current?.parentElement; if (!el || typeof ResizeObserver === "undefined") return; const ro = new ResizeObserver(([e]) => setAvail(e.contentRect.width)); ro.observe(el); return () => ro.disconnect(); }, []);
   const [findOpen, setFindOpen] = useState(false);
   const editorRef = useRef<any>(null);
   const items = useMemo<SlashItem[]>(() => [
@@ -122,6 +125,7 @@ export const DocEditor = forwardRef<EditorHandle, { content: any; editable: bool
     upd(); editor.on("update", upd); return () => { editor.off("update", upd); }; }, [editor]);
   useImperativeHandle(ref, () => ({ editor, insert: (c: any, pos?: number) => { if (!editor) return; pos !== undefined ? editor.chain().focus().insertContentAt(pos, c).run() : editor.chain().focus().insertContent(c).run(); } }), [editor]);
   const dims = pageDims(page); const pad = (page.margin_mm ?? 20) * MM;
+  const fit = avail > 0 ? Math.min(1, (avail - 8) / dims.w) : 1; const zoom = +(userZoom * fit).toFixed(3);
   if (!editor) return <div className="sheet" style={{ width: dims.w, minHeight: dims.h, padding: pad }}><div className="skeleton" style={{ width: "60%" }} /></div>;
   return <div className="doc-editor">
     {editable && <Toolbar editor={editor} onFind={() => setFindOpen(o => !o)} suggesting={!!props.suggesting} onSuggesting={props.onSuggestingChange} />}
@@ -143,7 +147,7 @@ export const DocEditor = forwardRef<EditorHandle, { content: any; editable: bool
           ["Shade", () => editor.chain().focus().setCellAttribute("backgroundColor", "#f1ede4").run()], ["Clear shade", () => editor.chain().focus().setCellAttribute("backgroundColor", null).run()], ["Delete table", () => editor.chain().focus().deleteTable().run()]].map(([l, f]: any) =>
           <button key={l} type="button" className="txt" onMouseDown={e => { e.preventDefault(); f(); }}>{l}</button>)}
       </div></BubbleMenu>}
-    <div className="page-zoom" style={{ zoom }}>
+    <div ref={fitRef} className="page-zoom" data-fit={fit.toFixed(2)} style={{ zoom }}>
       <div className="sheet" data-testid="sheet" style={{ width: dims.w, minHeight: dims.h, padding: pad, background: page.background || "#fff", fontFamily: page.font_family || undefined, ["--page-h" as any]: `${dims.h}px` }}>
         {page.watermark_text && <div className="sheet-wm" aria-hidden>{page.watermark_text}</div>}
         {page.header_text && <div className="sheet-hf top" style={{ left: pad, right: pad }}>{page.header_text}</div>}
