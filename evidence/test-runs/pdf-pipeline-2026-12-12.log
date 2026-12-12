@@ -1,0 +1,101 @@
+{
+  "document_id": "f6873af0-7418-48c0-ae37-4effa4dbed3d",
+  "renderer": "gotenberg",
+  "render_ms": 9452,
+  "bytes": 82852,
+  "pages": 13,
+  "page_sizes_pt": [
+    [
+      "594.96",
+      "841.92"
+    ],
+    [
+      "594.96",
+      "841.92"
+    ],
+    [
+      "594.96",
+      "841.92"
+    ],
+    [
+      "594.96",
+      "841.92"
+    ],
+    [
+      "594.96",
+      "841.92"
+    ],
+    [
+      "594.96",
+      "841.92"
+    ],
+    [
+      "594.96",
+      "841.92"
+    ],
+    [
+      "594.96",
+      "841.92"
+    ],
+    [
+      "594.96",
+      "841.92"
+    ],
+    [
+      "594.96",
+      "841.92"
+    ],
+    [
+      "594.96",
+      "841.92"
+    ],
+    [
+      "841.92",
+      "594.96"
+    ],
+    [
+      "594.96",
+      "841.92"
+    ]
+  ],
+  "fonts": [
+    "AAAAAA+LiberationSans-Bold",
+    "BAAAAA+LiberationSans",
+    "CAAAAA+LiberationSans-Italic",
+    "DAAAAA+LiberationSerif",
+    "EAAAAA+DejaVuSans",
+    "FAAAAA+LiberationSans-Bold"
+  ],
+  "embedded_fonts": 6,
+  "images": 1,
+  "table_pages": [
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+  ],
+  "checks": {
+    "renderer_is_gotenberg": true,
+    "multi_page": true,
+    "landscape_page_present": true,
+    "portrait_pages_present": true,
+    "all_fonts_embedded": true,
+    "image_embedded": true,
+    "cover_has_no_header": true,
+    "header_on_later_pages": true,
+    "page_numbers_on_later_pages": true,
+    "table_spans_pages": true,
+    "table_header_repeated": true,
+    "merge_field_substituted": true,
+    "pricing_rendered": true,
+    "fields_rendered": true,
+    "watermark_on_every_page": true
+  },
+  "passed": true,
+  "at": "2026-12-12T16:22:15Z"
+}

@@ -1,0 +1,29 @@
+PASS | initialize
+PASS | tools/list has >= 35 tools with schemas
+PASS | unknown method -> -32601
+PASS | whoami
+PASS | list_templates returns >= 30
+PASS | create_document from template
+PASS | append_paragraphs edits draft and bumps revision
+PASS | stale base_revision rejected (optimistic lock)
+PASS | send_document without confirm is refused
+PASS | api_request POST without confirm refused
+PASS | api_request blocks platform paths
+PASS | calculate_quote uses CPQ engine
+PASS | search
+PASS | list_kpis
+PASS | verify_document
+PASS | resources/read openapi
+PASS | unknown tool -> error
+PASS | ids are validated before reaching URL paths
+PASS | v0.2.0 tools present
+PASS | decide_quote without confirm is refused
+PASS | create_dashboard validated server-side
+PASS | migration_preview is a dry run
+PASS | v0.3.0 tools present
+PASS | ask_documents returns cited passages
+PASS | sync_integration without confirm is refused
+PASS | export_signed_to_storage validates ids
+PASS | signing_capabilities
+
+27/27 passed

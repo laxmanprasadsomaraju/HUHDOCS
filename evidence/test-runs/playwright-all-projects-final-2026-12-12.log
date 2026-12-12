@@ -1,0 +1,161 @@
+
+Running 115 tests using 1 worker
+
+[1/115] [chromium] › e2e/app.spec.ts:5:3 › authentication & multi-login › login page renders and rejects a wrong password @xb @mobile
+[2/115] [chromium] › e2e/app.spec.ts:12:3 › authentication & multi-login › unauthenticated app route redirects to login
+[3/115] [chromium] › e2e/app.spec.ts:15:3 › authentication & multi-login › owner logs in and sees their organisation @xb @mobile
+[4/115] [chromium] › e2e/app.spec.ts:18:3 › authentication & multi-login › a second tenant sees only its own organisation (tenant isolation in UI)
+[5/115] [chromium] › e2e/app.spec.ts:28:3 › authentication & multi-login › viewer-level members cannot reach platform administration
+[6/115] [chromium] › e2e/app.spec.ts:32:3 › authentication & multi-login › platform admin sees tenants with revenue and cost
+[7/115] [chromium] › e2e/app.spec.ts:36:3 › authentication & multi-login › logout clears the session (fresh session, so shared ones survive)
+[8/115] [chromium] › e2e/app.spec.ts:46:26 › every navigation page renders without runtime errors › page /
+[9/115] [chromium] › e2e/app.spec.ts:46:26 › every navigation page renders without runtime errors › page /documents
+[10/115] [chromium] › e2e/app.spec.ts:46:26 › every navigation page renders without runtime errors › page /templates
+[11/115] [chromium] › e2e/app.spec.ts:46:26 › every navigation page renders without runtime errors › page /library
+[12/115] [chromium] › e2e/app.spec.ts:46:26 › every navigation page renders without runtime errors › page /contacts
+[13/115] [chromium] › e2e/app.spec.ts:46:26 › every navigation page renders without runtime errors › page /companies
+[14/115] [chromium] › e2e/app.spec.ts:46:26 › every navigation page renders without runtime errors › page /products
+[15/115] [chromium] › e2e/app.spec.ts:46:26 › every navigation page renders without runtime errors › page /quotes
+[16/115] [chromium] › e2e/app.spec.ts:46:26 › every navigation page renders without runtime errors › page /quotes/new
+[17/115] [chromium] › e2e/app.spec.ts:46:26 › every navigation page renders without runtime errors › page /contracts
+[18/115] [chromium] › e2e/app.spec.ts:46:26 › every navigation page renders without runtime errors › page /deal-rooms
+[19/115] [chromium] › e2e/app.spec.ts:46:26 › every navigation page renders without runtime errors › page /forms
+[20/115] [chromium] › e2e/app.spec.ts:46:26 › every navigation page renders without runtime errors › page /workflows
+[21/115] [chromium] › e2e/app.spec.ts:46:26 › every navigation page renders without runtime errors › page /reports
+[22/115] [chromium] › e2e/app.spec.ts:46:26 › every navigation page renders without runtime errors › page /integrations
+[23/115] [chromium] › e2e/app.spec.ts:46:26 › every navigation page renders without runtime errors › page /developer
+[24/115] [chromium] › e2e/app.spec.ts:46:26 › every navigation page renders without runtime errors › page /settings
+[25/115] [chromium] › e2e/app.spec.ts:46:26 › every navigation page renders without runtime errors › page /admin
+[26/115] [chromium] › e2e/app.spec.ts:54:3 › shell UX › command palette opens with Ctrl+K and navigates @xb
+[27/115] [chromium] › e2e/app.spec.ts:59:3 › shell UX › dark theme toggle persists
+[28/115] [chromium] › e2e/app.spec.ts:64:3 › shell UX › template gallery filters by category @xb
+[29/115] [chromium] › e2e/app.spec.ts:71:3 › documents & e-signature (real browser) › create from template, two sequential signers sign, PDF + verification @xb
+[30/115] [chromium] › e2e/app.spec.ts:94:3 › documents & e-signature (real browser) › used signing link cannot be reused
+[31/115] [chromium] › e2e/app.spec.ts:103:3 › documents & e-signature (real browser) › typed signature shorter than 2 characters is rejected by the server
+[32/115] [chromium] › e2e/app.spec.ts:112:3 › documents & e-signature (real browser) › signer can decline with a reason @xb @mobile
+[33/115] [chromium] › e2e/app.spec.ts:122:3 › documents & e-signature (real browser) › completed document is locked in the editor
+[34/115] [chromium] › e2e/app.spec.ts:130:3 › public form, deal room, payment › public form submission is stored @xb @mobile
+[35/115] [chromium] › e2e/app.spec.ts:139:3 › public form, deal room, payment › honeypot-filled submission is silently discarded (not stored)
+[36/115] [chromium] › e2e/app.spec.ts:145:3 › public form, deal room, payment › deal room: stakeholder invite link opens the room, comments and milestones work @xb @mobile
+[37/115] [chromium] › e2e/app.spec.ts:156:3 › public form, deal room, payment › deal room password is enforced
+[38/115] [chromium] › e2e/app.spec.ts:169:3 › CPQ, reports, settings, GDPR › quote builder calculates through the backend engine @xb
+[39/115] [chromium] › e2e/app.spec.ts:173:3 › CPQ, reports, settings, GDPR › report runs and exports CSV @xb
+[40/115] [chromium] › e2e/app.spec.ts:180:3 › CPQ, reports, settings, GDPR › audit chain verifies in Settings → Privacy
+[41/115] [chromium] › e2e/app.spec.ts:184:3 › CPQ, reports, settings, GDPR › contact GDPR export returns personal data
+[42/115] [chromium] › e2e/app.spec.ts:188:3 › CPQ, reports, settings, GDPR › API key bearer auth works and is scoped to the tenant
+[43/115] [chromium] › e2e/app.spec.ts:193:3 › CPQ, reports, settings, GDPR › CSRF: cookie session mutation without token is rejected
+[44/115] [chromium] › e2e/business-scenario.spec.ts:22:1 › complete customer journey: quote → collaboration → approval → email → selection → signature → payment → contract → reports → audit
+[chromium] › e2e/business-scenario.spec.ts:22:1 › complete customer journey: quote → collaboration → approval → email → selection → signature → payment → contract → reports → audit
+step 1 Company and contact +1.3s
+
+step 2 Products selected +1.4s
+
+step 3 Multi-year quotation +1.4s
+
+step 4 Engine pricing +1.4s
+
+step 5 Branded proposal +1.6s
+
+step 6 Two-user collaboration +7.2s
+
+step 7 Manager approval +7.7s
+
+step 8 Email via Mailpit +8.3s
+
+step 9 Recipient opened (mobile viewport) +9.2s
+
+step 10 Optional products selected +9.5s
+
+step 11 Recalculation / re-approval +9.5s
+
+step 12 Signed +10.6s
+
+step 13 Final signed PDF +10.6s
+
+step 14 Completion certificate +10.6s
+
+step 15 Integrity verified +10.7s
+
+step 16 Sandbox payment (SIMULATED) +10.7s
+
+step 17 Contract record +10.8s
+
+step 18 Renewal reminder +10.8s
+
+step 19 Reports +10.8s
+
+step 20 Audit trail +10.8s
+
+[45/115] [chromium] › e2e/collab.spec.ts:8:3 › real-time collaboration › two users see each other's edits and presence; lock propagates
+[46/115] [chromium] › e2e/collab.spec.ts:33:3 › real-time collaboration › collaboration ticket cannot be obtained for another tenant's document
+[47/115] [chromium] › e2e/editor.spec.ts:17:3 › document editor › toolbar: font, size, bold, colour persist through autosave @xb
+[48/115] [chromium] › e2e/editor.spec.ts:29:3 › document editor › slash command inserts a table; table bubble merges cells @xb
+[49/115] [chromium] › e2e/editor.spec.ts:42:3 › document editor › find & replace: case-insensitive count and replace all @xb
+[50/115] [chromium] › e2e/editor.spec.ts:50:3 › document editor › image upload, caption and alignment persist and render
+[51/115] [chromium] › e2e/editor.spec.ts:64:3 › document editor › business blocks: field validation, signature role and pricing placeholder
+[52/115] [chromium] › e2e/editor.spec.ts:78:3 › document editor › page setup: landscape, header, watermark → print preview reflects them
+[53/115] [chromium] › e2e/editor.spec.ts:90:3 › document editor › outline, word count and zoom
+[54/115] [chromium] › e2e/editor.spec.ts:96:3 › document editor › DOCX export downloads a valid Word file
+[55/115] [chromium] › e2e/editor.spec.ts:102:3 › document editor › undo / redo and keyboard shortcuts
+[56/115] [chromium] › e2e/pdf-fields.spec.ts:20:3 › PDF field editor › upload → place, move, resize, align, duplicate, copy/paste, assign, persist → recipients sign on mobile → flattened PDF
+[57/115] [chromium] › e2e/pdf-fields.spec.ts:114:3 › PDF field editor › fields are locked after sending and other tenants cannot read the source PDF
+[58/115] [chromium] › e2e/phase2-ui.spec.ts:5:1 › workflow designer: build a branching flow on the canvas, save as a version, test run shows per-step log
+[59/115] [chromium] › e2e/phase2-ui.spec.ts:28:1 › designer refuses an unconnected step
+[60/115] [chromium] › e2e/phase2-ui.spec.ts:35:1 › reports: nested filter group + calculated field, then add to a dashboard with live data
+[61/115] [chromium] › e2e/phase2-ui.spec.ts:55:1 › migration centre wizard: preview writes nothing, import creates, history recorded
+[62/115] [chromium] › e2e/phase2-ui.spec.ts:68:1 › owner panel shows unit economics with calculation rules
+[63/115] [chromium] › e2e/phase2-ui.spec.ts:76:3 › axe: no serious or critical violations on /
+[64/115] [chromium] › e2e/phase2-ui.spec.ts:76:3 › axe: no serious or critical violations on /documents
+[65/115] [chromium] › e2e/phase2-ui.spec.ts:76:3 › axe: no serious or critical violations on /quotes
+[66/115] [chromium] › e2e/phase2-ui.spec.ts:76:3 › axe: no serious or critical violations on /reports
+[67/115] [chromium] › e2e/phase2-ui.spec.ts:76:3 › axe: no serious or critical violations on /workflows
+[68/115] [chromium] › e2e/phase2-ui.spec.ts:76:3 › axe: no serious or critical violations on /integrations
+[69/115] [chromium] › e2e/phase2-ui.spec.ts:76:3 › axe: no serious or critical violations on /contracts
+[70/115] [chromium] › e2e/phase2-ui.spec.ts:76:3 › axe: no serious or critical violations on /settings
+[71/115] [chromium] › e2e/phase3-integrations-signing.spec.ts:11:1 › connect HubSpot through OAuth, import contacts, view the activity log, disconnect with revocation
+[72/115] [chromium] › e2e/phase3-integrations-signing.spec.ts:39:1 › signer delegates to a colleague; sender hosts an in-person signature; SMS code verification
+[73/115] [chromium] › e2e/phase3-integrations-signing.spec.ts:84:1 › template roles and inherited settings @xb
+[74/115] [chromium] › e2e/quote-selection.spec.ts:7:1 › recipient adjusts optional products and quantities; re-approval gate; frozen terms
+[75/115] [chromium] › e2e/sso.spec.ts:8:1 › admin configures OIDC; a new employee signs in with SSO and is provisioned
+[76/115] [chromium] › e2e/track-changes.spec.ts:21:3 › track changes › owner suggests, manager sees it live and accepts/rejects individual changes; comment anchored to text; redline
+[77/115] [chromium] › e2e/track-changes.spec.ts:79:3 › track changes › sending is refused while suggestions are pending
+[78/115] [firefox] › e2e/app.spec.ts:5:3 › authentication & multi-login › login page renders and rejects a wrong password @xb @mobile
+[79/115] [firefox] › e2e/app.spec.ts:15:3 › authentication & multi-login › owner logs in and sees their organisation @xb @mobile
+[80/115] [firefox] › e2e/app.spec.ts:54:3 › shell UX › command palette opens with Ctrl+K and navigates @xb
+[81/115] [firefox] › e2e/app.spec.ts:64:3 › shell UX › template gallery filters by category @xb
+[82/115] [firefox] › e2e/app.spec.ts:71:3 › documents & e-signature (real browser) › create from template, two sequential signers sign, PDF + verification @xb
+[83/115] [firefox] › e2e/app.spec.ts:112:3 › documents & e-signature (real browser) › signer can decline with a reason @xb @mobile
+[84/115] [firefox] › e2e/app.spec.ts:130:3 › public form, deal room, payment › public form submission is stored @xb @mobile
+[85/115] [firefox] › e2e/app.spec.ts:145:3 › public form, deal room, payment › deal room: stakeholder invite link opens the room, comments and milestones work @xb @mobile
+[86/115] [firefox] › e2e/app.spec.ts:169:3 › CPQ, reports, settings, GDPR › quote builder calculates through the backend engine @xb
+[87/115] [firefox] › e2e/app.spec.ts:173:3 › CPQ, reports, settings, GDPR › report runs and exports CSV @xb
+[88/115] [firefox] › e2e/editor.spec.ts:17:3 › document editor › toolbar: font, size, bold, colour persist through autosave @xb
+[89/115] [firefox] › e2e/editor.spec.ts:29:3 › document editor › slash command inserts a table; table bubble merges cells @xb
+[90/115] [firefox] › e2e/editor.spec.ts:42:3 › document editor › find & replace: case-insensitive count and replace all @xb
+[91/115] [firefox] › e2e/phase3-integrations-signing.spec.ts:84:1 › template roles and inherited settings @xb
+[92/115] [webkit] › e2e/app.spec.ts:5:3 › authentication & multi-login › login page renders and rejects a wrong password @xb @mobile
+[93/115] [webkit] › e2e/app.spec.ts:15:3 › authentication & multi-login › owner logs in and sees their organisation @xb @mobile
+[94/115] [webkit] › e2e/app.spec.ts:54:3 › shell UX › command palette opens with Ctrl+K and navigates @xb
+[95/115] [webkit] › e2e/app.spec.ts:64:3 › shell UX › template gallery filters by category @xb
+[96/115] [webkit] › e2e/app.spec.ts:71:3 › documents & e-signature (real browser) › create from template, two sequential signers sign, PDF + verification @xb
+[97/115] [webkit] › e2e/app.spec.ts:112:3 › documents & e-signature (real browser) › signer can decline with a reason @xb @mobile
+[98/115] [webkit] › e2e/app.spec.ts:130:3 › public form, deal room, payment › public form submission is stored @xb @mobile
+[99/115] [webkit] › e2e/app.spec.ts:145:3 › public form, deal room, payment › deal room: stakeholder invite link opens the room, comments and milestones work @xb @mobile
+[100/115] [webkit] › e2e/app.spec.ts:169:3 › CPQ, reports, settings, GDPR › quote builder calculates through the backend engine @xb
+[101/115] [webkit] › e2e/app.spec.ts:173:3 › CPQ, reports, settings, GDPR › report runs and exports CSV @xb
+[102/115] [webkit] › e2e/editor.spec.ts:17:3 › document editor › toolbar: font, size, bold, colour persist through autosave @xb
+[103/115] [webkit] › e2e/editor.spec.ts:29:3 › document editor › slash command inserts a table; table bubble merges cells @xb
+[104/115] [webkit] › e2e/editor.spec.ts:42:3 › document editor › find & replace: case-insensitive count and replace all @xb
+[105/115] [webkit] › e2e/phase3-integrations-signing.spec.ts:84:1 › template roles and inherited settings @xb
+[106/115] [mobile-chrome] › e2e/app.spec.ts:5:3 › authentication & multi-login › login page renders and rejects a wrong password @xb @mobile
+[107/115] [mobile-chrome] › e2e/app.spec.ts:15:3 › authentication & multi-login › owner logs in and sees their organisation @xb @mobile
+[108/115] [mobile-chrome] › e2e/app.spec.ts:112:3 › documents & e-signature (real browser) › signer can decline with a reason @xb @mobile
+[109/115] [mobile-chrome] › e2e/app.spec.ts:130:3 › public form, deal room, payment › public form submission is stored @xb @mobile
+[110/115] [mobile-chrome] › e2e/app.spec.ts:145:3 › public form, deal room, payment › deal room: stakeholder invite link opens the room, comments and milestones work @xb @mobile
+[111/115] [mobile-safari] › e2e/app.spec.ts:5:3 › authentication & multi-login › login page renders and rejects a wrong password @xb @mobile
+[112/115] [mobile-safari] › e2e/app.spec.ts:15:3 › authentication & multi-login › owner logs in and sees their organisation @xb @mobile
+[113/115] [mobile-safari] › e2e/app.spec.ts:112:3 › documents & e-signature (real browser) › signer can decline with a reason @xb @mobile
+[114/115] [mobile-safari] › e2e/app.spec.ts:130:3 › public form, deal room, payment › public form submission is stored @xb @mobile
+[115/115] [mobile-safari] › e2e/app.spec.ts:145:3 › public form, deal room, payment › deal room: stakeholder invite link opens the room, comments and milestones work @xb @mobile
+  115 passed (6.0m)
+EXIT 0

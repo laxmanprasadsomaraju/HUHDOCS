@@ -1,14 +1,14 @@
 {
-  "at": "2026-12-06T13:20:50.184Z",
+  "at": "2026-12-12T16:21:33.244Z",
   "passed": true,
   "steps": [
     {
       "step": "requirements",
-      "customer": "Harbourline Freight 1796563196509",
+      "customer": "Harbourline Freight 1797092476935",
       "contact": {
         "first_name": "Ciara",
         "last_name": "Walsh",
-        "email": "ciara.1796563196509@harbourline.example"
+        "email": "ciara.1797092476935@harbourline.example"
       },
       "seats": 25,
       "term_months": 24,
@@ -16,12 +16,12 @@
     },
     {
       "step": "CRM records",
-      "company": "91a4846f-8f62-4ca6-b279-c1255de95a16",
-      "contact": "72c5cfd4-c168-4a7a-a40f-c13e4e8a61f8"
+      "company": "831dd40b-0629-4d88-869c-87c2cdcdc94d",
+      "contact": "86d381b9-2716-430a-9c58-6d5b90aa8746"
     },
     {
       "step": "quote priced by backend",
-      "number": "Q-2026-00007",
+      "number": "Q-2026-00012",
       "total": "2453.85",
       "tcv": "20280.00",
       "engine": "cpq-1.1.0"
@@ -32,14 +32,14 @@
     },
     {
       "step": "proposal document",
-      "document": "73974494-3a4a-4fcd-8b59-00f74bf705d6"
+      "document": "57126fd1-41e3-4106-b144-f3d677c26ef8"
     },
     {
       "step": "document approved by manager"
     },
     {
       "step": "sent (explicit confirm required)",
-      "hash": "f1c5efe3dadb797a625189d844a15f60a3c34641236465ecf96e347cae90e010"
+      "hash": "a3b02953dd10f94bd1fc10e744fac2b60d158f3f4e2f2b7be9e960bbf38fb4e3"
     },
     {
       "step": "recipient signed (SIMULATED recipient)"
@@ -48,7 +48,7 @@
       "step": "verified + certificate",
       "valid": true,
       "signers": 1,
-      "hash": "f1c5efe3dadb797a625189d844a15f60a3c34641236465ecf96e347cae90e010"
+      "hash": "a3b02953dd10f94bd1fc10e744fac2b60d158f3f4e2f2b7be9e960bbf38fb4e3"
     }
   ]
 }
