@@ -1,0 +1,71 @@
+{
+  "at": "2026-12-12T15:43:08.110Z",
+  "api": "http://localhost:8080/api/v1",
+  "host": {
+    "cpus": 2,
+    "mem_gb": 7.8
+  },
+  "results": [
+    {
+      "scenario": "PDF render (8-page document, Gotenberg)",
+      "n": 12,
+      "concurrency": 2,
+      "errors": 0,
+      "per_sec": 2.23,
+      "p50_ms": 909,
+      "p95_ms": 1098,
+      "max_ms": 1098,
+      "note": "fresh render per request; Chromium in Gotenberg is the bottleneck"
+    },
+    {
+      "scenario": "Upload 5 MB PDF (parse + store)",
+      "n": 10,
+      "concurrency": 2,
+      "errors": 0,
+      "per_sec": 1.77,
+      "p50_ms": 1125,
+      "p95_ms": 1161,
+      "max_ms": 1161,
+      "note": "multipart → PDF page parse → storage"
+    },
+    {
+      "scenario": "Signature completion (final signer, seals PDF)",
+      "n": 8,
+      "concurrency": 2,
+      "errors": 0,
+      "per_sec": 2.29,
+      "p50_ms": 818,
+      "p95_ms": 1049,
+      "max_ms": 1049,
+      "note": "includes PDF render + stamping + certificate + audit"
+    },
+    {
+      "scenario": "Complex report (2 group-bys, filters, all time)",
+      "n": 40,
+      "concurrency": 4,
+      "errors": 0,
+      "per_sec": 497.71,
+      "p50_ms": 7,
+      "p95_ms": 15,
+      "max_ms": 16,
+      "note": "whitelisted SQL with grouping"
+    },
+    {
+      "scenario": "Background job drain",
+      "n": 50,
+      "note": "job stats endpoint unavailable in this build; see worker logs",
+      "drained_s": null
+    },
+    {
+      "scenario": "Integration sync (HubSpot mock, 2 pages)",
+      "n": 20,
+      "concurrency": 2,
+      "errors": 0,
+      "per_sec": 100.81,
+      "p50_ms": 20,
+      "p95_ms": 25,
+      "max_ms": 25,
+      "note": "contract mock on localhost: measures Wigmore's side (paging, mapping, upserts, logs), not provider latency"
+    }
+  ]
+}

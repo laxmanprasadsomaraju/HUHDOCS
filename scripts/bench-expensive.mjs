@@ -24,9 +24,10 @@ const bigDoc = { type: "doc", content: Array.from({ length: 120 }, (_, i) => i %
 const docs = []; for (let k = 0; k < 4; k++) docs.push((await call("POST", "/documents", { title: `Bench PDF ${k}`, content: bigDoc })).id);
 await bench("PDF render (8-page document, Gotenberg)", 12, 2, async (k) => { await call("GET", `/documents/${docs[k % docs.length]}/export.pdf`); }, "fresh render per request; Chromium in Gotenberg is the bottleneck");
 
-// 2. Large upload (5 MB PDF-like payload → storage + ClamAV when configured)
-const big = new Uint8Array(5 * 1024 * 1024); big.set(new TextEncoder().encode("%PDF-1.7\n")); for (let i = 9; i < big.length; i++) big[i] = 32 + (i % 90);
-await bench("Upload 5 MB file", 10, 2, async (k) => { const fd = new FormData(); fd.append("file", new Blob([big], { type: "application/pdf" }), `bench-${k}.pdf`); const res = await fetch(`${API}/files`, { method: "POST", headers: { authorization: H.authorization }, body: fd }); if (!res.ok) throw new Error(`upload ${res.status}`); await res.arrayBuffer(); }, "multipart → validation → storage");
+// 2. Large upload: a real PDF padded to 5 MB (whitespace after %%EOF) → PDF parse → storage (+ ClamAV when configured)
+const src = fs.readFileSync(new URL("../evidence/03-pdf/complex-proposal.pdf", import.meta.url));
+const big = new Uint8Array(5 * 1024 * 1024); big.fill(32); big.set(src); big[src.length] = 10; big[src.length + 1] = 37;
+await bench("Upload 5 MB PDF (parse + store)", 10, 2, async (k) => { const fd = new FormData(); fd.append("file", new Blob([big], { type: "application/pdf" }), `bench-${k}.pdf`); const res = await fetch(`${API}/documents/upload`, { method: "POST", headers: { authorization: H.authorization }, body: fd }); if (!res.ok) throw new Error(`upload ${res.status}`); await res.arrayBuffer(); }, "multipart → PDF page parse → storage");
 
 // 3. Signature completion (send → sign → seal final PDF with certificate)
 const signDocs = [];
