@@ -1,6 +1,19 @@
-# Wigmore Doc MCP server (v0.2.0)
+# Wigmore Doc MCP server (v0.3.0)
 
-`mcp-server/index.mjs` exposes Wigmore Doc to AI agents (Claude Desktop, Claude Code, any MCP client) through **65 tools**. It never touches the database: every tool calls the public REST API with a Wigmore API key, so the key's organisation, role and scopes bound everything an agent can do.
+`mcp-server/index.mjs` exposes Wigmore Doc to AI agents (Claude Desktop, Claude Code, any MCP client) through **74 tools**. It never touches the database: every tool calls the public REST API with a Wigmore API key, so the key's organisation, role and scopes bound everything an agent can do.
+
+## New in 0.3.0 (2026-12-09)
+| Tool | What it does |
+|---|---|
+| `ask_documents` | Grounded Q&A over the organisation's documents; every sentence cites a source passage, uncited answers are rejected |
+| `guided_selling_questions` / `guided_quote` | Guided-selling questionnaire and validated mapping of answers or free text to catalogue products (prices still from the CPQ engine) |
+| `sync_integration` / `integration_logs` | Pull contacts/employees from a connected CRM or HR system; inspect provider call logs |
+| `export_signed_to_storage` | Upload a signed PDF to Google Drive, OneDrive, SharePoint or Dropbox |
+| `reassign_signer` | Replace a signer who has not signed yet (requires `confirm: true`) |
+| `document_audit_trail` | Tamper-evident audit trail of a document |
+| `signing_capabilities` | Which signer authentication methods and signature levels this server supports |
+
+Tested 2026-12-12: stdio 27/27, HTTP 6/6, agent end-to-end pass (`evidence/test-runs/mcp-*-2026-12-12.log`).
 
 ## Run it
 **Local (stdio)**

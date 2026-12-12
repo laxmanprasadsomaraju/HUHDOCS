@@ -1,4 +1,42 @@
-# Test execution report (2026-12-06)
+# Test execution report — Phase 3 final (2026-12-12)
+
+Only results actually observed are recorded. Logs: `evidence/test-runs/*2026-12-12*`.
+
+## Environment
+Same sandbox after a reset and full rebuild: PostgreSQL 17, Gotenberg 8 (official image filesystem via chroot), Mailpit, Hocuspocus collaboration server, provider contract mock (:4545), llama.cpp + Qwen2.5-0.5B-Instruct (:8090), Next.js 16.5.0 production build, Rust 1.100.1 (debug profile for the test run), Node 22, Playwright Chromium, Firefox, WebKit and mobile emulation. Docker could not run in the sandbox.
+
+## Summary — final revision (branch `phase2-recovery`)
+| Suite | Result | Notes |
+|---|---|---|
+| Rust (`cargo test`) | **439 / 439** | lib 285, api_core 44, api_clm 28, api_signing 22, api_commerce 21, api_phase2 8, scenarios 6, signing_ext 5, integrations 4, sso 4, pdf_fields 4, api_phase3 3, ai_grounded 2, cpq_golden 1 (130 scenarios), mail_delivery 1 (live Mailpit), phase3_misc 1 (workspaces + catalogue CSV). Run twice: before and after the dependency security upgrades (zip 9.9, lettre, serde_json, rust_xlsxwriter) — both 439/439 |
+| Vitest | **71 / 71** | incl. DOCX import of Word tracked changes/comments/header-footer; re-run after happy-dom 21 |
+| Playwright, all projects | **115 / 115** in 6.0 min | Chromium 77 + Firefox/WebKit/mobile Chrome/mobile Safari 38; run after the pdfjs-dist 6.5 upgrade and the editor fit-to-width change |
+| Collaboration server | **12 / 12** | 5 unit + 7 live (`RUN_COLLAB_IT=1`) |
+| MCP stdio | **27 / 27** | MCP 0.3.0 |
+| MCP HTTP transport | **6 / 6** | |
+| MCP agent E2E | **pass** | requirements → quote → approval by a different principal → send → signed + verified |
+| PDF pipeline | **15 / 15 checks** | 13-page proposal via Gotenberg |
+| AI live verification | **3 / 3 answers accepted**, summary pass | real self-hosted 0.5B model, `evidence/26-ai` |
+| DR drill (demo DB) | **PASS** | `evidence/27-backup-dr/DR_DRILL.md` |
+| Dependency scan | 0 open high/critical in shipped code | see `SECURITY_REPORT.md` §10 |
+
+Total automated tests passing on the final revision: 439 + 71 + 115 + 12 + 27 + 6 + 1 = **671**.
+
+## Failures seen during Phase 3 and how they were resolved
+* Cross-browser run 1: 27 passed, 11 failed (mobile sidebar hidden → mobile navigation drawer added; Firefox/WebKit signing timing; WebKit template-settings toast). Run 2: 37/38 (Firefox signing still `partially_signed` at 60 s → completion now polled for up to 120 s, test timeout 180 s). Final run: 38/38 and 115/115 overall.
+* `bm25_finds_right_passage` failed once (tokeniser), fixed, now passing.
+* AI live run on 2026-12-09 accepted 1 of 3 model answers (the liability answer was rejected by the citation verifier and replaced by the extractive fallback); the 2026-12-12 run accepted 3 of 3. Small models are non-deterministic; the verifier, not the model, guarantees grounding.
+* First Playwright attempt after the reset was killed by the sandbox's memory limit (exit 137); re-run with one worker after freeing memory.
+* `bench-expensive.mjs` upload scenario called a non-existent route; fixed to `/documents/upload` with a real 5 MB PDF.
+* MCP HTTP test checked a stale version string (0.2.0); now reads `package.json`.
+* Test-dataset DR drill FAILS by design: audit event #544 was deliberately tampered and the restored chain still reports `first_bad=544` (`DR_DRILL_test_dataset.md`).
+
+## Not run / not verified
+Docker Compose stack and `validate-compose.sh`; live MinIO/ClamAV in this run; every third-party provider against a real account (all integrations `live_verified: false`); hosted AI models; visual-regression baselines (screenshots are captured as evidence, not diffed); release-build load test after the reset (the 2026-12-06 release-build figures stand).
+
+---
+
+# Earlier run (2026-12-06, Phase 2)
 
 Only results actually observed are recorded. Logs: `evidence/test-runs/`.
 

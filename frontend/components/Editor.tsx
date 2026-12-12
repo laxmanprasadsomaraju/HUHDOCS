@@ -78,8 +78,8 @@ export const DocEditor = forwardRef<EditorHandle, { content: any; editable: bool
   const page: PageSettings = props.page || { size: props.pageSize, margin_mm: props.margin, background: props.bg };
   const userZoom = props.zoom || 1;
   // Fit-to-width: on narrow canvases the page scales down so it never slides under the side panels.
-  const fitRef = useRef<HTMLDivElement>(null); const [avail, setAvail] = useState(0);
-  useEffect(() => { const el = fitRef.current?.parentElement; if (!el || typeof ResizeObserver === "undefined") return; const ro = new ResizeObserver(([e]) => setAvail(e.contentRect.width)); ro.observe(el); return () => ro.disconnect(); }, []);
+  const [fitEl, setFitEl] = useState<HTMLDivElement | null>(null); const [avail, setAvail] = useState(0);
+  useEffect(() => { const el = fitEl?.parentElement; if (!el || typeof ResizeObserver === "undefined") return; const ro = new ResizeObserver(([e]) => setAvail(e.contentRect.width)); ro.observe(el); return () => ro.disconnect(); }, [fitEl]);
   const [findOpen, setFindOpen] = useState(false);
   const editorRef = useRef<any>(null);
   const items = useMemo<SlashItem[]>(() => [
@@ -147,7 +147,7 @@ export const DocEditor = forwardRef<EditorHandle, { content: any; editable: bool
           ["Shade", () => editor.chain().focus().setCellAttribute("backgroundColor", "#f1ede4").run()], ["Clear shade", () => editor.chain().focus().setCellAttribute("backgroundColor", null).run()], ["Delete table", () => editor.chain().focus().deleteTable().run()]].map(([l, f]: any) =>
           <button key={l} type="button" className="txt" onMouseDown={e => { e.preventDefault(); f(); }}>{l}</button>)}
       </div></BubbleMenu>}
-    <div ref={fitRef} className="page-zoom" data-fit={fit.toFixed(2)} style={{ zoom }}>
+    <div ref={setFitEl} className="page-zoom" data-fit={fit.toFixed(2)} style={{ zoom }}>
       <div className="sheet" data-testid="sheet" style={{ width: dims.w, minHeight: dims.h, padding: pad, background: page.background || "#fff", fontFamily: page.font_family || undefined, ["--page-h" as any]: `${dims.h}px` }}>
         {page.watermark_text && <div className="sheet-wm" aria-hidden>{page.watermark_text}</div>}
         {page.header_text && <div className="sheet-hf top" style={{ left: pad, right: pad }}>{page.header_text}</div>}

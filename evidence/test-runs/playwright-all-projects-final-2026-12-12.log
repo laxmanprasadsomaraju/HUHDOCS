@@ -46,45 +46,45 @@ Running 115 tests using 1 worker
 [43/115] [chromium] › e2e/app.spec.ts:193:3 › CPQ, reports, settings, GDPR › CSRF: cookie session mutation without token is rejected
 [44/115] [chromium] › e2e/business-scenario.spec.ts:22:1 › complete customer journey: quote → collaboration → approval → email → selection → signature → payment → contract → reports → audit
 [chromium] › e2e/business-scenario.spec.ts:22:1 › complete customer journey: quote → collaboration → approval → email → selection → signature → payment → contract → reports → audit
-step 1 Company and contact +1.3s
+step 1 Company and contact +1.2s
 
-step 2 Products selected +1.4s
+step 2 Products selected +1.3s
 
-step 3 Multi-year quotation +1.4s
+step 3 Multi-year quotation +1.3s
 
-step 4 Engine pricing +1.4s
+step 4 Engine pricing +1.3s
 
-step 5 Branded proposal +1.6s
+step 5 Branded proposal +1.5s
 
-step 6 Two-user collaboration +7.2s
+step 6 Two-user collaboration +8.1s
 
-step 7 Manager approval +7.7s
+step 7 Manager approval +8.6s
 
-step 8 Email via Mailpit +8.3s
+step 8 Email via Mailpit +9.2s
 
-step 9 Recipient opened (mobile viewport) +9.2s
+step 9 Recipient opened (mobile viewport) +9.7s
 
-step 10 Optional products selected +9.5s
+step 10 Optional products selected +10.0s
 
-step 11 Recalculation / re-approval +9.5s
+step 11 Recalculation / re-approval +10.0s
 
-step 12 Signed +10.6s
+step 12 Signed +11.1s
 
-step 13 Final signed PDF +10.6s
+step 13 Final signed PDF +11.1s
 
-step 14 Completion certificate +10.6s
+step 14 Completion certificate +11.2s
 
-step 15 Integrity verified +10.7s
+step 15 Integrity verified +11.2s
 
-step 16 Sandbox payment (SIMULATED) +10.7s
+step 16 Sandbox payment (SIMULATED) +11.3s
 
-step 17 Contract record +10.8s
+step 17 Contract record +11.3s
 
-step 18 Renewal reminder +10.8s
+step 18 Renewal reminder +11.3s
 
-step 19 Reports +10.8s
+step 19 Reports +11.3s
 
-step 20 Audit trail +10.8s
+step 20 Audit trail +11.4s
 
 [45/115] [chromium] › e2e/collab.spec.ts:8:3 › real-time collaboration › two users see each other's edits and presence; lock propagates
 [46/115] [chromium] › e2e/collab.spec.ts:33:3 › real-time collaboration › collaboration ticket cannot be obtained for another tenant's document
@@ -157,5 +157,5 @@ step 20 Audit trail +10.8s
 [113/115] [mobile-safari] › e2e/app.spec.ts:112:3 › documents & e-signature (real browser) › signer can decline with a reason @xb @mobile
 [114/115] [mobile-safari] › e2e/app.spec.ts:130:3 › public form, deal room, payment › public form submission is stored @xb @mobile
 [115/115] [mobile-safari] › e2e/app.spec.ts:145:3 › public form, deal room, payment › deal room: stakeholder invite link opens the room, comments and milestones work @xb @mobile
-  115 passed (6.0m)
+  115 passed (5.3m)
 EXIT 0
