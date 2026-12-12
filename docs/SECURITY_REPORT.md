@@ -81,3 +81,32 @@ Labels: **Verified** (an automated test exercising the control passes on this br
 2. Live ClamAV/MinIO/compose validation in the hosting environment.
 3. Legal review of consent text and templates per jurisdiction.
 4. QTSP contract and conformity assessment if AES/QES is needed.
+
+## 10. Phase 3 review (2026-12-12)
+
+Internal code review plus automated dependency scanning. **This is not a penetration test**; an independent test remains a release requirement.
+
+### Dependency scan
+`osv-scanner 2.7.1` over `backend/Cargo.lock`, `frontend/pnpm-lock.yaml`, `collab-server/package-lock.json`, `mcp-server/package-lock.json`, plus `pnpm audit --prod` / `npm audit --omit=dev`.
+
+| Finding | Action |
+|---|---|
+| `pdfjs-dist` 5.7 — arbitrary JS on opening a malicious PDF (GHSA-hq66-cqwq-w95j, high) | **Fixed**: upgraded to 6.5.438; PDF field editor and signing e2e re-run (21/21 on Chromium, Firefox, WebKit) |
+| `zip` 2.6 — several advisories incl. critical (used to read uploaded .docx files) | **Fixed**: upgraded to 9.9 (and `rust_xlsxwriter` 0.105) |
+| `lettre` 0.11.25, `serde_json` 1.0.154 | **Fixed**: 0.11.26, 1.0.157 |
+| `happy-dom` 20 (test-only dependency of Vitest) | **Fixed**: 21.x |
+| `chrono` unmaintained (RUSTSEC-2026-0543, no fixed version) | Accepted for now; pulled in by `sqlx` and `samael`. Track migration to `jiff`/`time` |
+| `rsa` 0.9 (Marvin timing, RUSTSEC-2023-0071), `libsqlite3-sys` 0.30 | Present in `Cargo.lock` only through optional `sqlx` drivers that are not enabled; not compiled into the binary (`cargo tree -i` prints nothing) |
+
+### Code review checklist
+| Area | Result |
+|---|---|
+| Tenant isolation | Every new Phase 3 route (integrations, SSO, signing extras, AI grounded, workspaces) filters by the caller's `org_id`; cross-tenant access tests in `tests/integrations.rs`, `tests/sso.rs`, `tests/signing_ext.rs`, `tests/phase3_misc.rs` |
+| SSRF | Outbound webhooks, integration endpoints and notification URLs go through `security::check_outbound_url` (blocks private, loopback, link-local, credentials in URL, non-HTTP schemes). Residual risk: DNS rebinding between the check and the request — pin resolved IPs in production or egress-filter at the network |
+| Inbound webhook replay | Slack and HubSpot signatures verified with a 5-minute timestamp window; Dropbox HMAC; each event id (or body hash) is processed once (`integration_events` unique key) |
+| OAuth | PKCE + state bound to organisation and user; tokens encrypted at rest; disconnect revokes at the provider where supported |
+| SSO | OIDC nonce + JWKS signature check; SAML assertions verified with xmlsec (signature, audience, recipient, time window), replayed assertion ids rejected |
+| MCP | Tool scopes follow API-key scopes; destructive/financial tools need explicit confirmation and respect segregation of duties |
+| AI | Grounded answers must cite passages from documents the caller can read; uncited or non-overlapping answers are rejected; prices are never set by AI |
+| CSV exports | Formula injection neutralised (`=`, `+`, `-`, `@`, tab, CR prefixes) in audit and catalogue CSVs |
+| Uploads | Size limit 25 MB, type checks, PDF parsed before storage, ClamAV when configured |
