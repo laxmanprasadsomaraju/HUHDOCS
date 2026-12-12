@@ -105,8 +105,8 @@ Internal code review plus automated dependency scanning. **This is not a penetra
 | SSRF | Outbound webhooks, integration endpoints and notification URLs go through `security::check_outbound_url` (blocks private, loopback, link-local, credentials in URL, non-HTTP schemes). Residual risk: DNS rebinding between the check and the request — pin resolved IPs in production or egress-filter at the network |
 | Inbound webhook replay | Slack and HubSpot signatures verified with a 5-minute timestamp window; Dropbox HMAC; each event id (or body hash) is processed once (`integration_events` unique key) |
 | OAuth | PKCE + state bound to organisation and user; tokens encrypted at rest; disconnect revokes at the provider where supported |
-| SSO | OIDC nonce + JWKS signature check; SAML assertions verified with xmlsec (signature, audience, recipient, time window), replayed assertion ids rejected |
-| MCP | Tool scopes follow API-key scopes; destructive/financial tools need explicit confirmation and respect segregation of duties |
+| SSO | OIDC nonce + JWKS signature check; SAML assertions verified with xmlsec (signature, audience, time conditions); `InResponseTo` must match a single-use request Wigmore issued, so a captured response cannot be replayed |
+| MCP | Calls run with the API key's scopes and role; tools with external or irreversible effects (send, remind, approve, delete) require `confirm: true` after the user agrees |
 | AI | Grounded answers must cite passages from documents the caller can read; uncited or non-overlapping answers are rejected; prices are never set by AI |
 | CSV exports | Formula injection neutralised (`=`, `+`, `-`, `@`, tab, CR prefixes) in audit and catalogue CSVs |
 | Uploads | Size limit 25 MB, type checks, PDF parsed before storage, ClamAV when configured |

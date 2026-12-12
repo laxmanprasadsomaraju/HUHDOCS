@@ -45,7 +45,7 @@ Tools act with the key's role and tenant; sending and pricing changes still go t
 Rust 373/373 · Vitest 57/57 · Playwright (Chromium) 69/69 incl. the 20-step business scenario and axe on 8 screens · collaboration server 12/12 · MCP stdio 22/22 + HTTP 6/6 + agent E2E pass · PDF pipeline 15/15 · `pnpm audit --prod` clean (Next.js 16.5.0). Total 540 automated tests. Details: `docs/TEST_EXECUTION_REPORT.md`; performance: `docs/PERFORMANCE_REPORT.md`.
 
 ## 5. Not done / blocked — read before selling or deploying
-See `docs/RELEASE_ASSESSMENT.md` (verdict and release blockers) and `docs/KNOWN_LIMITATIONS.md`. In short: Docker Compose not executed here; live providers (email APIs, Stripe, HubSpot, AI) unverified without owner accounts; most CRM/storage connectors, SSO, track changes and PDF field placement are missing; backups need rebuilding; no certifications are claimed. Owner credentials checklist: `docs/INTEGRATION_SETUP.md`.
+See `docs/RELEASE_ASSESSMENT.md` (verdict and release blockers) and `docs/KNOWN_LIMITATIONS.md`. In short: Docker Compose not executed here; live providers (email APIs, Stripe, HubSpot, AI) unverified without owner accounts; most CRM/storage connectors, SSO, track changes and PDF field placement are missing; backups need rebuilding; no certifications are claimed. Owner credentials checklist: `docs/INTEGRATIONS_SETUP.md`.
 
 ## 6. Documents
 COMPETITOR_FEATURE_MATRIX · OPEN_SOURCE_RESEARCH · LICENSE_REVIEW · DEPENDENCY_LICENSES · PRODUCT_REQUIREMENTS · ARCHITECTURE · IMPLEMENTATION_PLAN · SECURITY_THREAT_MODEL · CPQ_CALCULATIONS · FEATURE_PARITY_MATRIX · DEPLOYMENT · TEST_EXECUTION_REPORT · PERFORMANCE_REPORT · KNOWN_LIMITATIONS.

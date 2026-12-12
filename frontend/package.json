@@ -47,7 +47,7 @@
     "lucide-react": "^1.87.0",
     "mammoth": "^1.13.0",
     "next": "16.5.0",
-    "pdfjs-dist": "^5.7.284",
+    "pdfjs-dist": "^6.5.438",
     "react": "19.2.1",
     "react-dom": "19.2.1",
     "y-protocols": "^1.0.7",
@@ -58,7 +58,7 @@
     "@playwright/test": "^1.57.0",
     "@types/node": "^24.10.1",
     "@types/react": "^19.2.7",
-    "happy-dom": "^20.14.6",
+    "happy-dom": "^21.0.4",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
   }
