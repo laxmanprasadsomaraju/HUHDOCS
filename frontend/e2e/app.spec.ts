@@ -69,7 +69,7 @@ test.describe("shell UX", () => {
 
 test.describe("documents & e-signature (real browser)", () => {
   test("create from template, two sequential signers sign, PDF + verification @xb", async ({ page, browser }) => {
-    await login(page); const api = await apiOf(page);
+    test.setTimeout(180_000); await login(page); const api = await apiOf(page);
     const tpls = (await api("GET", "/templates")).body; const tpl = (tpls.items || tpls).find((t: any) => /Sales Proposal/.test(t.name));
     const doc = (await api("POST", "/documents", { template_id: tpl.id, title: "PW E2E proposal", variables: { "client.company": "PW GmbH" } })).body;
     await page.goto(`/documents/${doc.id}`); await expect(page.locator(".ProseMirror")).toContainText("Sales proposal"); // merge fields stay as tokens while editing
@@ -86,7 +86,7 @@ test.describe("documents & e-signature (real browser)", () => {
       await sp.getByRole("button", { name: "Sign document" }).click(); await expect(sp.getByText(/Thank you/)).toBeVisible({ timeout: 30_000 }); // final signature renders the signed PDF through Gotenberg
     }
     // the final signature seals the PDF (Gotenberg); allow for slower engines/CI by polling the status
-    await expect.poll(async () => (await api("GET", `/documents/${doc.id}`)).body.status, { timeout: 60_000 }).toBe("completed");
+    await expect.poll(async () => (await api("GET", `/documents/${doc.id}`)).body.status, { timeout: 120_000 }).toBe("completed");
     const v = (await api("GET", `/documents/${doc.id}/verify`)).body; expect(v.valid).toBe(true);
     const pdf = await page.request.get(`/api/v1/documents/${doc.id}/export.pdf`); expect(pdf.status()).toBe(200); expect((await pdf.body()).subarray(0, 5).toString()).toBe("%PDF-");
     await ctx.close();

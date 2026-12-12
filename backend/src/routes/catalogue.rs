@@ -6,6 +6,7 @@ use std::collections::HashMap;
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/products", get(list_products).post(create_product))
+        .route("/products/export.csv", get(export_products_csv))
         .route("/products/{id}", put(update_product).delete(archive_product))
         .route("/price-books", get(list_books).post(create_book))
         .route("/price-books/{id}/entries", get(book_entries).put(upsert_entry))
@@ -343,4 +344,16 @@ async fn quote_to_document(State(st): State<AppState>, a: Auth, Path(id): Path<U
     let doc_id = super::documents::insert_document(&st, &a, &title, "proposal", content, vars, None).await?;
     sqlx::query("UPDATE quotes SET document_id=$2 WHERE id=$1").bind(id).bind(doc_id).execute(&st.pool).await?;
     Ok((StatusCode::CREATED, Json(json!({"document_id": doc_id}))))
+}
+
+/// Catalogue CSV export (products with cost, tax and quantity rules; prices live in price books), formula-injection safe.
+async fn export_products_csv(State(st): State<AppState>, a: Auth) -> AppResult<impl axum::response::IntoResponse> {
+    a.require("read")?;
+    let rows: Vec<(String, String, String, String, String, i32, String, String, String, String, Option<String>, bool)> = sqlx::query_as("SELECT sku, name, description, category, charge_type, billing_period_months, pricing_model, unit_cost::text, tax_rate::text, min_qty::text, max_qty::text, active FROM products WHERE org_id=$1 ORDER BY sku").bind(a.org_id).fetch_all(&st.pool).await?;
+    let mut w = csv::Writer::from_writer(vec![]);
+    let safe = |c: &str| if c.starts_with(['=', '+', '-', '@', '\t', '\r']) { format!("'{c}") } else { c.to_string() };
+    w.write_record(["sku", "name", "description", "category", "charge_type", "billing_period_months", "pricing_model", "unit_cost", "tax_rate", "min_qty", "max_qty", "active"]).map_err(|e| AppError::Other(anyhow::anyhow!(e)))?;
+    for (sku, name, desc, cat, ct, bp, pm, uc, tax, minq, maxq, act) in rows { w.write_record([safe(&sku), safe(&name), safe(&desc), safe(&cat), ct, bp.to_string(), pm, uc, tax, minq, maxq.unwrap_or_default(), act.to_string()]).map_err(|e| AppError::Other(anyhow::anyhow!(e)))?; }
+    let bytes = w.into_inner().map_err(|e| AppError::Other(anyhow::anyhow!(e.to_string())))?;
+    Ok(([(axum::http::header::CONTENT_TYPE, "text/csv; charset=utf-8"), (axum::http::header::CONTENT_DISPOSITION, "attachment; filename=\"catalogue.csv\"")], bytes))
 }

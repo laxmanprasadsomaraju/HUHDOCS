@@ -169,9 +169,21 @@ function TemplateRolesModal({ doc, onClose, onApply }: { doc: any; onClose: () =
   </Modal>;
 }
 
+const THEMES = [
+  { id: "classic", name: "Classic", accent: "#1f3a2e", settings: { background: "#ffffff", font_family: "Georgia, serif", margin_mm: 25, watermark_text: "" } },
+  { id: "modern", name: "Modern", accent: "#2563eb", settings: { background: "#ffffff", font_family: "", margin_mm: 20, watermark_text: "" } },
+  { id: "warm", name: "Warm paper", accent: "#9a3412", settings: { background: "#fbf7f0", font_family: "Georgia, serif", margin_mm: 22, watermark_text: "" } },
+  { id: "compact", name: "Compact", accent: "#0f766e", settings: { background: "#ffffff", font_family: "Arial, sans-serif", margin_mm: 14, watermark_text: "" } },
+  { id: "executive", name: "Executive", accent: "#111827", settings: { background: "#f8fafc", font_family: "'Times New Roman', serif", margin_mm: 28, watermark_text: "" } },
+  { id: "draft", name: "Draft", accent: "#b91c1c", settings: { background: "#ffffff", font_family: "", margin_mm: 20, watermark_text: "DRAFT" } },
+];
+
 function PagePanel({ doc, editable, onChange, onMeta }: { doc: any; editable: boolean; onChange: (p: any) => void; onMeta: (m: any) => void }) {
   const p = doc.page_settings || {}; const set = (k: string, v: any) => onChange({ ...p, [k]: v });
-  return <div><div className="panel-title mb-8">Page setup</div>
+  return <div><div className="panel-title mb-8">Theme</div>
+    <div className="theme-gallery mb-16" data-testid="theme-gallery">{THEMES.map(t => <button key={t.id} type="button" disabled={!editable} className={`theme-swatch${p.theme === t.id ? " on" : ""}`} onClick={() => onChange({ ...p, ...t.settings, theme: t.id })} title={t.name} aria-label={`Theme ${t.name}`}>
+      <span className="theme-page" style={{ background: t.settings.background, fontFamily: t.settings.font_family }}><span className="theme-h" style={{ color: t.accent }}>Aa</span><span className="theme-l" /><span className="theme-l short" /></span><span className="tiny">{t.name}</span></button>)}</div>
+    <div className="panel-title mb-8">Page setup</div>
     <Field label="Size"><select className="select" disabled={!editable} value={p.size || "A4"} onChange={e => set("size", e.target.value)}><option>A4</option><option>Letter</option><option value="custom">Custom</option></select></Field>
     {p.size === "custom" && <div className="row"><Field label="Width (mm)"><input className="input" type="number" value={p.width_mm || 210} onChange={e => set("width_mm", +e.target.value)} /></Field><Field label="Height (mm)"><input className="input" type="number" value={p.height_mm || 297} onChange={e => set("height_mm", +e.target.value)} /></Field></div>}
     <Field label="Orientation"><select className="select" disabled={!editable} value={p.orientation || "portrait"} onChange={e => set("orientation", e.target.value)}><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></Field>

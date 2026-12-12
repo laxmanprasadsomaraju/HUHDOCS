@@ -68,7 +68,7 @@ async fn list(State(st): State<AppState>, a: Auth, Query(q): Query<HashMap<Strin
     let sort = match q.get("sort").map(|s| s.as_str()) { Some("title") => "d.title ASC", Some("created") => "d.created_at DESC", Some("status") => "d.status ASC, d.updated_at DESC", _ => "d.updated_at DESC" };
     let limit: i64 = q.get("limit").and_then(|l| l.parse().ok()).unwrap_or(50).clamp(1, 200);
     let offset: i64 = q.get("offset").and_then(|l| l.parse().ok()).unwrap_or(0).max(0);
-    let filters = format!("d.org_id=$1 AND {view_sql} AND ($2::text IS NULL OR d.status=$2) AND ($3::text IS NULL OR d.title ILIKE $3 OR d.search @@ plainto_tsquery('simple', $7)) AND ($4::text IS NULL OR $4 = ANY(d.tags)) AND ($5::uuid IS NULL OR d.folder_id=$5) AND ($6::text IS NULL OR d.kind=$6) AND ($8::uuid IS NULL OR d.owner_id=$8)");
+    let filters = format!("d.org_id=$1 AND {view_sql} AND ($2::text IS NULL OR d.status=$2) AND ($3::text IS NULL OR d.title ILIKE $3 OR d.search @@ plainto_tsquery('simple', $7)) AND ($4::text IS NULL OR $4 = ANY(d.tags)) AND ($5::uuid IS NULL OR d.folder_id=$5) AND ($6::text IS NULL OR d.kind=$6) AND ($8::uuid IS NULL OR d.owner_id=$8) AND ($9::uuid IS NULL OR d.workspace_id=$9)");
     let status = q.get("status").cloned().filter(|s| !s.is_empty());
     let term = q.get("q").cloned().filter(|s| !s.is_empty());
     let like = term.as_ref().map(|t| format!("%{t}%"));
@@ -76,12 +76,13 @@ async fn list(State(st): State<AppState>, a: Auth, Query(q): Query<HashMap<Strin
     let folder = q.get("folder_id").and_then(|f| Uuid::parse_str(f).ok());
     let kind = q.get("kind").cloned().filter(|s| !s.is_empty());
     let owner = q.get("owner").and_then(|o| if o == "me" { Some(a.user_id) } else { Uuid::parse_str(o).ok() });
-    let sql = list_sql(&format!("SELECT d.id, d.title, d.kind, d.status, d.tags, d.updated_at, d.created_at, d.expires_at, d.folder_id, u.name AS owner_name,
+    let ws = q.get("workspace_id").and_then(|w| Uuid::parse_str(w).ok());
+    let sql = list_sql(&format!("SELECT d.id, d.title, d.kind, d.status, d.tags, d.updated_at, d.created_at, d.expires_at, d.folder_id, d.workspace_id, u.name AS owner_name,
         (SELECT count(*) FROM recipients r WHERE r.document_id=d.id AND r.role='signer') AS signers,
         (SELECT count(*) FROM recipients r WHERE r.document_id=d.id AND r.status='signed') AS signed
         FROM documents d LEFT JOIN users u ON u.id=d.owner_id WHERE {filters} ORDER BY {sort} LIMIT {limit} OFFSET {offset}"));
-    let items: Value = sqlx::query_scalar(&sql).bind(a.org_id).bind(&status).bind(&like).bind(&tag).bind(folder).bind(&kind).bind(term.clone().unwrap_or_default()).bind(owner).fetch_one(&st.pool).await?;
-    let total: i64 = sqlx::query_scalar(&format!("SELECT count(*) FROM documents d WHERE {filters}")).bind(a.org_id).bind(&status).bind(&like).bind(&tag).bind(folder).bind(&kind).bind(term.unwrap_or_default()).bind(owner).fetch_one(&st.pool).await?;
+    let items: Value = sqlx::query_scalar(&sql).bind(a.org_id).bind(&status).bind(&like).bind(&tag).bind(folder).bind(&kind).bind(term.clone().unwrap_or_default()).bind(owner).bind(ws).fetch_one(&st.pool).await?;
+    let total: i64 = sqlx::query_scalar(&format!("SELECT count(*) FROM documents d WHERE {filters}")).bind(a.org_id).bind(&status).bind(&like).bind(&tag).bind(folder).bind(&kind).bind(term.unwrap_or_default()).bind(owner).bind(ws).fetch_one(&st.pool).await?;
     let counts: Value = sqlx::query_scalar("SELECT coalesce(json_object_agg(status, n), '{}'::json) FROM (SELECT status, count(*) n FROM documents WHERE org_id=$1 AND deleted_at IS NULL AND archived_at IS NULL GROUP BY status) x").bind(a.org_id).fetch_one(&st.pool).await?;
     Ok(Json(json!({"items": items, "total": total, "status_counts": counts})))
 }
@@ -111,6 +112,7 @@ async fn create(State(st): State<AppState>, a: Auth, Json(b): Json<Value>) -> Ap
     if vars.get("date").is_none() { vars["date"] = json!(chrono::Utc::now().format("%-d %B %Y").to_string()); }
     let id = insert_document(&st, &a, &title, &kind, content, vars, tpl).await?;
     if let Some(t) = tpl { super::signing_ext::inherit_template_settings(&st, a.org_id, id, t).await?; }
+    if let Some(w) = s(&b, "workspace_id") { sqlx::query("UPDATE documents SET workspace_id=(SELECT id FROM workspaces WHERE id=$3 AND org_id=$2) WHERE id=$1").bind(id).bind(a.org_id).bind(parse_uuid(&w)?).execute(&st.pool).await?; }
     if let Some(f) = s(&b, "folder_id") { sqlx::query("UPDATE documents SET folder_id=(SELECT id FROM folders WHERE id=$3 AND org_id=$2) WHERE id=$1").bind(id).bind(a.org_id).bind(parse_uuid(&f)?).execute(&st.pool).await?; }
     Ok((StatusCode::CREATED, Json(json!({"id": id}))))
 }
@@ -254,6 +256,8 @@ async fn bulk(State(st): State<AppState>, a: Auth, Json(b): Json<Value>) -> AppR
         "tag" => sqlx::query("UPDATE documents SET tags=array(SELECT DISTINCT unnest(tags || $3::text[])) WHERE org_id=$1 AND id=ANY($2)").bind(a.org_id).bind(&ids).bind(vec![req_s(&b, "tag")?.to_lowercase()]).execute(&st.pool).await?.rows_affected(),
         "move" => { let f = parse_uuid(&req_s(&b, "folder_id")?)?; let ok: Option<Uuid> = sqlx::query_scalar("SELECT id FROM folders WHERE id=$1 AND org_id=$2").bind(f).bind(a.org_id).fetch_optional(&st.pool).await?; if ok.is_none() { return Err(AppError::NotFound); }
             sqlx::query("UPDATE documents SET folder_id=$3 WHERE org_id=$1 AND id=ANY($2)").bind(a.org_id).bind(&ids).bind(f).execute(&st.pool).await?.rows_affected() }
+        "workspace" => { let w = parse_uuid(&req_s(&b, "workspace_id")?)?; let ok: Option<Uuid> = sqlx::query_scalar("SELECT id FROM workspaces WHERE id=$1 AND org_id=$2").bind(w).bind(a.org_id).fetch_optional(&st.pool).await?; if ok.is_none() { return Err(AppError::NotFound); }
+            sqlx::query("UPDATE documents SET workspace_id=$3 WHERE org_id=$1 AND id=ANY($2)").bind(a.org_id).bind(&ids).bind(w).execute(&st.pool).await?.rows_affected() }
         _ => return Err(AppError::BadRequest("unknown bulk action".into())),
     };
     audit::record_pool(&st.pool, a.org_id, None, &a.actor(), "document.bulk", json!({"action": action, "count": n})).await?;

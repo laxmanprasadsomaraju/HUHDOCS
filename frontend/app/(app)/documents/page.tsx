@@ -9,11 +9,11 @@ const STATUSES = ["draft", "awaiting_approval", "approved", "sent", "viewed", "p
 
 export default function Documents() {
   const router = useRouter(); const toast = useToast(); const fileRef = useRef<HTMLInputElement>(null);
-  const [view, setView] = useState("active"); const [status, setStatus] = useState(""); const [q, setQ] = useState(""); const [sort, setSort] = useState("updated"); const [folder, setFolder] = useState(""); const [tag, setTag] = useState(""); const [mine, setMine] = useState(false);
+  const [view, setView] = useState("active"); const [status, setStatus] = useState(""); const [q, setQ] = useState(""); const [sort, setSort] = useState("updated"); const [folder, setFolder] = useState(""); const [tag, setTag] = useState(""); const [mine, setMine] = useState(false); const [ws, setWs] = useState("");
   const [sel, setSel] = useState<string[]>([]); const [modal, setModal] = useState<string | null>(null);
-  const qs = new URLSearchParams({ view, sort, ...(status && { status }), ...(q && { q }), ...(folder && { folder_id: folder }), ...(tag && { tag }), ...(mine && { owner: "me" }) }).toString();
+  const qs = new URLSearchParams({ view, sort, ...(status && { status }), ...(q && { q }), ...(folder && { folder_id: folder }), ...(tag && { tag }), ...(mine && { owner: "me" }), ...(ws && { workspace_id: ws }) }).toString();
   const { data, loading, error, reload } = useApi<any>(`/documents?${qs}`, [qs]);
-  const { data: folders, reload: reloadFolders } = useApi<any[]>("/folders");
+  const { data: folders, reload: reloadFolders } = useApi<any[]>("/folders"); const { data: workspaces } = useApi<any[]>("/workspaces");
   const bulk = async (action: string, extra: any = {}) => { const r: any = await api("/documents/bulk", { body: { ids: sel, action, ...extra } }); toast(`${r.affected} document(s) updated`); setSel([]); reload(); };
   const upload = async (f: File) => { const fd = new FormData(); fd.append("file", f); try { const r: any = await api("/documents/upload", { body: fd }); toast(r.note || "Uploaded"); router.push(`/documents/${r.id}`); } catch (e: any) { toast(e.message, true); } };
   const items = data?.items || [];
@@ -28,6 +28,7 @@ export default function Documents() {
     <div className="toolbar">
       <div className="seg">{[["active", "Active"], ["archived", "Archived"], ["trash", "Recycle bin"]].map(([k, l]) => <button key={k} className={view === k ? "on" : ""} onClick={() => { setView(k); setSel([]); }}>{l}</button>)}</div>
       <div className="row" style={{ position: "relative" }}><Search size={14} style={{ position: "absolute", left: 9, color: "var(--faint)" }} /><input className="input" style={{ width: 240, paddingLeft: 28 }} placeholder="Search title and content" value={q} onChange={e => setQ(e.target.value)} /></div>
+      {(workspaces || []).length > 1 && <select className="select" style={{ width: 150 }} value={ws} onChange={e => setWs(e.target.value)} aria-label="Workspace"><option value="">All workspaces</option>{(workspaces || []).map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</select>}
       <select className="select" style={{ width: 150 }} value={folder} onChange={e => setFolder(e.target.value)} aria-label="Folder"><option value="">All folders</option>{(folders || []).map(f => <option key={f.id} value={f.id}>{f.name} ({f.documents})</option>)}</select>
       <input className="input" style={{ width: 120 }} placeholder="Tag" value={tag} onChange={e => setTag(e.target.value.toLowerCase())} />
       <label className="check small"><input type="checkbox" checked={mine} onChange={e => setMine(e.target.checked)} /> Owned by me</label>
@@ -37,6 +38,7 @@ export default function Documents() {
     <div className="toolbar"><button className={`chip ${status === "" ? "on" : ""}`} onClick={() => setStatus("")}>All</button>{STATUSES.map(s => <button key={s} className={`chip ${status === s ? "on" : ""}`} onClick={() => setStatus(s)}>{s.replace(/_/g, " ")} <span className="n">{data?.status_counts?.[s] || 0}</span></button>)}</div>
     {sel.length > 0 && <div className="toolbar panel" style={{ padding: 8 }}><strong className="small">{sel.length} selected</strong>
       {view === "trash" ? <button className="btn sm" onClick={() => bulk("restore")}><RotateCcw /> Restore</button> : <><button className="btn sm" onClick={() => bulk("archive")}><Archive /> Archive</button><button className="btn sm" onClick={() => setModal("tag")}><Tag /> Tag</button>
+        {(workspaces || []).length > 1 && <select className="select" style={{ width: 170, height: 26 }} aria-label="Move to workspace" onChange={e => e.target.value && bulk("workspace", { workspace_id: e.target.value })} defaultValue=""><option value="">Move to workspace…</option>{(workspaces || []).map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</select>}
         <select className="select" style={{ width: 160, height: 26 }} onChange={e => e.target.value && bulk("move", { folder_id: e.target.value })} defaultValue=""><option value="">Move to folder…</option>{(folders || []).map(f => <option key={f.id} value={f.id}>{f.name}</option>)}</select>
         <button className="btn sm" onClick={() => downloadSigned(sel)}><Download /> Download signed PDFs</button>
         <button className="btn sm danger" onClick={() => bulk("trash")}><Trash2 /> Move to recycle bin</button></>}</div>}

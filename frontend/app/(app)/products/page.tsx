@@ -9,7 +9,7 @@ export default function Products() {
   const { data, loading, reload } = useApi<any[]>(`/products?q=${encodeURIComponent(q)}`, [q]);
   const { data: books, reload: reloadBooks } = useApi<any[]>("/price-books");
   return <div className="page">
-    <PageHead title="Product Catalogue" sub="Products, services and price books feed the quote engine. Prices are never entered on quotes." actions={<><input className="input" style={{ width: 200 }} placeholder="Search SKU or name" value={q} onChange={e => setQ(e.target.value)} /><button className="btn" onClick={() => setModal("book")}><BookOpen /> New price book</button><button className="btn primary" onClick={() => setModal("product")}><Plus /> New product</button></>} />
+    <PageHead title="Product Catalogue" sub="Products, services and price books feed the quote engine. Prices are never entered on quotes." actions={<><input className="input" style={{ width: 200 }} placeholder="Search SKU or name" value={q} onChange={e => setQ(e.target.value)} /><a className="btn" href="/api/v1/products/export.csv">Export CSV</a><button className="btn" onClick={() => setModal("book")}><BookOpen /> New price book</button><button className="btn primary" onClick={() => setModal("product")}><Plus /> New product</button></>} />
     <div className="split">
       {loading ? <Loading /> : (data || []).length === 0 ? <div className="panel"><Empty title="No products yet" /></div> :
         <div className="table-wrap"><table className="t"><thead><tr><th>SKU</th><th>Product</th><th>Category</th><th>Charge</th><th>Model</th><th className="r">List price</th><th className="r">Unit cost</th><th className="r">Tax</th></tr></thead>
