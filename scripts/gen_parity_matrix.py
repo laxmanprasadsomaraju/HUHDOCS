@@ -70,6 +70,49 @@ STATUS = {
  "Bulk PDF download (UI)": ("Missing", ""), "Single PDF / DOCX download (UI)": ("Tested", "editor e2e"),
  "Audit trail CSV (UI)": ("Partial", "via GDPR export"), "Catalogue CSV export": ("Partial", "report export"), "Document analytics CSV": ("Tested", ""),
 }
+
+# Phase 3 (2026-12-06 … 2026-12-12) — each entry names the test or evidence folder that backs it.
+STATUS.update({
+ "Page settings and themes": ("Tested", "size/orientation/margins/background/font/watermark verified in PDF; 6-theme gallery in the page panel"),
+ "DOCX / PDF import": ("Tested", "PDF upload + field editor (evidence/21-pdf-fields); DOCX import keeps Word tracked changes, comments, header/footer incl. PAGE/NUMPAGES (tests/docx-import.test.ts)"),
+ "AI-generated content in editor": ("Tested", "self-hosted model gateway; grounded/citation guardrails (tests/ai_grounded.rs); live 0.5B model run in evidence/26-ai"),
+ "Template roles": ("Tested", "template roles → recipients on create (tests/signing_ext.rs, e2e template roles)"),
+ "Template-level settings inheritance": ("Tested", "reminders/expiry/signing order/auth inherited (tests/signing_ext.rs)"),
+ "In-person signing": ("Tested", "host-initiated 30-min session (tests/signing_ext.rs, e2e phase3-integrations-signing)"),
+ "Identity verification: SMS and email OTP": ("Mock-only", "email OTP tested; SMS OTP via Twilio adapter tested against capture transport; live Twilio unverified"),
+ "Identity verification: ID check": ("Mock-only", "Stripe Identity adapter contract-tested; needs owner Stripe account"),
+ "Bulk send": ("Tested", "/documents/bulk + bulk send (api_core)"),
+ "CPQ (rules, bundles, guided selling)": ("Tested", "bundles/dependencies/thresholds + guided selling rules and validated AI mapping (tests/ai_grounded.rs, GuidedSelling UI)"),
+ "Payment tracking and reminders": ("Tested", "payment reminder emails (tests/signing_ext.rs)"),
+ "Accounting integrations": ("Mock-only", "QuickBooks + Xero draft invoices, contract-tested (tests/integrations.rs); live unverified"),
+ "External (CRM/HR) automations": ("Mock-only", "workflow actions call CRM/HR adapters; contract-tested only"),
+ "Inline comments and @mentions": ("Verified end to end", "range-anchored comments + @mentions (e2e track-changes)"),
+ "Suggest edits (track changes)": ("Verified end to end", "suggesting mode, accept/reject, redline PDF, send blocked while pending (vitest track.test.ts, tests/api_phase3.rs, e2e track-changes)"),
+ "Edit in Microsoft Word": ("Partial", "DOCX round trip incl. tracked changes/comments import; no Word add-in"),
+ "CRMs": ("Mock-only", "HubSpot, Salesforce, Pipedrive, Zoho: OAuth+PKCE, paged pull, push — contract-tested; live unverified"),
+ "Storage": ("Mock-only", "Google Drive, OneDrive, SharePoint, Dropbox signed-PDF export — contract-tested; live unverified"),
+ "Communication and productivity": ("Mock-only", "Slack (signed events), Teams webhooks — contract-tested; live unverified"),
+ "HR systems": ("Mock-only", "BambooHR employee import — contract-tested; live unverified"),
+ "AI assistants (MCP)": ("Tested", "MCP 0.3.0 (grounded ask, guided quote, integrations, reassignment, audit trail tools)"),
+ "Other": ("Tested", "integrations, SSO, signing-extras and AI endpoints in OpenAPI + integration tests"),
+ "SSO (SAML 2.0)": ("Tested", "OIDC (PKCE, nonce, JWKS) + SAML 2.0 signed assertions via xmlsec, JIT, enforcement (tests/sso.rs, e2e sso)"),
+ "Team workspaces": ("Tested", "workspace filter, create-in-workspace, bulk move, cross-tenant refusal (tests/phase3_misc.rs)"),
+ "AI Assistant": ("Tested", "grounded Q&A with enforced citations + extractive fallback (tests/ai_grounded.rs); live small-model evidence/26-ai"),
+ "AI Search with CSV export": ("Tested", "BM25 passage search + CSV export (tests/ai_grounded.rs)"),
+ "MCP connectors (Claude/ChatGPT)": ("Tested", "MCP 0.3.0 stdio + HTTP"),
+ "Bulk PDF download (UI)": ("Tested", "signed ZIP with manifest (tests/signing_ext.rs)"),
+ "Audit trail CSV (UI)": ("Tested", "per-document audit CSV, formula-injection safe (tests/signing_ext.rs)"),
+ "Catalogue CSV export": ("Tested", "/products/export.csv, formula-injection safe (tests/phase3_misc.rs)"),
+ "Form responses CSV": ("Tested", "report CSV export (api_phase2)"),
+})
+OURS_P3 = [
+ ("PDF", "Field placement on uploaded PDFs (CropBox/rotation aware, flattening)", "Verified end to end", "evidence/21-pdf-fields"),
+ ("Signing", "Delegation and sender reassignment with audit", "Tested", "tests/signing_ext.rs"),
+ ("Operations", "Encrypted backups (GPG AES-256) + restore + DR drill with audit-chain and signed-PDF hash checks", "Verified end to end", "evidence/27-backup-dr"),
+ ("Security", "Tenant security policy: IP allow-list, require MFA, session length", "Tested", "tests/sso.rs"),
+ ("UX", "Mobile navigation drawer; Firefox/WebKit/mobile Playwright projects", "Tested", "evidence/test-runs/playwright-xb-*"),
+]
+
 OURS = [
  ("Editor", "Find & replace, outline, word count, zoom", "Tested", "editor.spec.ts"),
  ("Editor", "Cover pages, section breaks with landscape pages", "Verified end to end", "Gotenberg pipeline check"),
@@ -89,7 +132,7 @@ for i, f in enumerate(features, 1):
     st, ev = STATUS.get(f[1], ("Missing", "not assessed"))
     counts[st] = counts.get(st, 0) + 1
     out.append(f"| {i} | {f[0]} | {f[1]} | {st} | {ev} |")
-out += ["", "## Wigmore additions", "", "| Area | Capability | Status | Evidence |", "|---|---|---|---|"] + [f"| {a} | {b} | {c} | {d} |" for a, b, c, d in OURS]
+out += ["", "## Wigmore additions", "", "| Area | Capability | Status | Evidence |", "|---|---|---|---|"] + [f"| {a} | {b} | {c} | {d} |" for a, b, c, d in OURS + OURS_P3]
 out += ["", "## Summary", "", "| Status | PandaDoc rows |", "|---|---|"] + [f"| {k} | {v} |" for k, v in sorted(counts.items(), key=lambda x: -x[1])] + [f"| **Total** | {sum(counts.values())} |"]
 (ROOT / "docs/FEATURE_PARITY_MATRIX.md").write_text("\n".join(out) + "\n")
 print(counts, sum(counts.values()))

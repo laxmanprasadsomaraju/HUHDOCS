@@ -12,49 +12,49 @@ Statuses: **Missing** · **Partial** · **Implemented** (no dedicated automated 
 | 4 | Editor | Conditional content / Smart content | Tested | conditional node; renderer unit tests |
 | 5 | Editor | Content library | Verified end to end | approved library clause inserted in e2e/business-scenario.spec.ts |
 | 6 | Editor | Headers and footers | Verified end to end | Gotenberg PDF: header on later pages, 'Page N of M' (scripts/pdf_pipeline_check.py) |
-| 7 | Editor | Page settings and themes | Partial | size/orientation/margins/background/font/watermark verified in PDF; no theme gallery |
-| 8 | Editor | DOCX / PDF import | Partial | PDF upload tested; DOCX import via mammoth implemented (no tracked changes/comments/headers) |
-| 9 | Editor | AI-generated content in editor | Implemented | AI gateway; NOT verified with a real hosted model (no credentials) |
+| 7 | Editor | Page settings and themes | Tested | size/orientation/margins/background/font/watermark verified in PDF; 6-theme gallery in the page panel |
+| 8 | Editor | DOCX / PDF import | Tested | PDF upload + field editor (evidence/21-pdf-fields); DOCX import keeps Word tracked changes, comments, header/footer incl. PAGE/NUMPAGES (tests/docx-import.test.ts) |
+| 9 | Editor | AI-generated content in editor | Tested | self-hosted model gateway; grounded/citation guardrails (tests/ai_grounded.rs); live 0.5B model run in evidence/26-ai |
 | 10 | Editor | Content locking | Verified end to end | non-draft documents read-only in REST and live collaboration (collab.spec.ts) |
 | 11 | Templates | Templates | Tested | api tests |
-| 12 | Templates | Template roles | Partial | recipient roles on fields; no template role mapping UI |
-| 13 | Templates | Template-level settings inheritance | Missing |  |
+| 12 | Templates | Template roles | Tested | template roles → recipients on create (tests/signing_ext.rs, e2e template roles) |
+| 13 | Templates | Template-level settings inheritance | Tested | reminders/expiry/signing order/auth inherited (tests/signing_ext.rs) |
 | 14 | Templates | Folders and tags | Tested | api_core |
 | 15 | eSignature | Signing order | Verified end to end | sequential two-signer Playwright test |
 | 16 | eSignature | Roles / recipients | Tested | api_signing |
-| 17 | eSignature | In-person signing | Missing |  |
+| 17 | eSignature | In-person signing | Tested | host-initiated 30-min session (tests/signing_ext.rs, e2e phase3-integrations-signing) |
 | 18 | eSignature | Identity verification: passcode | Tested | access code (api_signing) |
-| 19 | eSignature | Identity verification: SMS and email OTP | Partial | email OTP tested; SMS needs a provider account |
+| 19 | eSignature | Identity verification: SMS and email OTP | Mock-only | email OTP tested; SMS OTP via Twilio adapter tested against capture transport; live Twilio unverified |
 | 20 | eSignature | Identity verification: KBA | Blocked by external dependency | KBA provider required |
-| 21 | eSignature | Identity verification: ID check | Blocked by external dependency | ID-verification provider required |
+| 21 | eSignature | Identity verification: ID check | Mock-only | Stripe Identity adapter contract-tested; needs owner Stripe account |
 | 22 | eSignature | Auto reminders | Tested | api_signing |
 | 23 | eSignature | Auto expiration | Tested | expires_at enforced |
 | 24 | eSignature | Signature certificate | Verified end to end | certificate page + API (e2e/business-scenario.spec.ts) |
 | 25 | eSignature | Signature levels | Partial | standard e-signature only; QES refused without QTSP; no AES/QES claim |
 | 26 | eSignature | QES / eIDAS via partners | Blocked by external dependency | needs a QTSP contract |
-| 27 | eSignature | Bulk send | Implemented | /documents/bulk |
+| 27 | eSignature | Bulk send | Tested | /documents/bulk + bulk send (api_core) |
 | 28 | eSignature | Email white-labelling | Implemented | organisation branding in every email; sender via MAIL_FROM |
 | 29 | Quotes/CPQ | Product catalogue | Tested | api_commerce |
 | 30 | Quotes/CPQ | Quote builder | Tested | CPQ engine cpq-1.1.0, 130 golden scenarios |
 | 31 | Quotes/CPQ | Optional items | Verified end to end | recipient toggles optional lines; backend recalculation (quote-selection.spec.ts) |
 | 32 | Quotes/CPQ | Discounts and taxes | Tested | golden dataset with independent Python decimal oracle |
 | 33 | Quotes/CPQ | Currencies | Tested | golden |
-| 34 | Quotes/CPQ | CPQ (rules, bundles, guided selling) | Partial | bundles, dependencies, min/max, thresholds, margin policy tested; no guided-selling wizard |
+| 34 | Quotes/CPQ | CPQ (rules, bundles, guided selling) | Tested | bundles/dependencies/thresholds + guided selling rules and validated AI mapping (tests/ai_grounded.rs, GuidedSelling UI) |
 | 35 | Payments | Payment gateways | Blocked by external dependency | Stripe adapter needs owner keys; sandbox provider verified (explicitly simulated) |
 | 36 | Payments | Payment options | Partial | deposit / instalments from CPQ; card capture only via Stripe |
-| 37 | Payments | Payment tracking and reminders | Partial | payments list + reports; no payment reminder emails |
-| 38 | Payments | Accounting integrations | Missing |  |
+| 37 | Payments | Payment tracking and reminders | Tested | payment reminder emails (tests/signing_ext.rs) |
+| 38 | Payments | Accounting integrations | Mock-only | QuickBooks + Xero draft invoices, contract-tested (tests/integrations.rs); live unverified |
 | 39 | Forms | PandaDoc Forms (web forms) | Verified end to end | public form Playwright test |
-| 40 | Forms | Form responses CSV | Implemented | report export |
+| 40 | Forms | Form responses CSV | Tested | report CSV export (api_phase2) |
 | 41 | Workflow | Approval workflows | Verified end to end | document, quote and changed-terms approvals (e2e/business-scenario.spec.ts) |
 | 42 | Workflow | PandaDoc Automations | Tested | React Flow designer; executor branches/delays/retries/cancel (api_phase2) |
-| 43 | Workflow | External (CRM/HR) automations | Partial | webhooks tested; CRM actions blocked without credentials |
+| 43 | Workflow | External (CRM/HR) automations | Mock-only | workflow actions call CRM/HR adapters; contract-tested only |
 | 44 | Workflow | Workflow automation (Enterprise) | Partial | versioning, test mode, cancellation, per-step logs |
-| 45 | Collaboration | Inline comments and @mentions | Partial | comments with @mentions tested; not anchored to live ranges |
-| 46 | Collaboration | Suggest edits (track changes) | Missing | not implemented |
+| 45 | Collaboration | Inline comments and @mentions | Verified end to end | range-anchored comments + @mentions (e2e track-changes) |
+| 46 | Collaboration | Suggest edits (track changes) | Verified end to end | suggesting mode, accept/reject, redline PDF, send blocked while pending (vitest track.test.ts, tests/api_phase3.rs, e2e track-changes) |
 | 47 | Collaboration | Version history | Tested | versions, diff, restore; restore re-seeds live collaboration |
 | 48 | Collaboration | Real-time co-editing | Verified end to end | Hocuspocus/Yjs; two browser sessions + live server tests |
-| 49 | Collaboration | Edit in Microsoft Word | Partial | DOCX export/import round trip; no Word add-in |
+| 49 | Collaboration | Edit in Microsoft Word | Partial | DOCX round trip incl. tracked changes/comments import; no Word add-in |
 | 50 | Rooms | PandaDoc Rooms (deal rooms) | Verified end to end | deal room Playwright test |
 | 51 | Notarization | Remote online notarization (RON) | Missing | out of scope |
 | 52 | Analytics | Recipient document analytics | Tested | activity dataset |
@@ -62,12 +62,12 @@ Statuses: **Missing** · **Partial** · **Implemented** (no dedicated automated 
 | 54 | Analytics | Data analytics CSV export | Tested | CSV + XLSX export |
 | 55 | Analytics | Document data reports | Tested | nested AND/OR filters + calculated fields vs independent SQL (api_phase2) |
 | 56 | Analytics | Audit trail (UI) | Verified end to end | hash-chained audit log; chain verified in the business scenario |
-| 57 | Integrations | CRMs | Partial | HubSpot adapter implemented, unverified; Salesforce/Pipedrive/Zoho missing |
-| 58 | Integrations | Storage | Missing | Drive/OneDrive/SharePoint/Dropbox adapters not built |
-| 59 | Integrations | Communication and productivity | Partial | Slack webhook notifications only (unverified); Teams missing |
+| 57 | Integrations | CRMs | Mock-only | HubSpot, Salesforce, Pipedrive, Zoho: OAuth+PKCE, paged pull, push — contract-tested; live unverified |
+| 58 | Integrations | Storage | Mock-only | Google Drive, OneDrive, SharePoint, Dropbox signed-PDF export — contract-tested; live unverified |
+| 59 | Integrations | Communication and productivity | Mock-only | Slack (signed events), Teams webhooks — contract-tested; live unverified |
 | 60 | Integrations | Integration platforms | Tested | signed outbound + incoming webhooks |
-| 61 | Integrations | HR systems | Missing |  |
-| 62 | Integrations | AI assistants (MCP) | Tested | MCP 0.2.0 stdio + HTTP transport, 65 tools |
+| 61 | Integrations | HR systems | Mock-only | BambooHR employee import — contract-tested; live unverified |
+| 62 | Integrations | AI assistants (MCP) | Tested | MCP 0.3.0 (grounded ask, guided quote, integrations, reassignment, audit trail tools) |
 | 63 | API | Documents | Tested | REST + OpenAPI |
 | 64 | API | Document components | Tested |  |
 | 65 | API | Templates | Tested | api tests |
@@ -79,24 +79,24 @@ Statuses: **Missing** · **Partial** · **Implemented** (no dedicated automated 
 | 71 | API | Members, users, workspaces | Tested |  |
 | 72 | API | Sessions / document links | Tested |  |
 | 73 | API | Webhooks | Tested | HMAC-signed, retries |
-| 74 | API | Other | Partial |  |
+| 74 | API | Other | Tested | integrations, SSO, signing-extras and AI endpoints in OpenAPI + integration tests |
 | 75 | API | Rate limits | Tested |  |
-| 76 | Admin/security | SSO (SAML 2.0) | Missing |  |
-| 77 | Admin/security | Team workspaces | Partial | data model; no switcher UI |
+| 76 | Admin/security | SSO (SAML 2.0) | Tested | OIDC (PKCE, nonce, JWKS) + SAML 2.0 signed assertions via xmlsec, JIT, enforcement (tests/sso.rs, e2e sso) |
+| 77 | Admin/security | Team workspaces | Tested | workspace filter, create-in-workspace, bulk move, cross-tenant refusal (tests/phase3_misc.rs) |
 | 78 | Admin/security | Roles and permissions | Tested | 5 roles + grants + API key scopes |
 | 79 | Admin/security | Two-factor authentication | Tested | TOTP |
 | 80 | Admin/security | Data residency (US or EU) | Partial | region attribute; single region |
 | 81 | Admin/security | Compliance claims (as stated by PandaDoc) | Missing | Wigmore makes no certification claims |
 | 82 | Admin/security | Archive and restore | Tested |  |
-| 83 | AI | AI Assistant | Implemented | unverified with a real model |
+| 83 | AI | AI Assistant | Tested | grounded Q&A with enforced citations + extractive fallback (tests/ai_grounded.rs); live small-model evidence/26-ai |
 | 84 | AI | AI data extraction | Tested | extraction with source excerpts + human confirmation |
 | 85 | AI | AI renewal alerts / expiration alerts | Tested |  |
-| 86 | AI | AI Search with CSV export | Partial | full-text search + CSV; no AI search |
-| 87 | AI | MCP connectors (Claude/ChatGPT) | Tested | MCP 0.2.0 |
-| 88 | Migration/export | Bulk PDF download (UI) | Missing |  |
+| 86 | AI | AI Search with CSV export | Tested | BM25 passage search + CSV export (tests/ai_grounded.rs) |
+| 87 | AI | MCP connectors (Claude/ChatGPT) | Tested | MCP 0.3.0 stdio + HTTP |
+| 88 | Migration/export | Bulk PDF download (UI) | Tested | signed ZIP with manifest (tests/signing_ext.rs) |
 | 89 | Migration/export | Single PDF / DOCX download (UI) | Tested | editor e2e |
-| 90 | Migration/export | Audit trail CSV (UI) | Partial | via GDPR export |
-| 91 | Migration/export | Catalogue CSV export | Partial | report export |
+| 90 | Migration/export | Audit trail CSV (UI) | Tested | per-document audit CSV, formula-injection safe (tests/signing_ext.rs) |
+| 91 | Migration/export | Catalogue CSV export | Tested | /products/export.csv, formula-injection safe (tests/phase3_misc.rs) |
 | 92 | Migration/export | Document analytics CSV | Tested |  |
 
 ## Wigmore additions
@@ -112,15 +112,21 @@ Statuses: **Missing** · **Partial** · **Implemented** (no dedicated automated 
 | Platform | Owner unit economics (measured/allocated/estimated) | Tested | platform.rs unit tests |
 | Migration | PandaDoc migration centre (preview, mapping, dedupe, resume, history, signed-PDF archive) | Tested | api_phase2 with fixtures |
 | Collaboration | Permission re-check on open WebSockets | Verified end to end | collab-server integration tests |
+| PDF | Field placement on uploaded PDFs (CropBox/rotation aware, flattening) | Verified end to end | evidence/21-pdf-fields |
+| Signing | Delegation and sender reassignment with audit | Tested | tests/signing_ext.rs |
+| Operations | Encrypted backups (GPG AES-256) + restore + DR drill with audit-chain and signed-PDF hash checks | Verified end to end | evidence/27-backup-dr |
+| Security | Tenant security policy: IP allow-list, require MFA, session length | Tested | tests/sso.rs |
+| UX | Mobile navigation drawer; Firefox/WebKit/mobile Playwright projects | Tested | evidence/test-runs/playwright-xb-* |
 
 ## Summary
 
 | Status | PandaDoc rows |
 |---|---|
-| Tested | 40 |
-| Partial | 20 |
-| Verified end to end | 13 |
-| Missing | 10 |
-| Implemented | 5 |
-| Blocked by external dependency | 4 |
+| Tested | 58 |
+| Verified end to end | 15 |
+| Mock-only | 8 |
+| Partial | 5 |
+| Blocked by external dependency | 3 |
+| Missing | 2 |
+| Implemented | 1 |
 | **Total** | 92 |

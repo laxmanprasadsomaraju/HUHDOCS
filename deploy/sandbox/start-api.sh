@@ -13,6 +13,6 @@ fi
 # Self-hosted model (deploy/sandbox/start-llm.sh) when it is running
 curl -sf -m 2 localhost:8090/health >/dev/null && export AI_SELF_HOSTED_URL=http://127.0.0.1:8090/v1 AI_SELF_HOSTED_MODEL=qwen2.5-0.5b-instruct
 for p in $(pgrep -f "^/workspace/cache/wigmore-api-bin serve"); do kill $p; done; for i in 1 2 3 4 5 6 7 8 9 10; do pgrep -f "^/workspace/cache/wigmore-api-bin serve" >/dev/null || break; sleep 0.5; done
-cp /workspace/cache/wt/debug/wigmore-api /workspace/cache/wigmore-api-bin
+cp ${CARGO_TARGET_DIR:-/tmp/wt}/debug/wigmore-api /workspace/cache/wigmore-api-bin
 cd /workspace/work/wigmore-doc/backend
 setsid -f sh -c "exec /workspace/cache/wigmore-api-bin serve > /tmp/api.log 2>&1 < /dev/null"

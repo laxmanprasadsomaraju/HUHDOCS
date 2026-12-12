@@ -1,3 +1,3 @@
 #!/bin/bash
-export PATH=$HOME/.cargo/bin:$PATH CARGO_TARGET_DIR=/workspace/cache/wt CARGO_PROFILE_DEV_DEBUG=0
-cd /workspace/work/wigmore-doc/backend && cargo build -j2 > /tmp/build.log 2>&1; echo "EXIT $?" >> /tmp/build.log
+bash /workspace/work/wigmore-doc/deploy/sandbox/ct.sh build build -j2
+cp /tmp/build.log /tmp/build.log 2>/dev/null; tail -1 /tmp/build.log

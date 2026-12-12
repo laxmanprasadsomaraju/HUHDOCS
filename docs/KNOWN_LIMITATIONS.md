@@ -16,7 +16,7 @@ Listed so nobody mistakes this build for more than it is. Each item says what is
 ## Built, not verified against the real service
 | Item | Why | What verifies it |
 |---|---|---|
-| HubSpot, Stripe, Postmark, SendGrid, Slack | no provider accounts were available | owner credentials, see INTEGRATION_SETUP.md |
+| HubSpot, Stripe, Postmark, SendGrid, Slack | no provider accounts were available | owner credentials, see INTEGRATIONS_SETUP.md |
 | Hosted AI models (OpenAI-compatible / Anthropic) | no API key | an AI key; the deterministic local provider is tested |
 | Docker Compose stack | Docker layers cannot be unpacked in the build sandbox | `docker compose up` + `scripts/validate-compose.sh` on a real host |
 | S3/MinIO storage, ClamAV | not run live here (S3 signing verified against AWS's published vector; ClamAV protocol against a fake clamd) | `scripts/validate-compose.sh` |
