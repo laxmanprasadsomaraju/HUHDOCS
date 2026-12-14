@@ -1,0 +1,29 @@
+{
+  "name": "wigmore-doc-website",
+  "version": "0.1.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "scripts": {
+    "sync-pricing": "node scripts/sync-pricing.mjs",
+    "predev": "node scripts/sync-pricing.mjs",
+    "dev": "next dev -p 4100",
+    "prebuild": "node scripts/sync-pricing.mjs",
+    "build": "next build",
+    "typecheck": "tsc --noEmit",
+    "serve": "node scripts/serve.mjs 4100 out",
+    "e2e": "playwright test --workers=1",
+    "screens": "playwright test --config=playwright.screens.config.ts --workers=1"
+  },
+  "dependencies": {
+    "next": "16.5.0",
+    "react": "19.2.1",
+    "react-dom": "19.2.1"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.2",
+    "@types/node": "24.19.4",
+    "@types/react": "19.3.3",
+    "typescript": "5.9.3"
+  }
+}

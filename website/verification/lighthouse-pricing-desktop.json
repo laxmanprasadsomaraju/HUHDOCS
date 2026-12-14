@@ -1,0 +1,19 @@
+{
+  "url": "http://127.0.0.1:4100/pricing/",
+  "fetchTime": "2026-12-14T15:58:30.586Z",
+  "lighthouseVersion": "13.8.0",
+  "formFactor": "desktop",
+  "scores": {
+    "performance": 93,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100
+  },
+  "metrics": {
+    "first-contentful-paint": "0.3\u00a0s",
+    "largest-contentful-paint": "0.3\u00a0s",
+    "total-blocking-time": "210\u00a0ms",
+    "cumulative-layout-shift": "0",
+    "speed-index": "0.5\u00a0s"
+  }
+}
