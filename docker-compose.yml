@@ -1,4 +1,6 @@
-# Wigmore Doc — single-host stack (development / evaluation).
+# Wigmore Doc — single-host stack (DEVELOPMENT / evaluation only; production: deploy/production/).
+# MinIO images: MinIO stopped publishing free community images in 2025; the dev stack keeps the last
+# public tag via :latest for local use only. Production uses an external S3-compatible service.
 #   cp .env.example .env    # then set the secrets marked CHANGE_ME (incl. COLLAB_SECRET)
 #   docker compose up --build
 #   web http://localhost:3000 · api http://localhost:8080 · mail UI http://localhost:8025 · MinIO console http://localhost:9001
@@ -25,14 +27,11 @@ x-api-env: &api-env
 
 services:
   postgres:
-    image: postgres:17-alpine
+    image: postgres:17.12-alpine3.24
     environment: { POSTGRES_USER: wigmore, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-wigmore}", POSTGRES_DB: wigmore }
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck: { test: ["CMD-SHELL", "pg_isready -U wigmore"], interval: 5s, retries: 20 }
     restart: unless-stopped
-  valkey:
-    image: valkey/valkey:8-alpine
-    profiles: ["valkey"]   # optional: jobs use the PostgreSQL SKIP LOCKED queue in this build
   minio:
     image: minio/minio:latest
     command: server /data --console-address ":9001"
@@ -50,11 +49,11 @@ services:
     command: ["gotenberg", "--chromium-disable-javascript=true", "--chromium-allow-list=file:///tmp/.*", "--chromium-auto-start=true", "--chromium-start-timeout=60s", "--api-timeout=90s"]
     restart: unless-stopped
   clamav:
-    image: clamav/clamav:stable
+    image: clamav/clamav:1.5-debian
     healthcheck: { test: ["CMD", "clamdcheck.sh"], interval: 30s, retries: 20, start_period: 180s }
     restart: unless-stopped
   mailpit:
-    image: axllent/mailpit:latest
+    image: axllent/mailpit:v1.35.1
     ports: ["8025:8025"]
     restart: unless-stopped
   api:

@@ -47,7 +47,7 @@ async fn get_sso(State(st): State<AppState>, a: Auth) -> AppResult<Json<Value>> 
 
 async fn discovery(issuer: &str) -> AppResult<Value> {
     let url = cx::provider_url(&format!("{}/.well-known/openid-configuration", issuer.trim_end_matches('/')));
-    let r = cx::send(|| reqwest::Client::new().get(&url), 2).await.map_err(|e| AppError::BadRequest(format!("OIDC discovery failed: {e}")))?;
+    let r = { let cl = sso_client(&url).await.map_err(AppError::BadRequest)?; cx::send(|| cl.get(&url), 2).await }.map_err(|e| AppError::BadRequest(format!("OIDC discovery failed: {e}")))?;
     if r.status != 200 { return Err(AppError::BadRequest(format!("OIDC discovery returned HTTP {}", r.status))); }
     let iss = r.body["issuer"].as_str().unwrap_or("");
     // the mock rewrites hosts, so compare the issuer the IdP reports with the configured one or its mock alias
@@ -67,6 +67,7 @@ fn saml_sp(st: &AppState, org: Uuid, metadata: &str) -> AppResult<samael::servic
 
 async fn put_sso(State(st): State<AppState>, a: Auth, Json(b): Json<Value>) -> AppResult<Json<Value>> {
     a.require("settings")?;
+    super::check_feature(&st.pool, a.org_id, "sso").await?;
     let protocol = req_s(&b, "protocol")?;
     let domains: Vec<String> = b["domains"].as_array().map(|x| x.iter().filter_map(|d| d.as_str().map(|s| s.trim().to_lowercase())).collect()).unwrap_or_default();
     if domains.is_empty() || domains.len() > 20 || !domains.iter().all(|d| valid_domain(d)) { return Err(AppError::BadRequest("provide 1–20 valid email domains (e.g. acme.com)".into())); }
@@ -180,7 +181,7 @@ async fn oidc_callback(State(st): State<AppState>, headers: HeaderMap, Query(q):
     let secret = super::integrations::decrypt(&st, &senc).unwrap_or_default();
     let form = [("grant_type", "authorization_code".to_string()), ("code", q.code.unwrap_or_default()), ("redirect_uri", oidc_redirect(&st)), ("client_id", client_id.clone()), ("client_secret", secret), ("code_verifier", super::integrations::decrypt(&st, &venc.unwrap_or_default()).unwrap_or_default())];
     let turl = cx::provider_url(disco["token_endpoint"].as_str().unwrap());
-    let r = cx::send(|| reqwest::Client::new().post(&turl).form(&form), 2).await.map_err(AppError::BadRequest)?;
+    let r = { let cl = sso_client(&turl).await.map_err(AppError::BadRequest)?; cx::send(|| cl.post(&turl).form(&form), 2).await }.map_err(AppError::BadRequest)?;
     let Some(idt) = r.body["id_token"].as_str().filter(|_| r.status == 200) else { audit::record_pool(&st.pool, org, None, "sso", "sso.login_failed", json!({"reason": "token exchange", "status": r.status})).await?; return Ok(fail(&st, "token_exchange_failed")) };
     let claims = match verify_id_token(idt, &disco, &issuer, &client_id).await { Ok(c) => c, Err(e) => { audit::record_pool(&st.pool, org, None, "sso", "sso.login_failed", json!({"reason": e})).await?; return Ok(fail(&st, "id_token_invalid")) } };
     if claims.nonce.as_deref() != nonce.as_deref() { audit::record_pool(&st.pool, org, None, "sso", "sso.login_failed", json!({"reason": "nonce mismatch"})).await?; return Ok(fail(&st, "id_token_invalid")); }
@@ -195,7 +196,7 @@ pub async fn verify_id_token(token: &str, disco: &Value, issuer: &str, client_id
     let h = decode_header(token).map_err(|e| format!("header: {e}"))?;
     if !matches!(h.alg, Algorithm::RS256 | Algorithm::RS384 | Algorithm::RS512 | Algorithm::ES256 | Algorithm::PS256) { return Err(format!("algorithm {:?} not allowed", h.alg)); }
     let jurl = cx::provider_url(disco["jwks_uri"].as_str().ok_or("no jwks_uri")?);
-    let r = cx::send(|| reqwest::Client::new().get(&jurl), 2).await?;
+    let r = { let cl = sso_client(&jurl).await?; cx::send(|| cl.get(&jurl), 2).await }?;
     let set: JwkSet = serde_json::from_value(r.body).map_err(|e| format!("jwks: {e}"))?;
     let jwk = match &h.kid { Some(k) => set.find(k).ok_or("unknown kid")?, None if set.keys.len() == 1 => &set.keys[0], None => return Err("token has no kid".into()) };
     let key = DecodingKey::from_jwk(jwk).map_err(|e| format!("jwk: {e}"))?;
@@ -344,4 +345,10 @@ mod tests {
     }
     #[test] fn allowlist() { assert!(policy_allows_ip(&json!({}), "1.2.3.4")); assert!(policy_allows_ip(&json!({"ip_allowlist": []}), "x")); assert!(!policy_allows_ip(&json!({"ip_allowlist": ["10.0.0.0/8"]}), "1.2.3.4")); }
     #[test] fn domains() { assert!(valid_domain("acme.com")); assert!(valid_domain("eu.acme.co.uk")); assert!(!valid_domain("acme")); assert!(!valid_domain("-a.com")); assert!(!valid_domain("a..com")); assert_eq!(email_domain("X@Acme.COM").as_deref(), Some("acme.com")); }
+}
+
+/// IdP endpoints come from admin configuration and from the IdP's discovery document, so they
+/// are outbound URLs an attacker could influence: validate, resolve once and pin.
+async fn sso_client(url: &str) -> Result<reqwest::Client, String> {
+    crate::net::guarded_client(url, &crate::net::Policy::from_env(false)).await.map_err(|e| format!("IdP URL rejected: {e}"))
 }

@@ -2,15 +2,18 @@
 // Wigmore Doc MCP server — exposes the Wigmore Doc REST API to MCP clients (Claude Desktop, Claude Code, etc.).
 // Zero dependencies. Transport: stdio, newline-delimited JSON-RPC 2.0 (MCP spec).
 // Auth: a Wigmore API key (wd_live_…) created in Developer Centre. Scopes on the key limit what the agent can do.
-// Safety: sending documents, approving quotes and deleting records are marked destructive and require `confirm: true`.
+// Safety (0.4): tools with external or irreversible effects use a two-step confirmation. The first
+// call returns a preview and a confirmation token bound to the exact arguments, the API key, and a
+// 5-minute expiry; the token works once. With WIGMORE_MCP_APPROVAL=human the token is replaced by an
+// approval a person grants in the Wigmore Doc app (an API key can never approve its own request).
 import readline from "node:readline";
 
 const API = (process.env.WIGMORE_API_URL || "http://localhost:8080").replace(/\/$/, "") + "/api/v1";
 const KEY = process.env.WIGMORE_API_KEY || "";
-const VERSION = "0.3.0";
+const VERSION = "0.4.0";
 
 import { AsyncLocalStorage } from "node:async_hooks";
-import { randomUUID } from "node:crypto";
+import { randomUUID, createHmac, createHash, randomBytes, timingSafeEqual } from "node:crypto";
 // Per-request credentials: stdio uses WIGMORE_API_KEY; the HTTP transport uses the caller's own key.
 const als = new AsyncLocalStorage();
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -31,7 +34,61 @@ const obj = (props, required = []) => ({ type: "object", properties: props, requ
 /** Validates ids before they are placed in a URL path (no path traversal or query injection). */
 const ids = a => { for (const [k, v] of Object.entries(a || {})) if ((k === "id" || k.endsWith("_id")) && v !== undefined && v !== "" && !UUID.test(String(v))) throw new Error(`${k} must be a UUID`); return a; };
 const page = { limit: { type: "integer", minimum: 1, maximum: 200, description: "Page size" }, offset: { type: "integer", minimum: 0, description: "Rows to skip" } };
-const needConfirm = a => { if (a.confirm !== true) throw new Error("This action has external or irreversible effects. Ask the user, then call again with confirm: true."); };
+// Set by the tools/call handler once the confirmation step has been verified for this exact call.
+const needConfirm = a => { if (a.__confirmed !== true) throw new Error("This action has external or irreversible effects and must be confirmed (call it once to get a preview and a confirmation_token)."); };
+
+// ── Confirmation tokens ────────────────────────────────────────────────────────────────
+const CONFIRM_SECRET = process.env.WIGMORE_MCP_CONFIRM_SECRET ? Buffer.from(process.env.WIGMORE_MCP_CONFIRM_SECRET) : randomBytes(32);
+const CONFIRM_TTL_MS = Number(process.env.WIGMORE_MCP_CONFIRM_TTL_MS || 5 * 60 * 1000);
+const APPROVAL_MODE = process.env.WIGMORE_MCP_APPROVAL === "human" ? "human" : "token";
+const issued = new Map(); // nonce -> expiry (single use)
+const canonical = v => Array.isArray(v) ? `[${v.map(canonical).join(",")}]` : v && typeof v === "object" ? `{${Object.keys(v).sort().map(k => `${JSON.stringify(k)}:${canonical(v[k])}`).join(",")}}` : JSON.stringify(v ?? null);
+const payloadOf = args => { const { confirm, confirmation_token, approval_id, __confirmed, ...rest } = args || {}; return rest; };
+const payloadHash = (tool, args) => createHash("sha256").update(`${tool}\n${canonical(payloadOf(args))}`).digest("hex");
+const keyId = () => createHash("sha256").update(als.getStore()?.key || KEY).digest("hex").slice(0, 16);
+const sign = (s) => createHmac("sha256", CONFIRM_SECRET).update(s).digest("base64url");
+function issueToken(tool, args) {
+  for (const [n, exp] of issued) if (exp < Date.now()) issued.delete(n);
+  const nonce = randomBytes(12).toString("base64url"); const exp = Date.now() + CONFIRM_TTL_MS;
+  issued.set(nonce, exp);
+  return `${exp}.${nonce}.${sign(`${tool}|${payloadHash(tool, args)}|${keyId()}|${exp}|${nonce}`)}`;
+}
+function verifyToken(tool, args, token) {
+  const [exp, nonce, sig] = String(token || "").split(".");
+  if (!exp || !nonce || !sig) return "malformed confirmation_token";
+  if (Number(exp) < Date.now()) { issued.delete(nonce); return "confirmation_token expired — request a new preview"; }
+  if (!issued.has(nonce)) return "confirmation_token already used or unknown — request a new preview";
+  const want = Buffer.from(sign(`${tool}|${payloadHash(tool, args)}|${keyId()}|${exp}|${nonce}`)); const got = Buffer.from(sig);
+  if (want.length !== got.length || !timingSafeEqual(want, got)) return "confirmation_token does not match these arguments (they changed since the preview) — request a new preview";
+  issued.delete(nonce); return null;
+}
+const requiresConfirmation = (name, t, args) => t.destructive && !(name === "api_request" && String(args.method || "").toUpperCase() === "GET");
+/** Human-readable preview of what will happen (read-only lookups only). */
+async function preview(name, args) {
+  const p = payloadOf(args); const lines = [`Action: ${name}`];
+  try {
+    if (name === "send_document" || name === "remind_signers") { const d = await call("GET", `/documents/${p.id}`); lines.push(`Document: "${d.title}" (status ${d.status}, revision ${d.revision})`); for (const r of d.recipients || []) lines.push(`  → ${r.role || "recipient"}: ${r.name} <${r.email}>`); if (p.message) lines.push(`Message: ${p.message}`); }
+    else if (name === "decide_quote") { const q = await call("GET", `/quotes/${p.id}`); lines.push(`Quote ${q.number}: ${p.decision.toUpperCase()} · total ${q.totals?.total} ${q.currency}`); if (p.comment) lines.push(`Comment: ${p.comment}`); }
+    else lines.push(`Arguments: ${JSON.stringify(p)}`);
+  } catch (e) { lines.push(`Arguments: ${JSON.stringify(p)}`); lines.push(`(preview lookup failed: ${e.message})`); }
+  return lines.join("\n");
+}
+async function confirmStep(name, t, args) {
+  const ph = payloadHash(name, args);
+  if (APPROVAL_MODE === "human") {
+    if (args.approval_id) {
+      if (!UUID.test(String(args.approval_id))) throw new Error("approval_id must be a UUID");
+      await call("POST", `/agent-approvals/${args.approval_id}/consume`, { payload_hash: ph }); return true;
+    }
+    const summary = await preview(name, args);
+    const r = await call("POST", "/agent-approvals", { tool: name, summary, payload_hash: ph, payload_preview: payloadOf(args) });
+    return { pending: true, text: `Approval required from a person in Wigmore Doc.\n\n${summary}\n\nAsk the user to approve it at ${r.approve_url} (expires in 15 minutes), then call ${name} again with the SAME arguments plus approval_id: "${r.id}".`, approval_id: r.id };
+  }
+  if (args.confirmation_token) { const err = verifyToken(name, args, args.confirmation_token); if (err) throw new Error(err); return true; }
+  const summary = await preview(name, args);
+  const token = issueToken(name, args);
+  return { pending: true, text: `Confirmation required — nothing has been done yet.\n\n${summary}\n\nShow this to the user and ask for explicit agreement. If they agree, call ${name} again with the SAME arguments plus confirmation_token: "${token}" (valid ${Math.round(CONFIRM_TTL_MS / 60000)} minutes, single use; any change to the arguments needs a new preview).`, confirmation_token: token };
+}
 
 // Each tool: description, inputSchema, run(args), annotations
 const TOOLS = {
@@ -53,8 +110,8 @@ const TOOLS = {
   verify_document: { d: "Verify integrity: frozen-revision hash, signed PDF hash and audit chain.", s: obj({ id: str("Document id") }, ["id"]), ro: true, run: a => call("GET", `/documents/${a.id}/verify`) },
   set_recipients: { d: "Set signers/approvers/viewers on a draft document.", s: obj({ id: str("Document id"), signing_mode: str("sequential|parallel"), recipients: { type: "array", items: { type: "object", properties: { name: { type: "string" }, email: { type: "string" }, role: { type: "string" }, signing_order: { type: "integer" }, auth_method: { type: "string", description: "email_link|email_otp|access_code" } }, required: ["name", "email"] } } }, ["id", "recipients"]), run: ({ id, ...b }) => call("POST", `/documents/${id}/recipients`, b) },
   request_approval: { d: "Submit a document for internal approval.", s: obj({ id: str("Document id") }, ["id"]), run: a => call("POST", `/documents/${a.id}/request-approval`, {}) },
-  send_document: { d: "SEND a document for signature by email (external effect). Requires confirm: true after the user agrees.", s: obj({ id: str("Document id"), message: str("Email message"), confirm: { type: "boolean" } }, ["id", "confirm"]), destructive: true, run: a => { needConfirm(a); return call("POST", `/documents/${a.id}/send`, { message: a.message }); } },
-  remind_signers: { d: "Send reminder emails to pending signers (external effect). Requires confirm: true.", s: obj({ id: str("Document id"), confirm: { type: "boolean" } }, ["id", "confirm"]), destructive: true, run: a => { needConfirm(a); return call("POST", `/documents/${a.id}/remind`, {}); } },
+  send_document: { d: "SEND a document for signature by email (external effect). Requires confirm: true after the user agrees.", s: obj({ id: str("Document id"), message: str("Email message"), confirm: { type: "boolean" } }, ["id"]), destructive: true, run: a => { needConfirm(a); return call("POST", `/documents/${a.id}/send`, { message: a.message }); } },
+  remind_signers: { d: "Send reminder emails to pending signers (external effect). Requires confirm: true.", s: obj({ id: str("Document id"), confirm: { type: "boolean" } }, ["id"]), destructive: true, run: a => { needConfirm(a); return call("POST", `/documents/${a.id}/remind`, {}); } },
   comment_on_document: { d: "Add a comment (supports @mentions) to a document.", s: obj({ id: str("Document id"), body: str("Comment text") }, ["id", "body"]), run: a => call("POST", `/documents/${a.id}/comments`, { body: a.body }) },
   list_contacts: { d: "List contacts.", s: obj({ q: str("Filter") }), ro: true, run: a => call("GET", `/contacts${q(a)}`) },
   create_contact: { d: "Create a contact.", s: obj({ first_name: str(""), last_name: str(""), email: str(""), phone: str(""), title: str(""), company_id: str("") }, ["first_name", "email"]), run: a => call("POST", "/contacts", a) },
@@ -82,12 +139,12 @@ const TOOLS = {
 
   list_quotes: { d: "List quotes (paginated).", s: obj({ status: str("draft|pending_approval|approved|sent|accepted|declined|superseded"), ...page }), ro: true, run: a => call("GET", `/quotes${q(a)}`) },
   new_quote_version: { d: "Create a new version of a quote (amendment); the engine recalculates.", s: obj({ id: str("Quote id"), items: { type: "array", items: { type: "object" } }, term_months: { type: "integer" } }, ["id"]), run: a => { ids(a); const { id, ...b } = a; return call("POST", `/quotes/${id}/versions`, b); } },
-  decide_quote: { d: "APPROVE or REJECT a quote awaiting approval (segregation of duties applies). Requires confirm: true.", s: obj({ id: str("Quote id"), decision: str("approved|rejected", { enum: ["approved", "rejected"] }), comment: str("Reason"), confirm: { type: "boolean" } }, ["id", "decision", "confirm"]), destructive: true, run: a => { ids(a); needConfirm(a); return call("POST", `/quotes/${a.id}/decision`, { decision: a.decision, comment: a.comment }); } },
+  decide_quote: { d: "APPROVE or REJECT a quote awaiting approval (segregation of duties applies). Requires confirm: true.", s: obj({ id: str("Quote id"), decision: str("approved|rejected", { enum: ["approved", "rejected"] }), comment: str("Reason"), confirm: { type: "boolean" } }, ["id", "decision"]), destructive: true, run: a => { ids(a); needConfirm(a); return call("POST", `/quotes/${a.id}/decision`, { decision: a.decision, comment: a.comment }); } },
   quote_pricing_table: { d: "Engine-calculated pricing table attributes for a quote (to insert into a document).", s: obj({ id: str("Quote id") }, ["id"]), ro: true, run: a => { ids(a); return call("GET", `/quotes/${a.id}/pricing-table`); } },
   list_approvals: { d: "Pending and recent approval requests.", s: obj({}), ro: true, run: () => call("GET", "/approvals") },
-  decide_document_approval: { d: "APPROVE or REJECT a document awaiting internal approval. Requires confirm: true.", s: obj({ id: str("Document id"), decision: str("approved|rejected", { enum: ["approved", "rejected"] }), confirm: { type: "boolean" } }, ["id", "decision", "confirm"]), destructive: true, run: a => { ids(a); needConfirm(a); return call("POST", `/documents/${a.id}/approval-decision`, { decision: a.decision }); } },
+  decide_document_approval: { d: "APPROVE or REJECT a document awaiting internal approval. Requires confirm: true.", s: obj({ id: str("Document id"), decision: str("approved|rejected", { enum: ["approved", "rejected"] }), confirm: { type: "boolean" } }, ["id", "decision"]), destructive: true, run: a => { ids(a); needConfirm(a); return call("POST", `/documents/${a.id}/approval-decision`, { decision: a.decision }); } },
   list_quote_selections: { d: "Recipient changes to quote options on a sent document (engine-recalculated, with approval status).", s: obj({ id: str("Document id") }, ["id"]), ro: true, run: a => { ids(a); return call("GET", `/documents/${a.id}/quote-selections`); } },
-  decide_quote_selection: { d: "APPROVE or REJECT a recipient's changed commercial terms. Requires confirm: true.", s: obj({ document_id: str("Document id"), selection_id: str("Selection id"), decision: str("approved|rejected", { enum: ["approved", "rejected"] }), confirm: { type: "boolean" } }, ["document_id", "selection_id", "decision", "confirm"]), destructive: true, run: a => { ids(a); needConfirm(a); return call("POST", `/documents/${a.document_id}/quote-selections/${a.selection_id}/decision`, { decision: a.decision }); } },
+  decide_quote_selection: { d: "APPROVE or REJECT a recipient's changed commercial terms. Requires confirm: true.", s: obj({ document_id: str("Document id"), selection_id: str("Selection id"), decision: str("approved|rejected", { enum: ["approved", "rejected"] }), confirm: { type: "boolean" } }, ["document_id", "selection_id", "decision"]), destructive: true, run: a => { ids(a); needConfirm(a); return call("POST", `/documents/${a.document_id}/quote-selections/${a.selection_id}/decision`, { decision: a.decision }); } },
   document_certificate: { d: "Completion certificate evidence for a signed document.", s: obj({ id: str("Document id") }, ["id"]), ro: true, run: a => { ids(a); return call("GET", `/documents/${a.id}/certificate`); } },
   list_comments: { d: "Comments and threads on a document.", s: obj({ id: str("Document id") }, ["id"]), ro: true, run: a => { ids(a); return call("GET", `/documents/${a.id}/comments`); } },
   list_content_blocks: { d: "Reusable content library (approved clauses and sections).", s: obj({}), ro: true, run: () => call("GET", "/content-blocks") },
@@ -100,9 +157,9 @@ const TOOLS = {
   workflow_versions: { d: "Version history of a workflow definition.", s: obj({ id: str("Workflow id") }, ["id"]), ro: true, run: a => { ids(a); return call("GET", `/workflows/${a.id}/versions`); } },
   workflow_runs: { d: "Execution history with per-step logs.", s: obj({ id: str("Workflow id") }, ["id"]), ro: true, run: a => { ids(a); return call("GET", `/workflows/${a.id}/runs`); } },
   create_workflow: { d: "Create a workflow from a definition {start, steps:[{id,type,config,next,on_true,on_false}]}. Validated server-side (unknown steps, dangling links, loops without delay).", s: obj({ name: str(""), trigger: str("Trigger name"), definition: { type: "object" }, active: { type: "boolean" } }, ["name", "trigger", "definition"]), run: a => call("POST", "/workflows", a) },
-  cancel_workflow_run: { d: "Cancel a running or delayed workflow run. Requires confirm: true.", s: obj({ id: str("Run id"), confirm: { type: "boolean" } }, ["id", "confirm"]), destructive: true, run: a => { ids(a); needConfirm(a); return call("POST", `/workflow-runs/${a.id}/cancel`, {}); } },
+  cancel_workflow_run: { d: "Cancel a running or delayed workflow run. Requires confirm: true.", s: obj({ id: str("Run id"), confirm: { type: "boolean" } }, ["id"]), destructive: true, run: a => { ids(a); needConfirm(a); return call("POST", `/workflow-runs/${a.id}/cancel`, {}); } },
   list_integrations: { d: "Integration connectors and their health (credentials are never returned).", s: obj({}), ro: true, run: () => call("GET", "/integrations") },
-  invite_stakeholder: { d: "Invite an external stakeholder to a deal room (sends an email). Requires confirm: true.", s: obj({ room_id: str(""), name: str(""), email: str(""), confirm: { type: "boolean" } }, ["room_id", "name", "email", "confirm"]), destructive: true, run: a => { ids(a); needConfirm(a); return call("POST", `/deal-rooms/${a.room_id}/stakeholders`, { name: a.name, email: a.email }); } },
+  invite_stakeholder: { d: "Invite an external stakeholder to a deal room (sends an email). Requires confirm: true.", s: obj({ room_id: str(""), name: str(""), email: str(""), confirm: { type: "boolean" } }, ["room_id", "name", "email"]), destructive: true, run: a => { ids(a); needConfirm(a); return call("POST", `/deal-rooms/${a.room_id}/stakeholders`, { name: a.name, email: a.email }); } },
   migration_preview: { d: "Preview (dry run) a PandaDoc migration from exported JSON; nothing is written.", s: obj({ data: { type: "object", description: "{contacts, products, templates, documents}" }, mapping: { type: "object" } }, ["data"]), run: a => call("POST", "/migration/runs", { data: a.data, mapping: a.mapping, dry_run: true }) },
   // ── v0.3.0: grounded AI, guided selling, integrations, signing extras, compliance exports
   ask_documents: { d: "Answer a question from the organisation's own documents. Returns an answer whose every sentence cites a source passage [S#] plus the passages (document id, title, offset). If grounded=false or method=extractive, say so to the user; never add facts that are not in the citations.", s: obj({ question: str("Question"), document_id: str("Optional: restrict to one document") }, ["question"]), ro: true, run: a => { ids(a); return call("POST", "/ai/ask", a); } },
@@ -118,8 +175,9 @@ const TOOLS = {
     run: a => { const m = a.method.toUpperCase(); if (m !== "GET") needConfirm(a); if (!a.path.startsWith("/") || a.path.includes("..") || a.path.startsWith("/platform")) throw new Error("invalid path"); return call(m, a.path, m === "GET" ? undefined : a.body || {}); } },
 };
 
+const withConfirm = (t) => t.destructive ? { ...t.s, properties: { ...t.s.properties, confirmation_token: { type: "string", description: "Token from the preview step (exact same arguments)" }, approval_id: { type: "string", description: "Approval id when the server runs in human-approval mode" } } } : t.s;
 function toolList() {
-  return Object.entries(TOOLS).map(([name, t]) => ({ name, description: t.d, inputSchema: t.s, annotations: { readOnlyHint: !!t.ro, destructiveHint: !!t.destructive, openWorldHint: !!t.destructive } }));
+  return Object.entries(TOOLS).map(([name, t]) => ({ name, description: t.destructive ? `${t.d} Two-step: the first call returns a preview and a confirmation token.` : t.d, inputSchema: withConfirm(t), annotations: { readOnlyHint: !!t.ro, destructiveHint: !!t.destructive, openWorldHint: !!t.destructive } }));
 }
 const RESOURCES = [{ uri: "wigmore://openapi", name: "Wigmore Doc OpenAPI", mimeType: "application/yaml" }, { uri: "wigmore://kpis", name: "KPI definitions", mimeType: "application/json" }];
 
@@ -140,7 +198,9 @@ async function handle(msg) {
     }
     case "tools/call": {
       const t = TOOLS[params?.name]; if (!t) throw Object.assign(new Error(`unknown tool ${params?.name}`), { code: -32602 });
-      try { ids(params.arguments || {}); const out = await t.run(params.arguments || {}); return { content: [{ type: "text", text: typeof out === "string" ? out : JSON.stringify(out, null, 2) }], structuredContent: typeof out === "object" && !Array.isArray(out) ? out : { result: out } }; }
+      try { const args = { ...(params.arguments || {}) }; ids(args); delete args.__confirmed;
+        if (requiresConfirmation(params.name, t, args)) { const c = await confirmStep(params.name, t, args); if (c !== true) return { content: [{ type: "text", text: c.text }], structuredContent: { status: "confirmation_required", confirmation_token: c.confirmation_token, approval_id: c.approval_id }, isError: false }; args.__confirmed = true; }
+        const out = await t.run(args); return { content: [{ type: "text", text: typeof out === "string" ? out : JSON.stringify(out, null, 2) }], structuredContent: typeof out === "object" && !Array.isArray(out) ? out : { result: out } }; }
       catch (e) { return { content: [{ type: "text", text: String(e.message || e) }], isError: true }; }
     }
     default: if (id === undefined) return undefined; throw Object.assign(new Error(`method not found: ${method}`), { code: -32601 });

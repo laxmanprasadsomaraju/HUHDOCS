@@ -1,17 +1,19 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { BillingPanel } from "@/components/Billing";
 import { UserPlus, ShieldCheck, Download, Mail } from "lucide-react";
 import { api, ago, fmtDateTime } from "@/lib/api";
 import { useApi, PageHead, Field, useToast, FormModal, Modal } from "@/components/ui";
 import { useMe } from "@/components/Shell";
 
-const TABS = [["org", "Organisation"], ["members", "Members & roles"], ["security", "Security"], ["sso", "Single sign-on"], ["billing", "Plan & usage"], ["privacy", "Privacy & data"], ["mailbox", "Mailbox (dev)"]];
+const TABS = [["org", "Organisation"], ["members", "Members & roles"], ["security", "Security"], ["sso", "Single sign-on"], ["billing", "Plan & billing"], ["privacy", "Privacy & data"], ["mailbox", "Mailbox (dev)"]];
 
 export default function Settings() {
   const [tab, setTab] = useState("org");
+  useEffect(() => { const t = new URLSearchParams(window.location.search).get("tab"); if (t && TABS.some(([k]) => k === t)) setTab(t); }, []);
   return <div className="page"><PageHead title="Settings" />
     <div className="toolbar"><div className="seg">{TABS.map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</div></div>
-    {tab === "org" && <OrgTab />}{tab === "members" && <Members />}{tab === "security" && <Security />}{tab === "sso" && <SsoTab />}{tab === "billing" && <Billing />}{tab === "privacy" && <Privacy />}{tab === "mailbox" && <Mailbox />}
+    {tab === "org" && <OrgTab />}{tab === "members" && <Members />}{tab === "security" && <Security />}{tab === "sso" && <SsoTab />}{tab === "billing" && <BillingPanel />}{tab === "privacy" && <Privacy />}{tab === "mailbox" && <Mailbox />}
   </div>;
 }
 
@@ -61,17 +63,6 @@ function Security() {
   </div>;
 }
 
-function Billing() {
-  const toast = useToast(); const { data: u, reload } = useApi<any>("/settings/usage"); const { data: plans } = useApi<any[]>("/settings/plans");
-  if (!u) return null; const pct = (a: number, b: number) => Math.min(100, Math.round(a / Math.max(b, 1) * 100));
-  return <div className="split"><div className="col gap-16">
-    <div className="panel panel-body"><div className="row between"><div><div className="stat-label">Current plan</div><div className="stat-value">{u.plan_name}</div></div><div className="small muted">€{u.monthly_price_eur}/month</div></div>
-      {[["Users", u.users, u.max_users], ["Documents this month", u.documents_this_month, u.max_documents_per_month], ["Storage (MB)", Math.round(u.storage_bytes / 1048576), u.max_storage_mb], ["AI credits this month", u.ai_requests_this_month, u.ai_credits_per_month]].map(([l, a, b]) => <div key={l as string} className="mt-16"><div className="row between small"><span>{l}</span><span className="num muted">{a as any} / {b as any}</span></div><div className="bar mt-8"><span style={{ width: `${pct(a as number, b as number)}%` }} /></div></div>)}</div>
-    <div className="panel"><div className="panel-head"><span className="panel-title">Metered usage this month</span></div><table className="t"><tbody>{Object.entries(u.metered_this_month || {}).map(([k, v]: any) => <tr key={k}><td className="mono small">{k}</td><td className="r num">{v.quantity.toLocaleString()}</td><td className="r num muted">€{v.cost_eur}</td></tr>)}</tbody></table></div></div>
-    <div className="col gap-8">{(plans || []).map(p => <div key={p.id} className="panel panel-body"><div className="row between"><strong>{p.name}</strong><span className="num">€{p.monthly_price_eur}/mo</span></div><div className="tiny muted mt-8">{p.max_users} users · {p.max_documents_per_month} docs/mo · {p.ai_credits_per_month} AI credits</div>
-      {p.id !== u.plan ? <button className="btn sm mt-8" onClick={async () => { try { await api("/settings/plan", { body: { plan_id: p.id } }); toast("Plan changed"); reload(); } catch (e: any) { toast(e.message, true); } }}>Switch</button> : <span className="badge b-ok plain mt-8">current</span>}</div>)}
-      <div className="tiny muted">Payment collection for subscriptions is not connected in this build; plan changes are recorded and enforced.</div></div></div>;
-}
 
 function Privacy() {
   const toast = useToast(); const { data: o } = useApi<any>("/settings/organization"); const { data: chain } = useApi<any>("/settings/audit-log/verify"); const [del, setDel] = useState(false); const [confirm, setConfirm] = useState("");

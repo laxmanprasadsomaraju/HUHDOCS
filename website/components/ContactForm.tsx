@@ -39,7 +39,7 @@ export function ContactForm({ initialKind = "contact" }: { initialKind?: Kind })
         setValues({ name: "", email: "", company: "", message: "" });
       } else {
         let detail = `The server responded with status ${res.status}.`;
-        try { const j = await res.json(); const m = j?.error?.message ?? j?.error ?? j?.message; if (typeof m === "string" && m) detail = m; } catch { /* not JSON */ }
+        try { const j = await res.json(); const m = j?.error?.message ?? j?.message ?? j?.error; if (typeof m === "string" && m) detail = m; } catch { /* not JSON */ }
         setSt({ s: "error", why: "http", detail });
       }
     } catch {

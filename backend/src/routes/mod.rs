@@ -1,7 +1,9 @@
 pub mod admin;
+pub mod agent_approvals;
 pub mod ai;
 pub mod ai_grounded;
 pub mod automation;
+pub mod billing;
 pub mod collab;
 pub mod catalogue;
 pub mod contracts;
@@ -11,6 +13,7 @@ pub mod documents;
 pub mod identity;
 pub mod integrations;
 pub mod migration;
+pub mod onboarding;
 pub mod pdf_fields;
 pub mod payments;
 pub mod platform;
@@ -19,6 +22,7 @@ pub mod reports;
 pub mod signing;
 pub mod signing_ext;
 pub mod sso;
+pub mod support;
 
 use crate::{error::{AppError, AppResult}, AppState};
 use axum::{routing::get, Json, Router};
@@ -52,7 +56,11 @@ pub fn router() -> Router<AppState> {
             .merge(migration::routes())
             .merge(pdf_fields::routes())
             .merge(signing_ext::routes())
-            .merge(sso::routes()))
+            .merge(sso::routes())
+            .merge(billing::routes())
+            .merge(support::routes())
+            .merge(onboarding::routes())
+            .merge(agent_approvals::routes()))
 }
 
 async fn ready(axum::extract::State(st): axum::extract::State<AppState>) -> (axum::http::StatusCode, Json<Value>) {

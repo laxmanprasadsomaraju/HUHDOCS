@@ -3,12 +3,15 @@
 //! so it can be unit tested without a database.
 pub mod audit;
 pub mod auth;
+pub mod billing;
 pub mod connectors;
 pub mod cpq;
 pub mod error;
 pub mod idempotency;
 pub mod lifecycle;
 pub mod mailer;
+pub mod metrics;
+pub mod net;
 pub mod pdf;
 pub mod pdffields;
 pub mod redline;
@@ -83,14 +86,19 @@ impl AppState {
 }
 
 pub fn app(state: AppState) -> Router {
-    let origin = state.cfg.public_app_url.parse::<HeaderValue>().unwrap_or(HeaderValue::from_static("http://localhost:3000"));
+    // The app origin plus the marketing site (PUBLIC_SITE_URL, comma-separated) for the public
+    // contact/status/pricing endpoints. No wildcard: credentials are allowed for the app.
+    let mut origins = vec![state.cfg.public_app_url.parse::<HeaderValue>().unwrap_or(HeaderValue::from_static("http://localhost:3000"))];
+    for o in std::env::var("PUBLIC_SITE_URL").unwrap_or_default().split(',').map(|s| s.trim().trim_end_matches('/')).filter(|s| s.starts_with("http")) { if let Ok(h) = o.parse() { origins.push(h); } }
     let cors = CorsLayer::new()
-        .allow_origin(origin)
+        .allow_origin(origins)
         .allow_credentials(true)
         .allow_methods([Method::GET, Method::POST, Method::PUT, Method::PATCH, Method::DELETE])
         .allow_headers([header::CONTENT_TYPE, header::AUTHORIZATION, header::HeaderName::from_static("x-csrf-token"), header::HeaderName::from_static("idempotency-key")]);
     routes::router()
+        .route("/metrics", axum::routing::get(metrics::handler))
         .layer(axum::middleware::from_fn_with_state(state.clone(), idempotency::layer))
+        .layer(axum::middleware::from_fn(metrics::layer))
         .layer(DefaultBodyLimit::max(25 * 1024 * 1024))
         .layer(axum::middleware::from_fn(security_headers))
         .layer(cors)
@@ -111,7 +119,35 @@ async fn security_headers(req: axum::extract::Request, next: axum::middleware::N
 pub async fn connect(url: &str) -> anyhow::Result<PgPool> {
     let pool = sqlx::postgres::PgPoolOptions::new().max_connections(20).acquire_timeout(Duration::from_secs(10)).connect(url).await?;
     sqlx::migrate!("./migrations").run(&pool).await?;
+    billing::sync_plans(&pool).await?;
+    routes::billing::ensure_founding_code(&pool).await?;
     Ok(pool)
+}
+
+/// Secrets may be supplied as files (Docker/Kubernetes secrets): for every `NAME_FILE` env var
+/// in the allow-list, read the file and expose it as `NAME`. Must run before any threads start.
+pub const FILE_SECRETS: &[&str] = &["DATABASE_URL", "CREDENTIALS_KEY", "CREDENTIALS_KEY_PREVIOUS", "COLLAB_SECRET", "PAYMENT_WEBHOOK_SECRET", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET",
+    "BILLING_STRIPE_SECRET_KEY", "BILLING_STRIPE_WEBHOOK_SECRET", "SMTP_PASSWORD", "MAIL_API_KEY", "AI_API_KEY", "TWILIO_AUTH_TOKEN", "STRIPE_IDENTITY_KEY", "BACKUP_PASSPHRASE", "S3_SECRET_KEY"];
+pub fn load_file_secrets() -> Result<Vec<&'static str>, String> {
+    let mut loaded = vec![];
+    for k in FILE_SECRETS {
+        if let Ok(path) = std::env::var(format!("{k}_FILE")) {
+            if path.is_empty() { continue; }
+            if std::env::var(k).map(|v| !v.is_empty()).unwrap_or(false) { return Err(format!("both {k} and {k}_FILE are set; use one")); }
+            let v = std::fs::read_to_string(&path).map_err(|e| format!("cannot read {k}_FILE ({path}): {e}"))?;
+            std::env::set_var(k, v.trim_end_matches(['\n', '\r']));
+            loaded.push(*k);
+        }
+    }
+    Ok(loaded)
+}
+
+/// Refuse to serve in production while the published demo accounts exist.
+pub async fn production_db_preflight(pool: &PgPool) -> Result<(), String> {
+    if !is_production() { return Ok(()); }
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM users WHERE email LIKE '%@wigmore.dev'").fetch_one(pool).await.map_err(|e| e.to_string())?;
+    if n > 0 && std::env::var("ALLOW_DEMO_SEED").as_deref() != Ok("true") { return Err(format!("{n} demo account(s) (@wigmore.dev, published password) exist in a production database; remove them first")); }
+    Ok(())
 }
 
 pub fn is_production() -> bool { std::env::var("APP_ENV").map(|v| v == "production").unwrap_or(false) }
@@ -127,6 +163,22 @@ pub fn production_preflight(cfg: &Config) -> Result<(), String> {
     if cfg.allow_private_webhooks { bad.push("ALLOW_PRIVATE_WEBHOOKS must be false"); }
     if !cfg.public_app_url.starts_with("https://") { bad.push("PUBLIC_APP_URL must be https"); }
     if crate::connectors::mock_base().is_some() { bad.push("INTEGRATIONS_MOCK_BASE must not be set (test-only provider mock)"); }
+    let env = |k: &str| std::env::var(k).unwrap_or_default();
+    let collab = env("COLLAB_SECRET");
+    if collab.len() < 32 || collab.contains("change") || collab.contains("dev-") { bad.push("COLLAB_SECRET must be a random value of 32+ characters"); }
+    let db = env("DATABASE_URL");
+    if db.is_empty() || db.contains("wigmore:wigmore@") || db.contains(":postgres@") || db.contains(":password@") { bad.push("DATABASE_URL must be set with a non-default password"); }
+    if env("ALLOW_DEMO_SEED") == "true" { bad.push("ALLOW_DEMO_SEED must not be true in production"); }
+    if env("CLAMAV_ADDR").is_empty() || env("CLAMAV_REQUIRED") != "true" { bad.push("malware scanning must be fail-closed: set CLAMAV_ADDR and CLAMAV_REQUIRED=true"); }
+    let live_ok = env("LIVE_PAYMENTS_AUTHORISED") == "true";
+    for k in ["STRIPE_SECRET_KEY", "BILLING_STRIPE_SECRET_KEY"] {
+        let v = env(k);
+        if (v.starts_with("sk_live_") || v.starts_with("rk_live_")) && !live_ok { bad.push("a live Stripe key is configured but LIVE_PAYMENTS_AUTHORISED is not true (owner authorisation required)"); }
+    }
+    if !env("BILLING_STRIPE_SECRET_KEY").is_empty() && env("BILLING_STRIPE_WEBHOOK_SECRET").is_empty() { bad.push("BILLING_STRIPE_WEBHOOK_SECRET is required when billing is enabled"); }
+    if (env("S3_ENDPOINT").is_empty() || env("S3_BUCKET").is_empty()) && env("STORAGE_ALLOW_LOCAL") != "true" { bad.push("object storage must be S3-compatible in production (S3_ENDPOINT, S3_BUCKET), or set STORAGE_ALLOW_LOCAL=true for a single host with volume backups"); }
+    if cfg.ai_external_allowed && cfg.ai_api_key.is_none() { bad.push("AI_EXTERNAL_ALLOWED=true needs AI_API_KEY"); }
+    bad.sort(); bad.dedup();
     if bad.is_empty() { Ok(()) } else { Err(bad.join("; ")) }
 }
 
@@ -142,7 +194,30 @@ mod preflight_tests {
         assert!(e.contains("CREDENTIALS_KEY") && e.contains("COOKIE_SECURE") && e.contains("https") && e.contains("MAIL_TRANSPORT"));
         std::env::set_var("MAIL_TRANSPORT", "smtp");
         c.credentials_key = "k9F2mQ7xR4vT1zW8bN3cH6jL0pS5dY2aE7u".into(); c.cookie_secure = true; c.public_app_url = "https://app.example.com".into(); c.payment_webhook_secret = "whsec_live_random_value_1234567890".into(); c.allow_private_webhooks = false;
-        assert!(production_preflight(&c).is_ok());
-        std::env::remove_var("APP_ENV"); std::env::remove_var("MAIL_TRANSPORT");
+        std::env::set_var("COLLAB_SECRET", "Zq8xV2mT6rB1nK4pW9sL3hD7fJ0gC5yA");
+        std::env::set_var("DATABASE_URL", "postgres://app:Rk2v9Qm4xT7w@db:5432/wigmore");
+        std::env::set_var("CLAMAV_ADDR", "clamav:3310"); std::env::set_var("CLAMAV_REQUIRED", "true");
+        assert!(production_preflight(&c).unwrap_err().contains("S3"));
+        std::env::set_var("S3_ENDPOINT", "https://s3.eu-west-1.amazonaws.com"); std::env::set_var("S3_BUCKET", "b");
+        assert_eq!(production_preflight(&c), Ok(()));
+        std::env::set_var("BILLING_STRIPE_SECRET_KEY", "sk_live_abc");
+        let e = production_preflight(&c).unwrap_err();
+        assert!(e.contains("LIVE_PAYMENTS_AUTHORISED") && e.contains("BILLING_STRIPE_WEBHOOK_SECRET"), "{e}");
+        std::env::set_var("BILLING_STRIPE_SECRET_KEY", "sk_test_abc"); std::env::set_var("BILLING_STRIPE_WEBHOOK_SECRET", "whsec_x");
+        assert_eq!(production_preflight(&c), Ok(()));
+        std::env::set_var("CLAMAV_REQUIRED", "false");
+        assert!(production_preflight(&c).unwrap_err().contains("fail-closed"));
+        for k in ["APP_ENV", "MAIL_TRANSPORT", "COLLAB_SECRET", "DATABASE_URL", "CLAMAV_ADDR", "CLAMAV_REQUIRED", "BILLING_STRIPE_SECRET_KEY", "BILLING_STRIPE_WEBHOOK_SECRET", "S3_ENDPOINT", "S3_BUCKET"] { std::env::remove_var(k); }
+    }
+    #[test] fn file_secrets() {
+        let p = std::env::temp_dir().join(format!("wsec-{}", std::process::id()));
+        std::fs::write(&p, "s3cr3t-from-file\n").unwrap();
+        std::env::remove_var("SMTP_PASSWORD");
+        std::env::set_var("SMTP_PASSWORD_FILE", &p);
+        let l = load_file_secrets().unwrap();
+        assert!(l.contains(&"SMTP_PASSWORD"));
+        assert_eq!(std::env::var("SMTP_PASSWORD").unwrap(), "s3cr3t-from-file");
+        assert!(load_file_secrets().unwrap_err().contains("both"));
+        std::env::remove_var("SMTP_PASSWORD_FILE"); std::env::remove_var("SMTP_PASSWORD"); let _ = std::fs::remove_file(p);
     }
 }

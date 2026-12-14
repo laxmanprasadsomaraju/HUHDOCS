@@ -15,6 +15,8 @@ pub enum AppError {
     Conflict(String),
     #[error("limit reached: {0}")]
     Limit(String),
+    #[error("{0}")]
+    Billing(String),
     #[error("too many requests")]
     RateLimited,
     #[error(transparent)]
@@ -35,6 +37,7 @@ impl IntoResponse for AppError {
             AppError::BadRequest(_) => (StatusCode::BAD_REQUEST, "bad_request"),
             AppError::Conflict(_) => (StatusCode::CONFLICT, "conflict"),
             AppError::Limit(_) => (StatusCode::PAYMENT_REQUIRED, "plan_limit"),
+            AppError::Billing(_) => (StatusCode::PAYMENT_REQUIRED, "billing_required"),
             AppError::RateLimited => (StatusCode::TOO_MANY_REQUESTS, "rate_limited"),
             AppError::Db(sqlx::Error::RowNotFound) => (StatusCode::NOT_FOUND, "not_found"),
             AppError::Db(e) => {

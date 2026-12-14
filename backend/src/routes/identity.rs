@@ -72,7 +72,9 @@ async fn register(State(st): State<AppState>, headers: HeaderMap, Json(b): Json<
     sqlx::query("INSERT INTO memberships (org_id, user_id, role) VALUES ($1,$2,'owner')").bind(org).bind(uid).execute(&mut *tx).await?;
     sqlx::query("INSERT INTO workspaces (org_id, name) VALUES ($1,'General')").bind(org).execute(&mut *tx).await?;
     sqlx::query("INSERT INTO price_books (org_id, name, currency, is_default) VALUES ($1,'Standard EUR','EUR',true)").bind(org).execute(&mut *tx).await?;
-    audit::record(&mut tx, org, None, &format!("user:{uid}<{email}>"), "org.created", json!({"region": region, "terms_accepted_at": chrono::Utc::now()}), audit::Ctx { ip: Some(&client_ip(&headers)), ua: None }).await?;
+    crate::billing::start_trial(&mut tx, org).await?;
+    let signup_source = s(&b, "source").filter(|x| x.len() <= 40 && x.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'));
+    audit::record(&mut tx, org, None, &format!("user:{uid}<{email}>"), "org.created", json!({"region": region, "terms_accepted_at": chrono::Utc::now(), "trial": crate::billing::pricing().trial.plan, "source": signup_source}), audit::Ctx { ip: Some(&client_ip(&headers)), ua: None }).await?;
     tx.commit().await?;
     let (token, csrf) = create_session(&st, uid, org, true, &headers).await?;
     Ok((StatusCode::CREATED, session_response(&st, &token, &csrf, json!({"token": token, "csrf": csrf, "user_id": uid, "org_id": org}))))
@@ -218,6 +220,7 @@ async fn invite(State(st): State<AppState>, a: Auth, Json(b): Json<Value>) -> Ap
     let p = plan_limits(&st.pool, a.org_id).await?;
     let n: i64 = sqlx::query_scalar("SELECT count(*) FROM memberships WHERE org_id=$1").bind(a.org_id).fetch_one(&st.pool).await?;
     if n >= p["max_users"].as_i64().unwrap_or(0) { return Err(AppError::Limit("user seat limit reached for your plan".into())); }
+    crate::billing::check_seat_available(&st.pool, a.org_id).await?;
     let token = random_token(40);
     let id: Uuid = sqlx::query_scalar("INSERT INTO invitations (org_id, email, role, token_hash, invited_by, expires_at) VALUES ($1,$2,$3,$4,$5, now() + interval '7 days') RETURNING id")
         .bind(a.org_id).bind(&email).bind(&role).bind(sha256_hex(token.as_bytes())).bind(a.user_id).fetch_one(&st.pool).await?;

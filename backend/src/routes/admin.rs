@@ -58,12 +58,17 @@ async fn plans(State(st): State<AppState>) -> AppResult<Json<Value>> { Ok(Json(s
 /// processor in this build (see KNOWN_LIMITATIONS.md); downgrades are blocked when usage exceeds the target plan.
 async fn change_plan(State(st): State<AppState>, a: Auth, Json(b): Json<Value>) -> AppResult<Json<Value>> {
     a.require("billing")?;
+    // Paid plans change only through the billing provider (Phase 4). This direct switch remains
+    // for platform administrators and for internal (unbilled) organisations.
+    let status: Option<String> = sqlx::query_scalar("SELECT status FROM subscriptions WHERE org_id=$1").bind(a.org_id).fetch_optional(&st.pool).await?;
+    if !a.is_platform_admin && status.as_deref().is_some_and(|s| s != "internal") { return Err(AppError::Conflict("plan changes go through Settings → Billing (checkout or change plan)".into())); }
     let plan = req_s(&b, "plan_id")?;
     let p: Option<(i32, i32)> = sqlx::query_as("SELECT max_users, max_documents_per_month FROM plans WHERE id=$1").bind(&plan).fetch_optional(&st.pool).await?;
     let (max_users, _) = p.ok_or(AppError::BadRequest("unknown plan".into()))?;
     let users: i64 = sqlx::query_scalar("SELECT count(*) FROM memberships WHERE org_id=$1").bind(a.org_id).fetch_one(&st.pool).await?;
     if users > max_users as i64 { return Err(AppError::Conflict(format!("you have {users} users; the target plan allows {max_users}"))); }
     sqlx::query("UPDATE organizations SET plan_id=$2 WHERE id=$1").bind(a.org_id).bind(&plan).execute(&st.pool).await?;
+    sqlx::query("UPDATE subscriptions SET plan_id=$2, updated_at=now() WHERE org_id=$1 AND status='internal'").bind(a.org_id).bind(&plan).execute(&st.pool).await?;
     audit::record_pool(&st.pool, a.org_id, None, &a.actor(), "billing.plan_changed", json!({"plan": plan})).await?;
     Ok(Json(json!({"plan_id": plan})))
 }

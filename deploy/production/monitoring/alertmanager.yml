@@ -1,0 +1,5 @@
+# Configure a real receiver (email/Slack/PagerDuty) before go-live. Placeholder routes to a webhook.
+route: { receiver: ops, group_wait: 30s, group_interval: 5m, repeat_interval: 4h }
+receivers:
+  - name: ops
+    webhook_configs: [{ url: "http://127.0.0.1:9/replace-with-your-receiver", send_resolved: true }]

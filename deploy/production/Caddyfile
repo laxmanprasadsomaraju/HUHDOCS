@@ -1,0 +1,49 @@
+{
+	email {$ACME_EMAIL}
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
+{$APP_DOMAIN} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+	# Collaboration websocket
+	handle_path /collab* {
+		reverse_proxy collab:1234
+	}
+	# API, health and webhooks (provider webhooks must reach /api/v1/*)
+	@api path /api/* /health /health/ready /openapi.yaml
+	handle @api {
+		request_body {
+			max_size 26MB
+		}
+		reverse_proxy api:8080 {
+			header_up X-Request-Id {http.request.uuid}
+		}
+	}
+	# Prometheus metrics are internal only
+	@metrics path /metrics
+	respond @metrics 404
+	handle {
+		reverse_proxy web:3000
+	}
+	log {
+		output stdout
+		format json
+	}
+}
+
+# Optional: public marketing site (static export of website/) on its own domain.
+{$SITE_DOMAIN:site.invalid} {
+	root * /srv/site
+	encode zstd gzip
+	try_files {path} {path}.html {path}/index.html
+	file_server
+	header Cache-Control "public, max-age=300"
+}

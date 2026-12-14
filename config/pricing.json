@@ -1,0 +1,26 @@
+{
+  "_comment": "Single source of commercial configuration. Proposed prices (owner-approved for test-mode configuration 2026-12-14), not final legal/commercial terms. EUR, excluding VAT. Annual = per user per month when billed yearly.",
+  "currency": "EUR",
+  "trial": { "plan": "growth", "days": 14, "card_required": false },
+  "seat_minimum": 1,
+  "plans": [
+    { "id": "starter", "name": "Starter", "annual_per_user_month": 15, "monthly_per_user": 19,
+      "for": "Freelancers and 1–3 person firms",
+      "features": ["proposals_quotes", "templates", "pricing_tables", "esign_ses", "payments", "storage_export"] },
+    { "id": "growth", "name": "Growth", "annual_per_user_month": 39, "monthly_per_user": 49, "highlight": true,
+      "for": "SMEs with 5–50 staff",
+      "features": ["proposals_quotes", "templates", "pricing_tables", "esign_ses", "payments", "storage_export", "cpq_rules_approvals", "track_changes", "deal_rooms", "forms", "workflows", "crm", "accounting", "renewals", "ai_assistant", "mcp", "migration"] },
+    { "id": "business", "name": "Business", "annual_per_user_month": 69, "monthly_per_user": 85,
+      "for": "Regulated or larger SMEs",
+      "features": ["proposals_quotes", "templates", "pricing_tables", "esign_ses", "payments", "storage_export", "cpq_rules_approvals", "track_changes", "deal_rooms", "forms", "workflows", "crm", "accounting", "renewals", "ai_assistant", "mcp", "migration", "sso", "security_policy", "audit_export", "api_high_limits", "priority_support"] }
+  ],
+  "fair_use": {
+    "_comment": "No envelope caps. Fair-use limits exist to protect the service, are per organisation per month, and scale with seats.",
+    "documents_sent_per_seat_month": 500,
+    "ai_requests_per_seat_month": { "starter": 0, "growth": 300, "business": 1000 },
+    "storage_gb_per_seat": 10,
+    "api_requests_per_minute": { "starter": 60, "growth": 300, "business": 1200 }
+  },
+  "pass_through": { "markup_percent": 20, "items": ["sms_otp", "id_verification", "qes"] },
+  "founding_offer": { "enabled": true, "percent_off": 30, "duration_months": 12, "max_organisations": 50 }
+}

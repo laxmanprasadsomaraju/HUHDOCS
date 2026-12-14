@@ -19,6 +19,7 @@ import FileHandler from "@tiptap/extension-file-handler";
 import Collaboration from "@tiptap/extension-collaboration";
 import CollaborationCaret from "@tiptap/extension-collaboration-caret";
 import { Bold, Italic, Underline as U, Strikethrough, List, ListOrdered, ListChecks, AlignLeft, AlignCenter, AlignRight, AlignJustify, Undo2, Redo2, Table as TableIcon, Minus, Quote, Highlighter, Link2, Image as ImageIcon, Search, Subscript as SubI, Superscript as SupI, RemoveFormatting, GripVertical, Code, Plus } from "lucide-react";
+import { Pagination } from "./editor/pagination";
 import { SignatureField, InitialsField, FormField, PricingTable, PaymentBlock, ApprovalBlock, Video, Columns, Column, Conditional, Variable, PageBreak, SectionBreak, CoverPage, Figure, uploadImage, MERGE_FIELDS } from "./editor/nodes";
 import { SearchReplace } from "./editor/search";
 import { slashExtension, SlashItem } from "./editor/slash";
@@ -63,7 +64,7 @@ export const SIZES = ["", "9pt", "10pt", "11pt", "12pt", "14pt", "16pt", "18pt",
 export const LINE_HEIGHTS = ["", "1", "1.15", "1.5", "2"];
 
 export type Collab = { doc: any; provider: any; user: { name: string; color: string } };
-export type PageSettings = { size?: string; orientation?: string; margin_mm?: number; background?: string; header_text?: string; footer_text?: string; page_numbers?: boolean; watermark_text?: string; font_family?: string };
+export type PageSettings = { size?: string; orientation?: string; margin_mm?: number; background?: string; header_text?: string; footer_text?: string; page_numbers?: boolean; watermark_text?: string; font_family?: string; paginate?: boolean };
 export type EditorHandle = { insert: (content: any, pos?: number) => void; editor: any };
 export type Outline = { level: number; text: string; pos: number }[];
 
@@ -82,6 +83,11 @@ export const DocEditor = forwardRef<EditorHandle, { content: any; editable: bool
   useEffect(() => { const el = fitEl?.parentElement; if (!el || typeof ResizeObserver === "undefined") return; const ro = new ResizeObserver(([e]) => setAvail(e.contentRect.width)); ro.observe(el); return () => ro.disconnect(); }, [fitEl]);
   const [findOpen, setFindOpen] = useState(false);
   const editorRef = useRef<any>(null);
+  // Pagination spike: on when the document's page settings ask for it, or for everyone with
+  // NEXT_PUBLIC_EDITOR_PAGINATION=1. Off = the established single-sheet editor (safe fallback).
+  const paginate = page.paginate ?? process.env.NEXT_PUBLIC_EDITOR_PAGINATION === "1";
+  const [pages, setPages] = useState(1);
+  const pdims = pageDims(page); const ppad = (page.margin_mm ?? 20) * MM;
   const items = useMemo<SlashItem[]>(() => [
     ...BLOCKS.map(b => ({ key: b.key, label: b.label, group: b.group, run: (e: any) => e.chain().focus().insertContent(b.content).run() })),
     { key: "image", label: "Image (upload)", group: "Media", run: (e: any) => pickImage(e) },
@@ -102,6 +108,7 @@ export const DocEditor = forwardRef<EditorHandle, { content: any; editable: bool
         onPaste: (e: any, files: File[]) => files.forEach(async f => { const url = await uploadImage(f); e.chain().focus().insertContent({ type: "image", attrs: { src: url, alt: f.name } }).run(); }) }),
       SearchReplace, slashExtension(() => items), TrackChanges.configure({ user: props.user || { id: "anon", name: "Someone" } }),
       SignatureField, InitialsField, FormField, PricingTable, PaymentBlock, ApprovalBlock, Video, Columns, Column, Conditional, Variable, PageBreak, SectionBreak, CoverPage, Figure,
+      ...(paginate ? [Pagination.configure({ pageHeight: pdims.h, margin: ppad, gap: 24, headerText: page.header_text, footerText: page.footer_text, pageNumbers: page.page_numbers !== false, onPages: setPages })] : []),
       ...(collab ? [Collaboration.configure({ document: collab.doc }), CollaborationCaret.configure({ provider: collab.provider, user: collab.user })] : []),
     ],
     content: collab ? undefined : content, editable,
@@ -113,7 +120,7 @@ export const DocEditor = forwardRef<EditorHandle, { content: any; editable: bool
         const c = key ? BLOCKS.find(x => x.key === key)?.content : lib ? JSON.parse(lib) : null; if (!c) return false;
         const pos = view.posAtCoords({ left: event.clientX, top: event.clientY });
         if (pos) { event.preventDefault(); editorRef.current?.chain().focus().insertContentAt(pos.pos, c).run(); return true; } return false; } },
-  }, [collab?.doc]);
+  }, [collab?.doc, paginate]);
   editorRef.current = editor;
   useEffect(() => { editor?.setEditable(editable); }, [editable, editor]);
   useEffect(() => { if (!editor) return; (editor.storage as any).trackChanges.user = props.user || { id: "anon", name: "Someone" }; editor.commands.setSuggesting(!!props.suggesting); }, [editor, props.suggesting, props.user?.id]);
@@ -148,11 +155,12 @@ export const DocEditor = forwardRef<EditorHandle, { content: any; editable: bool
           <button key={l} type="button" className="txt" onMouseDown={e => { e.preventDefault(); f(); }}>{l}</button>)}
       </div></BubbleMenu>}
     <div ref={setFitEl} className="page-zoom" data-fit={fit.toFixed(2)} style={{ zoom }}>
-      <div className="sheet" data-testid="sheet" style={{ width: dims.w, minHeight: dims.h, padding: pad, background: page.background || "#fff", fontFamily: page.font_family || undefined, ["--page-h" as any]: `${dims.h}px` }}>
+      <div className={`sheet${paginate ? " paginated" : ""}`} data-testid="sheet" data-pages={paginate ? pages : undefined} style={{ width: dims.w, minHeight: dims.h, padding: pad, background: page.background || "#fff", fontFamily: page.font_family || undefined, ["--page-h" as any]: `${dims.h}px`, ["--pg-bleed" as any]: `${pad}px` }}>
         {page.watermark_text && <div className="sheet-wm" aria-hidden>{page.watermark_text}</div>}
         {page.header_text && <div className="sheet-hf top" style={{ left: pad, right: pad }}>{page.header_text}</div>}
         <EditorContent editor={editor} />
-        <div className="sheet-hf bottom" style={{ left: pad, right: pad }}>{page.footer_text ? page.footer_text.replace("{page}", "1").replace("{pages}", "n") : page.page_numbers === false ? "" : "Page 1 of n"}</div>
+        <div className="sheet-hf bottom" style={{ left: pad, right: pad }}>{paginate ? (page.footer_text ? page.footer_text.replace("{page}", String(pages)).replace("{pages}", String(pages)) : page.page_numbers === false ? "" : `Page ${pages} of ${pages}`)
+          : page.footer_text ? page.footer_text.replace("{page}", "1").replace("{pages}", "n") : page.page_numbers === false ? "" : "Page 1 of n"}</div>
       </div>
     </div>
   </div>;

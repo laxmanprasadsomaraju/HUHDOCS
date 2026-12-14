@@ -1,0 +1,50 @@
+# Alert rules — every alert names its runbook section in docs/RUNBOOKS.md.
+groups:
+  - name: wigmore
+    rules:
+      - alert: ApiDown
+        expr: up{job="wigmore-api"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations: { summary: "API not scraping", runbook: "RUNBOOKS.md#api-down" }
+      - alert: High5xxRate
+        expr: sum(rate(wigmore_http_requests_total{status=~"5.."}[5m])) / clamp_min(sum(rate(wigmore_http_requests_total[5m])), 0.001) > 0.02
+        for: 10m
+        labels: { severity: critical }
+        annotations: { summary: "More than 2% of requests are failing", runbook: "RUNBOOKS.md#elevated-errors" }
+      - alert: SlowRequests
+        expr: histogram_quantile(0.95, sum by (le) (rate(wigmore_http_request_duration_seconds_bucket[10m]))) > 2
+        for: 15m
+        labels: { severity: warning }
+        annotations: { summary: "p95 latency above 2 s", runbook: "RUNBOOKS.md#slow-requests" }
+      - alert: WorkerStalled
+        expr: wigmore_worker_heartbeat_age_seconds > 180 or wigmore_worker_heartbeat_age_seconds == -1
+        for: 5m
+        labels: { severity: critical }
+        annotations: { summary: "Background worker not checking in (emails, webhooks, signing finalisation stall)", runbook: "RUNBOOKS.md#worker-stalled" }
+      - alert: JobBacklog
+        expr: wigmore_job_queue_lag_seconds > 600
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "Oldest runnable job older than 10 minutes", runbook: "RUNBOOKS.md#job-backlog" }
+      - alert: FailedJobs
+        expr: wigmore_jobs{status="failed"} > 0 and increase(wigmore_jobs{status="failed"}[1h]) > 5
+        labels: { severity: warning }
+        annotations: { summary: "Jobs exhausting retries", runbook: "RUNBOOKS.md#failed-jobs" }
+      - alert: EmailFailures
+        expr: wigmore_email_failed_last_hour > 10
+        labels: { severity: warning }
+        annotations: { summary: "Email delivery failing", runbook: "RUNBOOKS.md#email-failures" }
+      - alert: BillingWebhookErrors
+        expr: wigmore_billing_webhook_errors_last_hour > 0
+        labels: { severity: critical }
+        annotations: { summary: "Billing events failing to apply (customers may be wrongly locked/unlocked)", runbook: "RUNBOOKS.md#billing-webhooks" }
+      - alert: IntegrationErrors
+        expr: wigmore_integration_errors_last_hour > 20
+        labels: { severity: warning }
+        annotations: { summary: "Integration calls failing", runbook: "RUNBOOKS.md#integration-errors" }
+      - alert: DbPoolExhausted
+        expr: wigmore_db_pool_connections{state="idle"} == 0 and wigmore_db_pool_connections{state="open"} >= 20
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: "Database pool saturated", runbook: "RUNBOOKS.md#db-pool" }

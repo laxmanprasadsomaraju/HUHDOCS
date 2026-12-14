@@ -13,7 +13,7 @@ import * as Y from "yjs";
 import { seedFragment, fragmentToJSON } from "./lib.mjs";
 
 const API = (process.env.API_URL || "http://localhost:8080").replace(/\/$/, "");
-const SECRET = process.env.COLLAB_SECRET || "";
+const SECRET = (process.env.COLLAB_SECRET_FILE ? (await import("node:fs")).readFileSync(process.env.COLLAB_SECRET_FILE, "utf8").trim() : process.env.COLLAB_SECRET) || "";
 const PORT = Number(process.env.COLLAB_PORT || process.env.PORT || 1234);
 const RECHECK_MS = Number(process.env.COLLAB_RECHECK_MS || 5000);
 if (SECRET.length < 16) { console.error("COLLAB_SECRET (>= 16 chars) is required"); process.exit(1); }

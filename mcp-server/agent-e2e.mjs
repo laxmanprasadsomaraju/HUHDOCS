@@ -18,7 +18,12 @@ function server(key) {
   p.stdout.on("data", d => { buf += d; let i; while ((i = buf.indexOf("\n")) >= 0) { const l = buf.slice(0, i); buf = buf.slice(i + 1); const m = JSON.parse(l); waiters.get(m.id)?.(m); } });
   const rpc = (method, params) => new Promise(r => { const id = ++n; waiters.set(id, r); p.stdin.write(JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\n"); });
   const tool = async (name, args = {}) => { const r = (await rpc("tools/call", { name, arguments: args })).result; if (r.isError) throw new Error(`${name}: ${r.content[0].text}`); return JSON.parse(r.content[0].text); };
-  return { rpc, tool, kill: () => p.kill() };
+  // two-step confirmation (MCP 0.4): preview → token bound to the same arguments → execute
+  const confirm = async (name, args = {}) => { const r1 = (await rpc("tools/call", { name, arguments: args })).result; if (r1.isError) throw new Error(`${name}: ${r1.content[0].text}`);
+    const token = r1.structuredContent?.confirmation_token; if (!token) throw new Error(`${name}: no confirmation token in preview`);
+    const r2 = (await rpc("tools/call", { name, arguments: { ...args, confirmation_token: token } })).result; if (r2.isError) throw new Error(`${name}: ${r2.content[0].text}`); return JSON.parse(r2.content[0].text); };
+  const preview = async (name, args = {}) => (await rpc("tools/call", { name, arguments: args })).result;
+  return { rpc, tool, confirm, preview, kill: () => p.kill() };
 }
 const list = x => Array.isArray(x) ? x : x.items;
 const log = []; const step = (s, d) => { log.push({ step: s, ...d }); console.log(`✓ ${s}`, JSON.stringify(d).slice(0, 160)); };
@@ -38,9 +43,9 @@ try {
   step("quote priced by backend", { number: quote.number, total: quote.totals.total, tcv: quote.totals.tcv, engine: quote.totals.engine_version });
   let sub = await agent.tool("submit_quote", { id: quote.id });
   if (sub.status === "pending_approval") {
-    let refused = false; try { await agent.tool("decide_quote", { id: quote.id, decision: "approved", confirm: true }); } catch { refused = true; }
+    let refused = false; try { await agent.confirm("decide_quote", { id: quote.id, decision: "approved" }); } catch { refused = true; }
     step("agent cannot approve its own quote", { refused });
-    sub = await approver.tool("decide_quote", { id: quote.id, decision: "approved", comment: "approved by manager via MCP", confirm: true });
+    sub = await approver.confirm("decide_quote", { id: quote.id, decision: "approved", comment: "approved by manager via MCP" });
   }
   step("quote approved", { status: sub.status || "approved" });
   const doc = await agent.tool("quote_to_document", { id: quote.id });
@@ -48,10 +53,14 @@ try {
   await agent.tool("set_recipients", { id: docId, recipients: [{ name: `${requirements.contact.first_name} ${requirements.contact.last_name}`, email: requirements.contact.email, role: "signer" }] });
   step("proposal document", { document: docId });
   await agent.tool("request_approval", { id: docId });
-  await approver.tool("decide_document_approval", { id: docId, decision: "approved", confirm: true });
+  await approver.confirm("decide_document_approval", { id: docId, decision: "approved" });
   step("document approved by manager", {});
-  let refusedSend = false; try { await agent.tool("send_document", { id: docId, confirm: false }); } catch { refusedSend = true; }
-  assert.ok(refusedSend); const sent = await agent.tool("send_document", { id: docId, message: "Proposal as discussed.", confirm: true });
+  const pv = await agent.preview("send_document", { id: docId, message: "Proposal as discussed." });
+  assert.equal(pv.structuredContent?.status, "confirmation_required"); assert.match(pv.content[0].text, /nothing has been done/);
+  const stillDraft = await agent.tool("get_document", { id: docId }); assert.notEqual(stillDraft.status, "sent", "preview must not send");
+  // a token for different arguments is refused
+  const wrong = (await agent.rpc("tools/call", { name: "send_document", arguments: { id: docId, message: "DIFFERENT", confirmation_token: pv.structuredContent.confirmation_token } })).result;
+  assert.ok(wrong.isError && /does not match/.test(wrong.content[0].text), "token bound to arguments"); const sent = await agent.confirm("send_document", { id: docId, message: "Proposal as discussed." });
   step("sent (explicit confirm required)", { hash: sent.document_hash });
   // SIMULATED recipient: completes the public signing flow (the agent cannot sign for the customer).
   const url = new URL(sent.links[0].url); const token = url.pathname.split("/").pop();

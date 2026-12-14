@@ -9,16 +9,22 @@ async fn main() -> anyhow::Result<()> {
         let ok = reqwest::Client::builder().no_proxy().timeout(std::time::Duration::from_secs(4)).build()?.get(addr).send().await.map(|r| r.status().is_success()).unwrap_or(false);
         std::process::exit(if ok { 0 } else { 1 });
     }
+    let file_secrets = wigmore_api::load_file_secrets().map_err(|e| anyhow::anyhow!(e))?;
     tracing_subscriber::fmt().with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info,sqlx=warn".into())).json().init();
     let url = std::env::var("DATABASE_URL").unwrap_or_else(|_| "postgres://wigmore:wigmore@localhost:5432/wigmore".into());
     let pool = connect(&url).await?;
     let cfg = Config::from_env();
     let st = AppState::new(pool.clone(), cfg);
     st.storage.ensure_ready().await?;
+    if !file_secrets.is_empty() { tracing::info!(secrets=?file_secrets, "loaded secrets from *_FILE mounts"); }
     if let Err(e) = wigmore_api::production_preflight(&st.cfg) { eprintln!("refusing to start: {e}"); std::process::exit(2); }
+    if std::env::args().nth(1).as_deref().unwrap_or("serve") == "serve" {
+        if let Err(e) = wigmore_api::production_db_preflight(&pool).await { eprintln!("refusing to start: {e}"); std::process::exit(2); }
+    }
     let args: Vec<String> = std::env::args().collect();
     match args.get(1).map(|s| s.as_str()).unwrap_or("serve") {
         "migrate" => { println!("migrations applied"); }
+        "rekey-credentials" => { let (n, f) = wigmore_api::routes::integrations::rekey_all(&st).await?; println!("re-encrypted {n} credential(s) under key version {}; {f} could not be decrypted", std::env::var("CREDENTIALS_KEY_VERSION").unwrap_or("1".into())); if f > 0 { std::process::exit(3); } }
         "seed" => {
             if wigmore_api::is_production() && std::env::var("ALLOW_DEMO_SEED").as_deref() != Ok("true") { anyhow::bail!("demo seed is disabled when APP_ENV=production (demo accounts use a published password)"); }
             seed::seed_demo(&pool).await?; println!("demo data seeded (password: {})", seed::DEMO_PASSWORD); }

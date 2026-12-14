@@ -35,7 +35,9 @@ pub fn spawn(st: AppState) {
         loop {
             match run_once(&st).await { Ok(true) => continue, Ok(false) => {}, Err(e) => tracing::error!(error=%e, "worker error") }
             tick += 1;
+            if tick % 15 == 1 { let _ = sqlx::query("INSERT INTO service_heartbeats (name, beat_at, info) VALUES ('worker', now(), $1) ON CONFLICT (name) DO UPDATE SET beat_at=now(), info=EXCLUDED.info").bind(json!({"pid": std::process::id(), "version": env!("CARGO_PKG_VERSION")})).execute(&st.pool).await; }
             if tick % 30 == 1 { if let Err(e) = scheduled(&st).await { tracing::error!(error=%e, "scheduler error"); } }
+            if tick % 3600 == 1 { if let Err(e) = crate::billing::sweep(&st.pool).await { tracing::error!(error=%e, "billing sweep error"); } }
             tokio::time::sleep(Duration::from_millis(1000)).await;
         }
     });
@@ -275,14 +277,14 @@ async fn execute_action(st: &AppState, org: Uuid, ty: &str, cfg: &Value, ctx: &V
         }
         "send_webhook" => {
             let url = t("url");
-            security::check_outbound_url(&url, st.cfg.allow_private_webhooks).await.map_err(AppError::BadRequest)?;
+            let client = crate::net::guarded_client(&url, &crate::net::Policy::from_env(st.cfg.allow_private_webhooks)).await.map_err(AppError::BadRequest)?;
             let body = json!({"event": ctx["trigger"], "payload": ctx["payload"], "sent_at": chrono::Utc::now()});
             if test { return Ok(("simulated", json!({"url": url}))); }
             let secret: String = sqlx::query_scalar("SELECT coalesce(feature_flags->>'webhook_secret', id::text) FROM organizations WHERE id=$1").bind(org).fetch_one(&st.pool).await?;
             let raw = serde_json::to_vec(&body).unwrap();
             let ts = chrono::Utc::now().timestamp();
             let sig = security::hmac_sha256_hex(secret.as_bytes(), format!("{ts}.{}", String::from_utf8_lossy(&raw)).as_bytes());
-            let res = reqwest::Client::new().post(&url).header("content-type", "application/json").header("x-wigmore-signature", format!("t={ts},v1={sig}")).body(raw).timeout(Duration::from_secs(10)).send().await.map_err(|e| AppError::BadRequest(format!("webhook request failed: {e}")))?;
+            let res = client.post(&url).header("content-type", "application/json").header("x-wigmore-signature", format!("t={ts},v1={sig}")).body(raw).timeout(Duration::from_secs(10)).send().await.map_err(|e| AppError::BadRequest(format!("webhook request failed: {e}")))?;
             if !res.status().is_success() { return Err(AppError::BadRequest(format!("webhook returned HTTP {}", res.status()))); }
             Ok(("ok", json!({"status": res.status().as_u16()})))
         }
@@ -326,11 +328,11 @@ async fn deliver_webhook(st: &AppState, org: Uuid, p: &Value) -> AppResult<()> {
     let ep = p["endpoint_id"].as_str().and_then(|s| Uuid::parse_str(s).ok()).ok_or(AppError::BadRequest("endpoint".into()))?;
     let row: Option<(String, String)> = sqlx::query_as("SELECT url, secret FROM webhook_endpoints WHERE id=$1 AND org_id=$2 AND active").bind(ep).bind(org).fetch_optional(&st.pool).await?;
     let Some((url, secret)) = row else { return Ok(()) };
-    security::check_outbound_url(&url, st.cfg.allow_private_webhooks).await.map_err(AppError::BadRequest)?;
+    let client = crate::net::guarded_client(&url, &crate::net::Policy::from_env(st.cfg.allow_private_webhooks)).await.map_err(AppError::BadRequest)?;
     let body = serde_json::to_vec(&json!({"id": p["event_id"], "event": p["event"], "data": p["data"], "created_at": chrono::Utc::now()})).unwrap();
     let ts = chrono::Utc::now().timestamp();
     let sig = security::hmac_sha256_hex(secret.as_bytes(), format!("{ts}.{}", String::from_utf8_lossy(&body)).as_bytes());
-    let res = reqwest::Client::new().post(&url).header("content-type", "application/json").header("x-wigmore-signature", format!("t={ts},v1={sig}")).header("x-wigmore-event-id", p["event_id"].as_str().unwrap_or("")).body(body)
+    let res = client.post(&url).header("content-type", "application/json").header("x-wigmore-signature", format!("t={ts},v1={sig}")).header("x-wigmore-event-id", p["event_id"].as_str().unwrap_or("")).body(body)
         .timeout(Duration::from_secs(10)).send().await.map_err(|e| AppError::BadRequest(format!("delivery failed: {e}")))?;
     if !res.status().is_success() { return Err(AppError::BadRequest(format!("endpoint returned {}", res.status()))); }
     Ok(())

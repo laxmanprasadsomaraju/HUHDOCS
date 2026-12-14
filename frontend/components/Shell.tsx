@@ -1,5 +1,6 @@
 "use client";
 import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { BillingBanner } from "@/components/Billing";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Home, FileText, LayoutTemplate, Library, Users, Building2, Package, Receipt, ScrollText, DoorOpen, ClipboardList, Workflow, BarChart3, Plug, Code2, Settings, ShieldCheck, Search, Bell, Moon, Sun, ChevronsUpDown, LogOut, Plus, Check , Sparkles , Menu as MenuIcon } from "lucide-react";
@@ -60,6 +61,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <button className="btn ghost icon" onClick={toggleTheme} aria-label="Toggle theme">{theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}</button>
         <button className="btn ghost icon" onClick={() => setNotif(true)} aria-label="Notifications"><Bell size={15} /></button>
       </header>
+      <BillingBanner />
       {children}
     </div>
     {cmd && <CommandPalette onClose={() => setCmd(false)} />}

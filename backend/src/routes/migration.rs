@@ -158,10 +158,16 @@ pub const LIMITATIONS: &[&str] = &[
 async fn start_run(State(st): State<AppState>, a: Auth, Json(b): Json<Value>) -> AppResult<(StatusCode, Json<Value>)> {
     a.require("integrations")?;
     let dry = b.get("dry_run").and_then(|d| d.as_bool()).unwrap_or(true);
-    let data = b.get("data").cloned().ok_or(AppError::BadRequest("data required: {contacts, products, templates, documents}".into()))?;
+    // Generic CSV (any source system): {"csv": {"contacts": "<csv text>", "products": "<csv text>"}}.
+    // Header names become source fields, so `mapping` maps target → CSV column name.
+    let source = if b.get("csv").is_some() { "csv" } else { "pandadoc" };
+    let data = match b.get("csv") {
+        Some(c) => csv_to_data(c).map_err(AppError::BadRequest)?,
+        None => b.get("data").cloned().ok_or(AppError::BadRequest("data required: {contacts, products, templates, documents} (PandaDoc JSON) or csv: {contacts, products}".into()))?,
+    };
     let mapping = b.get("mapping").cloned().unwrap_or(json!({}));
     let mut tx = st.pool.begin().await?;
-    let run: Uuid = sqlx::query_scalar("INSERT INTO migration_runs (org_id, source, dry_run, mapping, created_by) VALUES ($1,'pandadoc',$2,$3,$4) RETURNING id").bind(a.org_id).bind(dry).bind(&mapping).bind(a.user_id).fetch_one(&mut *tx).await?;
+    let run: Uuid = sqlx::query_scalar("INSERT INTO migration_runs (org_id, source, dry_run, mapping, created_by) VALUES ($1,$5,$2,$3,$4) RETURNING id").bind(a.org_id).bind(dry).bind(&mapping).bind(a.user_id).bind(source).fetch_one(&mut *tx).await?;
     let mut n = 0;
     for entity in ["contacts", "products", "templates", "documents"] {
         let arr = data.get(entity).and_then(|v| v.get("results").or(Some(v))).and_then(|v| v.as_array()).cloned().unwrap_or_default();
@@ -209,5 +215,50 @@ mod tests {
         assert!(v("products", json!({"sku":"X","title":"X","price":"10.50"})).is_ok());
         assert!(v("documents", json!({"id":"d1","name":"N","pdf_base64":"aGVsbG8="})).unwrap_err().contains("not a PDF"));
         assert!(v("documents", json!({"name":"N"})).unwrap_err().contains("id"));
+    }
+}
+
+/// Parse CSV text per entity into item objects keyed by header. Limits: 5 MB per file, 5000 rows.
+/// Handles a UTF-8 BOM, quoted fields, and `;` delimiters (common in Irish/EU Excel exports).
+pub fn csv_to_data(c: &Value) -> Result<Value, String> {
+    let mut out = serde_json::Map::new();
+    for entity in ["contacts", "products"] {
+        let Some(text) = c.get(entity).and_then(|v| v.as_str()) else { continue };
+        if text.len() > 5 * 1024 * 1024 { return Err(format!("{entity} CSV larger than 5 MB; split it")); }
+        let text = text.trim_start_matches('\u{feff}');
+        let first = text.lines().next().unwrap_or("");
+        let delim = if first.matches(';').count() > first.matches(',').count() { b';' } else { b',' };
+        let mut rdr = csv::ReaderBuilder::new().delimiter(delim).flexible(true).trim(csv::Trim::All).from_reader(text.as_bytes());
+        let headers: Vec<String> = rdr.headers().map_err(|e| format!("{entity} CSV header: {e}"))?.iter().map(|h| h.to_lowercase().replace(' ', "_")).collect();
+        if headers.is_empty() || headers.iter().all(|h| h.is_empty()) { return Err(format!("{entity} CSV has no header row")); }
+        let mut rows = vec![];
+        for (i, rec) in rdr.records().enumerate() {
+            let rec = rec.map_err(|e| format!("{entity} CSV row {}: {e}", i + 2))?;
+            if rec.iter().all(|f| f.is_empty()) { continue; }
+            let mut o = serde_json::Map::new();
+            for (h, v) in headers.iter().zip(rec.iter()) { if !h.is_empty() { o.insert(h.clone(), json!(v)); } }
+            o.insert("_row".into(), json!(i + 2));
+            rows.push(Value::Object(o));
+            if rows.len() > 5000 { return Err("at most 5000 rows per run; split the import".into()); }
+        }
+        out.insert(entity.into(), Value::Array(rows));
+    }
+    if out.is_empty() { return Err("csv must contain contacts and/or products".into()); }
+    Ok(Value::Object(out))
+}
+
+#[cfg(test)]
+mod csv_tests {
+    use super::*;
+    #[test] fn parses_bom_semicolons_and_quotes() {
+        let d = csv_to_data(&json!({"contacts": "\u{feff}Email;First Name;Last Name;Company\na@x.ie;Aoife;Byrne;\"Byrne & Co; Ltd\"\n;;;\nb@y.ie;Ben;Ng;Y"})).unwrap();
+        let c = d["contacts"].as_array().unwrap();
+        assert_eq!(c.len(), 2); assert_eq!(c[0]["email"], "a@x.ie"); assert_eq!(c[0]["first_name"], "Aoife"); assert_eq!(c[0]["company"], "Byrne & Co; Ltd"); assert_eq!(c[1]["_row"], 4);
+    }
+    #[test] fn maps_csv_headers() {
+        let d = csv_to_data(&json!({"products": "SKU,Name,Price\nX1,Widget,10.50"})).unwrap();
+        let m = mapped("products", &d["products"][0], &json!({"products": {"name": "name", "unit_price": "price"}}));
+        assert_eq!(m["sku"], "X1"); assert_eq!(m["name"], "Widget"); assert_eq!(m["unit_price"], "10.50");
+        assert!(csv_to_data(&json!({})).is_err());
     }
 }

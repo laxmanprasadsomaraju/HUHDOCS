@@ -42,22 +42,62 @@ pub fn routes() -> Router<AppState> {
         .route("/migration/pandadoc", post(migrate_pandadoc))
 }
 
-fn key(st: &AppState) -> Aes256Gcm { Aes256Gcm::new_from_slice(&sha2::Sha256::digest(st.cfg.credentials_key.as_bytes())).unwrap() }
+fn derive(secret: &str) -> Aes256Gcm { Aes256Gcm::new_from_slice(&sha2::Sha256::digest(secret.as_bytes())).unwrap() }
+/// Current key version (`CREDENTIALS_KEY_VERSION`, default 1). Ciphertexts are tagged `v<N>:`.
+fn key_version() -> u32 { std::env::var("CREDENTIALS_KEY_VERSION").ok().and_then(|v| v.parse().ok()).filter(|v| *v >= 1).unwrap_or(1) }
+/// Key for a version: the current one, or a retired one from `CREDENTIALS_KEY_PREVIOUS`
+/// (`"1=<old key>,2=<older>"`) so stored credentials stay readable during rotation.
+fn key_for(st: &AppState, v: u32) -> Option<Aes256Gcm> {
+    if v == key_version() { return Some(derive(&st.cfg.credentials_key)); }
+    std::env::var("CREDENTIALS_KEY_PREVIOUS").ok()?.split(',').find_map(|kv| { let (n, k) = kv.trim().split_once('=')?; (n.parse::<u32>().ok()? == v).then(|| derive(k)) })
+}
+fn key(st: &AppState) -> Aes256Gcm { derive(&st.cfg.credentials_key) }
+
+#[cfg(test)]
+mod key_tests {
+    #[test] fn version_tags_parse() {
+        assert!(super::needs_rekey("v0:aa:bb") || super::key_version() == 0);
+        assert!(!super::needs_rekey(&format!("v{}:aa:bb", super::key_version())));
+        assert!(!super::needs_rekey("garbage"));
+    }
+}
 use sha2::Digest;
 
 pub fn encrypt(st: &AppState, plain: &str) -> String {
     let nonce: [u8; 12] = rand::random();
     let ct = key(st).encrypt(Nonce::from_slice(&nonce), plain.as_bytes()).expect("encrypt");
     use base64::Engine;
-    format!("v1:{}:{}", base64::engine::general_purpose::STANDARD.encode(nonce), base64::engine::general_purpose::STANDARD.encode(ct))
+    format!("v{}:{}:{}", key_version(), base64::engine::general_purpose::STANDARD.encode(nonce), base64::engine::general_purpose::STANDARD.encode(ct))
 }
 pub fn decrypt(st: &AppState, enc: &str) -> Option<String> {
     use base64::Engine;
     let mut p = enc.split(':');
-    if p.next()? != "v1" { return None; }
+    let v: u32 = p.next()?.strip_prefix('v')?.parse().ok()?;
     let nonce = base64::engine::general_purpose::STANDARD.decode(p.next()?).ok()?;
     let ct = base64::engine::general_purpose::STANDARD.decode(p.next()?).ok()?;
-    String::from_utf8(key(st).decrypt(Nonce::from_slice(&nonce), ct.as_ref()).ok()?).ok()
+    if nonce.len() != 12 { return None; }
+    String::from_utf8(key_for(st, v)?.decrypt(Nonce::from_slice(&nonce), ct.as_ref()).ok()?).ok()
+}
+/// True when a ciphertext was written with a retired key version (re-encrypt it).
+pub fn needs_rekey(enc: &str) -> bool { enc.split(':').next().and_then(|t| t.strip_prefix('v')).and_then(|n| n.parse::<u32>().ok()).is_some_and(|v| v != key_version()) }
+
+/// Long-lived encrypted columns (short-lived OAuth/SSO state rows expire within minutes).
+pub const REKEY_COLUMNS: &[(&str, &str)] = &[("connectors", "encrypted_credentials"), ("sso_connections", "oidc_client_secret_enc")];
+
+/// Re-encrypt every stored credential under the current key version. Idempotent.
+pub async fn rekey_all(st: &AppState) -> anyhow::Result<(u64, u64)> {
+    let (mut done, mut failed) = (0u64, 0u64);
+    for (table, col) in REKEY_COLUMNS {
+        let rows: Vec<(Uuid, String)> = sqlx::query_as(&format!("SELECT id, {col} FROM {table} WHERE {col} IS NOT NULL")).fetch_all(&st.pool).await?;
+        for (id, enc) in rows {
+            if !needs_rekey(&enc) { continue; }
+            match decrypt(st, &enc) {
+                Some(plain) => { sqlx::query(&format!("UPDATE {table} SET {col}=$2 WHERE id=$1")).bind(id).bind(encrypt(st, &plain)).execute(&st.pool).await?; done += 1; }
+                None => { tracing::error!(%table, %id, "credential cannot be decrypted with any configured key"); failed += 1; }
+            }
+        }
+    }
+    Ok((done, failed))
 }
 
 fn now() -> i64 { chrono::Utc::now().timestamp() }
@@ -74,6 +114,8 @@ async fn catalog(State(st): State<AppState>, a: Auth) -> AppResult<Json<Value>> 
         "capabilities": s.caps.iter().map(cap_name).collect::<Vec<_>>(),
         "oauth_app_configured": s.auth != AuthKind::OAuth2 || cx::client_credentials(s).is_some(),
         "availability": "implemented", "verification": "mock_contract", "live_verified": false, "setup_docs": s.docs,
+        // which endpoint this server actually calls: the contract mock (test/demo) or the real provider
+        "provider_mode": if cx::mock_base().is_some() { "mock" } else { "live" },
         "connection": connected.get(s.id),
     })).collect();
     out.push(json!({"id": "pandadoc", "name": "PandaDoc (migration)", "category": "Migration", "auth": "api_key", "capabilities": ["import"], "availability": "implemented", "verification": "fixture", "live_verified": false, "connection": connected.get("pandadoc")}));
@@ -271,9 +313,9 @@ async fn test_connection(State(st): State<AppState>, a: Auth, Path(provider): Pa
         "google_drive" => call(&st, a.org_id, &c, "test", || req(&c, reqwest::Method::GET, &format!("{b}/drive/v3/about?fields=user"))).await,
         "onedrive" | "sharepoint" => call(&st, a.org_id, &c, "test", || req(&c, reqwest::Method::GET, &format!("{b}/v1.0/me"))).await,
         "dropbox" => call(&st, a.org_id, &c, "test", || req(&c, reqwest::Method::POST, "https://api.dropboxapi.com/2/users/get_current_account")).await,
-        "slack" if c.creds["webhook_url"].is_string() => { let u = c.creds["webhook_url"].as_str().unwrap().to_string(); call(&st, a.org_id, &c, "test", || reqwest::Client::new().post(cx::provider_url(&u)).json(&json!({"text": "Wigmore Doc connection test"}))).await }
+        "slack" if c.creds["webhook_url"].is_string() => { let u = cx::provider_url(c.creds["webhook_url"].as_str().unwrap()); let cl = guard(&st, &u).await?; call(&st, a.org_id, &c, "test", || cl.post(&u).json(&json!({"text": "Wigmore Doc connection test"}))).await }
         "slack" => call(&st, a.org_id, &c, "test", || req(&c, reqwest::Method::POST, "https://slack.com/api/auth.test")).await,
-        "teams" | "zapier" | "make" => { let u = c.creds["webhook_url"].as_str().unwrap_or("").to_string(); call(&st, a.org_id, &c, "test", || reqwest::Client::new().post(cx::provider_url(&u)).json(&teams_card("Wigmore Doc connection test", "If you can read this, notifications are working.", None))).await }
+        "teams" | "zapier" | "make" => { let u = cx::provider_url(c.creds["webhook_url"].as_str().unwrap_or("")); let cl = guard(&st, &u).await?; call(&st, a.org_id, &c, "test", || cl.post(&u).json(&teams_card("Wigmore Doc connection test", "If you can read this, notifications are working.", None))).await }
         "stripe" => call(&st, a.org_id, &c, "test", || req(&c, reqwest::Method::GET, "https://api.stripe.com/v1/balance")).await,
         "paypal" => paypal_token(&st, a.org_id, &c).await.map(|_| cx::Resp { status: 200, body: json!({}), attempts: 1, ms: 0 }),
         "quickbooks" => { let realm = c.creds["realm_id"].as_str().unwrap_or("").to_string(); call(&st, a.org_id, &c, "test", || req(&c, reqwest::Method::GET, &format!("{b}/v3/company/{realm}/companyinfo/{realm}"))).await }
@@ -455,7 +497,7 @@ async fn notify_channel(State(st): State<AppState>, a: Auth, Path(provider): Pat
 pub async fn notify(st: &AppState, org: Uuid, provider: &str, title: &str, text: &str, link: Option<&str>, channel: Option<&str>) -> AppResult<Value> {
     let c = load_conn(st, org, provider).await?;
     let r = match provider {
-        "slack" if c.creds["webhook_url"].is_string() => { let u = c.creds["webhook_url"].as_str().unwrap().to_string(); let body = json!({"text": format!("*{title}*\n{text}{}", link.map(|l| format!("\n<{l}|Open in Wigmore Doc>")).unwrap_or_default())}); call(st, org, &c, "notify", || reqwest::Client::new().post(cx::provider_url(&u)).json(&body)).await? }
+        "slack" if c.creds["webhook_url"].is_string() => { let u = cx::provider_url(c.creds["webhook_url"].as_str().unwrap()); let cl = guard(st, &u).await?; let body = json!({"text": format!("*{title}*\n{text}{}", link.map(|l| format!("\n<{l}|Open in Wigmore Doc>")).unwrap_or_default())}); call(st, org, &c, "notify", || cl.post(&u).json(&body)).await? }
         "slack" => {
             let ch = channel.or(c.mapping["channel"].as_str()).or(c.config["channel"].as_str()).ok_or(AppError::BadRequest("Slack needs a channel (config.channel or mapping.channel)".into()))?.to_string();
             let body = json!({"channel": ch, "text": format!("{title}: {text}"), "blocks": [{"type": "section", "text": {"type": "mrkdwn", "text": format!("*{title}*\n{text}")}}], "unfurl_links": false});
@@ -463,8 +505,8 @@ pub async fn notify(st: &AppState, org: Uuid, provider: &str, title: &str, text:
             if r.body["ok"] == json!(false) { log_call(st, org, c.id, "notify", "error", &r, None, &format!("Slack: {}", r.body["error"])).await?; return Err(AppError::BadRequest(format!("Slack error: {}", r.body["error"].as_str().unwrap_or("unknown")))); }
             r
         }
-        "teams" => { let u = c.creds["webhook_url"].as_str().unwrap_or("").to_string(); let body = teams_card(title, text, link); call(st, org, &c, "notify", || reqwest::Client::new().post(cx::provider_url(&u)).json(&body)).await? }
-        "zapier" | "make" => { let u = c.creds["webhook_url"].as_str().unwrap_or("").to_string(); let body = json!({"title": title, "text": text, "link": link, "org_id": org}); call(st, org, &c, "notify", || reqwest::Client::new().post(cx::provider_url(&u)).json(&body)).await? }
+        "teams" => { let u = cx::provider_url(c.creds["webhook_url"].as_str().unwrap_or("")); let cl = guard(st, &u).await?; let body = teams_card(title, text, link); call(st, org, &c, "notify", || cl.post(&u).json(&body)).await? }
+        "zapier" | "make" => { let u = cx::provider_url(c.creds["webhook_url"].as_str().unwrap_or("")); let cl = guard(st, &u).await?; let body = json!({"title": title, "text": text, "link": link, "org_id": org}); call(st, org, &c, "notify", || cl.post(&u).json(&body)).await? }
         other => return Err(AppError::BadRequest(format!("{other} is not a messaging integration"))),
     };
     log_call(st, org, c.id, "notify", "ok", &r, Some(1), title).await?;
@@ -620,7 +662,7 @@ async fn list_hooks(State(st): State<AppState>, a: Auth) -> AppResult<Json<Value
 async fn create_hook(State(st): State<AppState>, a: Auth, Json(b): Json<Value>) -> AppResult<(StatusCode, Json<Value>)> {
     a.require("integrations")?;
     let url = req_s(&b, "url")?;
-    check_outbound_url(&url, st.cfg.allow_private_webhooks).await.map_err(AppError::BadRequest)?;
+    crate::net::vet(&url, &crate::net::Policy::from_env(st.cfg.allow_private_webhooks)).await.map_err(AppError::BadRequest)?;
     let events: Vec<String> = b.get("events").and_then(|e| e.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or(vec!["*".into()]);
     let secret = format!("whsec_{}", random_token(32));
     let id: Uuid = sqlx::query_scalar("INSERT INTO webhook_endpoints (org_id, url, secret, events) VALUES ($1,$2,$3,$4) RETURNING id").bind(a.org_id).bind(&url).bind(&secret).bind(&events).fetch_one(&st.pool).await?;
@@ -697,4 +739,9 @@ mod tests {
     #[tokio::test] async fn encrypt_nonce_unique() { let s = st(); assert_ne!(encrypt(&s, "x"), encrypt(&s, "x")); }
     #[tokio::test] async fn decrypt_tampered() { let s = st(); let mut e = encrypt(&s, "x"); e.push('A'); assert!(decrypt(&s, &e).is_none()); assert!(decrypt(&s, "v2:aa:bb").is_none()); }
     #[test] fn teams_card_shape() { let c = teams_card("T", "x", Some("https://a")); assert_eq!(c["attachments"][0]["contentType"], "application/vnd.microsoft.card.adaptive"); assert_eq!(c["attachments"][0]["content"]["actions"][0]["url"], "https://a"); }
+}
+
+/// Pinned, SSRF-checked client for a URL a tenant configured (webhook URLs).
+async fn guard(st: &AppState, url: &str) -> AppResult<reqwest::Client> {
+    crate::net::guarded_client(url, &crate::net::Policy::from_env(st.cfg.allow_private_webhooks)).await.map_err(|e| AppError::BadRequest(format!("webhook URL rejected: {e}")))
 }

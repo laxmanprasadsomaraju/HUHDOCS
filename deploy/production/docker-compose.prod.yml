@@ -1,0 +1,199 @@
+# Wigmore Doc — production single-host stack.
+#
+#   1. Put secrets in ./secrets/*.txt (see README.md; generate with scripts/gen-secrets.sh) — never in .env
+#   2. cp prod.env.example prod.env   and set the domain, S3 bucket and mail provider
+#   3. docker compose -f docker-compose.prod.yml --env-file prod.env config   # validates
+#   4. docker compose -f docker-compose.prod.yml --env-file prod.env up -d
+#
+# Differences from the development compose file: no Mailpit/MinIO/demo data, no default
+# passwords (missing values abort `compose config`), secrets via files (*_FILE), TLS-terminating
+# reverse proxy as the only public entry point, private backend network, pinned image versions,
+# non-root/read-only containers where the image allows, resource limits, backups and monitoring.
+# The API refuses to start with insecure settings (production preflight, APP_ENV=production).
+#
+# STATUS: validated with `docker compose config`; NOT yet run on a production host (owner action:
+# docs/PHASE4_DEPLOYMENT_VERIFICATION.md).
+
+name: wigmore
+
+x-hardening: &hardening
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  logging: { driver: json-file, options: { max-size: "20m", max-file: "5" } }
+
+x-api-env: &api-env
+  APP_ENV: production
+  PUBLIC_APP_URL: https://${APP_DOMAIN:?set APP_DOMAIN}
+  PUBLIC_API_URL: https://${APP_DOMAIN}
+  COOKIE_SECURE: "true"
+  DATABASE_URL_FILE: /run/secrets/database_url
+  CREDENTIALS_KEY_FILE: /run/secrets/credentials_key
+  CREDENTIALS_KEY_VERSION: ${CREDENTIALS_KEY_VERSION:-1}
+  COLLAB_SECRET_FILE: /run/secrets/collab_secret
+  PAYMENT_WEBHOOK_SECRET_FILE: /run/secrets/payment_webhook_secret
+  GOTENBERG_URL: http://gotenberg:3000
+  PDF_RENDERER: gotenberg
+  S3_ENDPOINT: ${S3_ENDPOINT:?set S3_ENDPOINT (AWS S3, Hetzner, R2, or a MinIO you operate)}
+  S3_BUCKET: ${S3_BUCKET:?set S3_BUCKET}
+  S3_REGION: ${S3_REGION:-eu-west-1}
+  S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY}
+  S3_SECRET_KEY_FILE: /run/secrets/s3_secret_key
+  CLAMAV_ADDR: clamav:3310
+  CLAMAV_REQUIRED: "true"
+  MAIL_TRANSPORT: ${MAIL_TRANSPORT:?set MAIL_TRANSPORT (smtp, postmark or sendgrid)}
+  MAIL_FROM: ${MAIL_FROM:?set MAIL_FROM}
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_USERNAME: ${SMTP_USERNAME:-}
+  SMTP_PASSWORD_FILE: /run/secrets/smtp_password
+  MAIL_API_KEY_FILE: /run/secrets/mail_api_key
+  COLLAB_PUBLIC_URL: wss://${APP_DOMAIN}/collab
+  SUPPORT_INBOX: ${SUPPORT_INBOX:-}
+  BILLING_STRIPE_SECRET_KEY_FILE: /run/secrets/billing_stripe_secret_key
+  BILLING_STRIPE_WEBHOOK_SECRET_FILE: /run/secrets/billing_stripe_webhook_secret
+  LIVE_PAYMENTS_AUTHORISED: ${LIVE_PAYMENTS_AUTHORISED:-false}
+  OUTBOUND_ALLOW_HOSTS: ${OUTBOUND_ALLOW_HOSTS:-}
+  RUST_LOG: info,sqlx=warn
+
+x-api-secrets: &api-secrets
+  [database_url, credentials_key, collab_secret, payment_webhook_secret, s3_secret_key, smtp_password, mail_api_key, billing_stripe_secret_key, billing_stripe_webhook_secret]
+
+services:
+  proxy:
+    <<: *hardening
+    image: caddy:2.11-alpine
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment: { APP_DOMAIN: "${APP_DOMAIN}", SITE_DOMAIN: "${SITE_DOMAIN:-}", ACME_EMAIL: "${ACME_EMAIL:?set ACME_EMAIL}" }
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy_data:/data", "caddy_config:/config", "../../website/out:/srv/site:ro"]
+    networks: [edge]
+    depends_on: { web: { condition: service_healthy }, api: { condition: service_healthy } }
+    deploy: { resources: { limits: { memory: 256m } } }
+
+  postgres:
+    <<: *hardening
+    image: postgres:17.12-alpine3.24
+    environment: { POSTGRES_USER: wigmore, POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password, POSTGRES_DB: wigmore }
+    secrets: [postgres_password]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U wigmore"], interval: 5s, retries: 30 }
+    networks: [backend]
+    shm_size: 256m
+    deploy: { resources: { limits: { memory: 2g } } }
+
+  gotenberg:
+    <<: *hardening
+    image: gotenberg/gotenberg:8
+    user: "1001"
+    command: ["gotenberg", "--chromium-disable-javascript=true", "--chromium-allow-list=file:///tmp/.*", "--chromium-auto-start=true", "--chromium-start-timeout=60s", "--api-timeout=90s", "--log-format=json"]
+    healthcheck: { test: ["CMD", "curl", "-sf", "http://localhost:3000/health"], interval: 15s, retries: 10 }
+    networks: [backend]
+    deploy: { resources: { limits: { memory: 1g } } }
+
+  clamav:
+    <<: *hardening
+    image: clamav/clamav:1.5-debian
+    healthcheck: { test: ["CMD", "clamdcheck.sh"], interval: 30s, retries: 20, start_period: 300s }
+    volumes: ["clamav:/var/lib/clamav"]
+    networks: [backend, egress]   # needs outbound access for signature updates (freshclam)
+    deploy: { resources: { limits: { memory: 3g } } }
+
+  api:
+    <<: *hardening
+    build: { context: ../../backend, dockerfile: Dockerfile }
+    image: wigmore-api:${RELEASE:-local}
+    environment: { <<: *api-env, RUN_WORKER: "false" }
+    secrets: *api-secrets
+    read_only: true
+    tmpfs: ["/tmp:size=256m"]
+    cap_drop: [ALL]
+    command: ["sh", "-c", "wigmore-api migrate && wigmore-api serve"]
+    healthcheck: { test: ["CMD", "wigmore-api", "healthcheck"], interval: 10s, retries: 12 }
+    depends_on: { postgres: { condition: service_healthy }, clamav: { condition: service_healthy }, gotenberg: { condition: service_healthy } }
+    networks: [backend, egress]
+    deploy: { resources: { limits: { memory: 1g } } }
+
+  worker:
+    <<: *hardening
+    image: wigmore-api:${RELEASE:-local}
+    environment: { <<: *api-env, HEALTHCHECK_URL: "http://api:8080/health/ready" }
+    secrets: *api-secrets
+    read_only: true
+    tmpfs: ["/tmp:size=256m"]
+    cap_drop: [ALL]
+    command: ["wigmore-api", "worker"]
+    depends_on: { api: { condition: service_healthy } }
+    networks: [backend, egress]
+    deploy: { resources: { limits: { memory: 1g } } }
+
+  collab:
+    <<: *hardening
+    build: { context: ../../collab-server }
+    environment: { API_URL: "http://api:8080", COLLAB_SECRET_FILE: /run/secrets/collab_secret, COLLAB_PORT: "1234" }
+    secrets: [collab_secret]
+    read_only: true
+    cap_drop: [ALL]
+    depends_on: { api: { condition: service_healthy } }
+    networks: [backend, edge]
+    deploy: { resources: { limits: { memory: 512m } } }
+
+  web:
+    <<: *hardening
+    build: { context: ../../frontend, dockerfile: Dockerfile }
+    environment: { API_URL: "http://api:8080", NODE_ENV: production }
+    read_only: true
+    tmpfs: ["/tmp:size=64m"]
+    cap_drop: [ALL]
+    healthcheck: { test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"], interval: 15s, retries: 10 }
+    depends_on: { api: { condition: service_healthy } }
+    networks: [backend, edge]
+    deploy: { resources: { limits: { memory: 512m } } }
+
+  backup:
+    <<: *hardening
+    image: postgres:17.12-alpine3.24
+    environment:
+      PGHOST: postgres
+      PGUSER: wigmore
+      PGPASSWORD_FILE: /run/secrets/postgres_password
+      BACKUP_PASSPHRASE_FILE: /run/secrets/backup_passphrase
+      BACKUP_DIR: /backups
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
+      BACKUP_INTERVAL_SECONDS: ${BACKUP_INTERVAL_SECONDS:-86400}
+    secrets: [postgres_password, backup_passphrase]
+    volumes: ["../../scripts:/scripts:ro", "${BACKUP_HOST_DIR:-./backups}:/backups"]
+    entrypoint: ["sh", "/scripts/backup-loop.sh"]
+    depends_on: { postgres: { condition: service_healthy } }
+    networks: [backend, egress]   # egress only to install gnupg at start; ship a prebuilt image to remove it
+
+  prometheus:
+    <<: *hardening
+    profiles: ["monitoring"]
+    image: prom/prometheus:v3.17.0
+    volumes: ["./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro", "./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro", "prometheus:/prometheus"]
+    networks: [backend]
+  alertmanager:
+    <<: *hardening
+    profiles: ["monitoring"]
+    image: prom/alertmanager:v0.35.1
+    volumes: ["./monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro"]
+    networks: [backend, egress]
+
+networks:
+  edge: {}
+  backend: { internal: true }   # no route to the internet; only services also on `egress` can call out
+  egress: {}
+
+volumes: { pgdata: {}, clamav: {}, caddy_data: {}, caddy_config: {}, prometheus: {} }
+
+secrets:
+  postgres_password: { file: ./secrets/postgres_password.txt }
+  database_url: { file: ./secrets/database_url.txt }
+  credentials_key: { file: ./secrets/credentials_key.txt }
+  collab_secret: { file: ./secrets/collab_secret.txt }
+  payment_webhook_secret: { file: ./secrets/payment_webhook_secret.txt }
+  s3_secret_key: { file: ./secrets/s3_secret_key.txt }
+  smtp_password: { file: ./secrets/smtp_password.txt }
+  mail_api_key: { file: ./secrets/mail_api_key.txt }
+  billing_stripe_secret_key: { file: ./secrets/billing_stripe_secret_key.txt }
+  billing_stripe_webhook_secret: { file: ./secrets/billing_stripe_webhook_secret.txt }
+  backup_passphrase: { file: ./secrets/backup_passphrase.txt }

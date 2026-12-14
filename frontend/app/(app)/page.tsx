@@ -5,6 +5,7 @@ import { FilePlus2, Receipt, ScrollText, ArrowRight } from "lucide-react";
 import { api, ago, money } from "@/lib/api";
 import { useApi, Status, Loading, PageHead, Empty } from "@/components/ui";
 import { useMe } from "@/components/Shell";
+import { OnboardingChecklist } from "@/components/Onboarding";
 
 export default function Home() {
   const router = useRouter(); const me = useMe();
@@ -15,6 +16,7 @@ export default function Home() {
   return <div className="page">
     <PageHead title={<span className="serif" style={{ fontSize: 28 }} suppressHydrationWarning>{greet}{me?.user?.name ? `, ${me.user.name.split(" ")[0]}` : ""}.</span>} sub="Here's what needs your attention today."
       actions={<><Link className="btn" href="/quotes/new"><Receipt /> New quote</Link><button className="btn primary" onClick={newDoc}><FilePlus2 /> New document</button></>} />
+    <OnboardingChecklist />
     {loading || !h ? <Loading /> : <>
       <div className="grid g4 mb-16">
         {[["Drafts", h.drafts, "in progress"], ["Awaiting signature", h.awaiting_signature, "sent or viewed"], ["Completed · 30d", h.completed_30d, "fully signed"], ["Open pipeline", money(h.open_pipeline), "approved & sent quotes, TCV"]].map(([l, v, n]) =>

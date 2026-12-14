@@ -134,8 +134,7 @@ async fn invoke(State(st): State<AppState>, a: Auth, Path(cap): Path<String>, Js
     let (_, needs_approval) = *CAPS.iter().find(|(c, _)| *c == cap).ok_or(AppError::NotFound)?;
     if ["generate_proposal", "rewrite", "translate"].contains(&cap.as_str()) { a.require("write")?; }
     // Usage limit
-    let (used, credits): (i64, i32) = sqlx::query_as("SELECT (SELECT count(*) FROM ai_requests WHERE org_id=$1 AND created_at >= date_trunc('month', now())), p.ai_credits_per_month FROM organizations o JOIN plans p ON p.id=o.plan_id WHERE o.id=$1").bind(a.org_id).fetch_one(&st.pool).await?;
-    if used >= credits as i64 { return Err(AppError::Limit(format!("monthly AI credit limit ({credits}) reached"))); }
+    crate::billing::check_ai_fair_use(&st.pool, a.org_id).await?;
     let llm = llm_mode(&st, a.org_id).await?;
     let external = llm.is_some();
     let ctx: String = sqlx::query_scalar("SELECT coalesce(feature_flags->>'ai_business_context','') FROM organizations WHERE id=$1").bind(a.org_id).fetch_one(&st.pool).await?;

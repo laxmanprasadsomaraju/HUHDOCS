@@ -1,0 +1,21 @@
+{
+  "_comment": "Catalogue and guided-selling rules created in org A for cases with setup.catalogue=true. Prices are test values only.",
+  "products": [
+    { "sku": "EVAL-SEAT", "name": "Eval seat licence", "charge_type": "recurring", "unit_price": "49.00", "unit_cost": "10.00", "tax_rate": "0.23" },
+    { "sku": "EVAL-SUP-PREM", "name": "Eval premium support", "charge_type": "recurring", "unit_price": "500.00", "unit_cost": "200.00", "tax_rate": "0.23" },
+    { "sku": "EVAL-ONB", "name": "Eval professional onboarding", "charge_type": "one_time", "unit_price": "1500.00", "unit_cost": "600.00", "tax_rate": "0.23" },
+    { "sku": "EVAL-TRAIN", "name": "Eval training day", "charge_type": "one_time", "unit_price": "900.00", "unit_cost": "300.00", "tax_rate": "0.23" }
+  ],
+  "guided": {
+    "questions": [
+      { "id": "users", "kind": "number", "text": "How many users?", "min": 1, "max": 500, "required": true, "adds": [{ "sku": "EVAL-SEAT", "per_unit": 1 }] },
+      { "id": "support", "kind": "choice", "text": "Support level", "options": [
+        { "value": "std", "label": "Standard", "adds": [] },
+        { "value": "prem", "label": "Premium", "adds": [{ "sku": "EVAL-SUP-PREM", "quantity": "1" }] } ] },
+      { "id": "onboarding", "kind": "choice", "text": "Onboarding", "options": [
+        { "value": "none", "label": "Self-serve", "adds": [] },
+        { "value": "pro", "label": "Professional onboarding", "adds": [{ "sku": "EVAL-ONB", "quantity": "1" }] } ] },
+      { "id": "training_days", "kind": "number", "text": "Training days", "min": 0, "max": 20, "adds": [{ "sku": "EVAL-TRAIN", "per_unit": 1 }] }
+    ]
+  }
+}

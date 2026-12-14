@@ -51,6 +51,11 @@ impl T {
         assert_eq!(s, StatusCode::CREATED, "{v}");
         (v["token"].as_str().unwrap().to_string(), v["org_id"].as_str().unwrap().to_string(), email)
     }
+    /// Puts an organisation on the Business plan (internal, not billed) for Business-only features.
+    pub async fn business(&self, org_id: &str) {
+        sqlx::query("UPDATE organizations SET plan_id='business' WHERE id=$1::uuid").bind(org_id).execute(&self.st.pool).await.unwrap();
+        sqlx::query("UPDATE subscriptions SET plan_id='business', status='internal' WHERE org_id=$1::uuid").bind(org_id).execute(&self.st.pool).await.unwrap();
+    }
     /// Invites and accepts a user with `role` into the org of `owner`; returns token
     pub async fn member(&self, owner: &str, role: &str) -> String {
         let email = format!("{role}-{}@test.dev", uniq());

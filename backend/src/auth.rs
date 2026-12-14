@@ -77,6 +77,7 @@ impl FromRequestParts<AppState> for Auth {
             let (user_id, org_id, role, permissions, email, name, pa, scopes, policy) = row.ok_or(AppError::Unauthorized)?;
             if !crate::routes::sso::policy_allows_ip(&policy, &client_ip(&parts.headers)) { return Err(AppError::Forbidden("access from this network is not allowed by your organisation".into())); }
             sqlx::query("UPDATE api_keys SET last_used_at=now() WHERE key_hash=$1").bind(&hash).execute(&st.pool).await?;
+            if !matches!(parts.method, Method::GET | Method::HEAD | Method::OPTIONS) && !pa { crate::billing::enforce_write_access(&st.pool, org_id, parts.uri.path()).await?; }
             return Ok(Auth { user_id, org_id, role, permissions, email, name, via_api_key: true, is_platform_admin: pa, scopes });
         }
         let row: Option<(Uuid, Uuid, String, Vec<String>, String, String, bool, bool, bool, serde_json::Value, bool)> = sqlx::query_as(
@@ -91,6 +92,7 @@ impl FromRequestParts<AppState> for Auth {
         if policy["require_mfa"].as_bool() == Some(true) && !mfa_enabled && !via_sso && !pa && !(path.ends_with("/auth/mfa/setup") || path.ends_with("/auth/mfa/enable") || path.ends_with("/auth/me") || path.ends_with("/auth/logout")) {
             return Err(AppError::Forbidden("MFA_SETUP_REQUIRED: your organisation requires two-factor authentication".into()));
         }
+        if !matches!(parts.method, Method::GET | Method::HEAD | Method::OPTIONS) && !pa { crate::billing::enforce_write_access(&st.pool, org_id, path).await?; }
         Ok(Auth { user_id, org_id, role, permissions, email, name, via_api_key: false, is_platform_admin: pa, scopes: vec![] })
     }
 }

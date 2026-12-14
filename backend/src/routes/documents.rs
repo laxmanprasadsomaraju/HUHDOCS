@@ -509,8 +509,9 @@ async fn upload_asset(State(st): State<AppState>, a: Auth, mut mp: Multipart) ->
 
 pub fn docx_to_content(bytes: &[u8]) -> Result<Value, String> {
     let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|_| "not a valid .docx file".to_string())?;
-    let mut xml = String::new();
-    { use std::io::Read; let mut f = zip.by_name("word/document.xml").map_err(|_| "word/document.xml missing".to_string())?; if f.size() > 50_000_000 { return Err("document.xml too large".into()); } f.read_to_string(&mut xml).map_err(|e| e.to_string())?; }
+    security::check_zip_archive(&mut zip, &security::ZipLimits::DOCX)?;
+    let xml = security::read_zip_entry_limited(&mut zip, "word/document.xml", security::ZipLimits::DOCX.max_entry_bytes)?;
+    let xml = String::from_utf8(xml).map_err(|_| "document.xml is not valid UTF-8".to_string())?;
     let para_re = regex::Regex::new(r"(?s)<w:p[ >].*?</w:p>").unwrap();
     let style_re = regex::Regex::new(r#"<w:pStyle w:val="([^"]+)""#).unwrap();
     let text_re = regex::Regex::new(r"(?s)<w:t(?: [^>]*)?>(.*?)</w:t>").unwrap();

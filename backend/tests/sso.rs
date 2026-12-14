@@ -39,14 +39,14 @@ async fn oidc_login(t: &T, org: &str, hint: &str) -> (StatusCode, String, Option
 
 #[tokio::test]
 async fn oidc_sso_jit_enforcement_and_token_validation() {
-    let m = mock(); let t = setup().await; let (o, org, owner_email) = t.org().await;
+    let m = mock(); let t = setup().await; let (o, org, owner_email) = t.org().await; t.business(&org).await;
     let d = domain();
     let (s, v) = t.put("/api/v1/settings/sso", &o, json!({"protocol": "oidc", "issuer": "https://idp.example.test", "client_id": "wigmore-test", "client_secret": "s3cret", "domains": [d], "default_role": "member"})).await;
     assert_eq!(s, StatusCode::OK, "{v}"); assert_eq!(v["connection"]["oidc_secret_set"], true); assert!(!v.to_string().contains("s3cret"));
     let _ = m;
     // a viewer cannot configure SSO; another org cannot claim the same domain
     let viewer = t.member(&o, "viewer").await; let (s, _) = t.get("/api/v1/settings/sso", &viewer).await; assert_eq!(s, StatusCode::FORBIDDEN);
-    let (o2, _, _) = t.org().await;
+    let (o2, org2, _) = t.org().await; t.business(&org2).await;
     let (s, _) = t.put("/api/v1/settings/sso", &o2, json!({"protocol": "oidc", "issuer": "https://idp.example.test", "client_id": "x", "client_secret": "y", "domains": [d]})).await; assert_eq!(s, StatusCode::CONFLICT);
     // discovery
     let (s, v) = t.req("POST", "/api/v1/auth/sso/discover", None, Some(json!({"email": format!("anyone@{d}")}))).await; assert_eq!(s, StatusCode::OK); assert_eq!(v["sso"], true);
@@ -104,7 +104,7 @@ fn signed_assertion(idp: &samael::idp::IdentityProvider, cert: &samael::crypto::
 #[tokio::test]
 async fn saml_sso_signed_responses_only() {
     use samael::idp::{CertificateParams, IdentityProvider, KeyType, Rsa};
-    mock(); let t = setup().await; let (o, org, _) = t.org().await; let d = domain();
+    mock(); let t = setup().await; let (o, org, _) = t.org().await; t.business(&org).await; let d = domain();
     let idp = IdentityProvider::generate_new(KeyType::Rsa(Rsa::Rsa2048)).unwrap();
     let cert = idp.create_certificate(&CertificateParams { common_name: "Test IdP", issuer_name: "Test IdP", days_until_expiration: 30 }).unwrap();
     let b64 = base64::engine::general_purpose::STANDARD.encode(cert.der_data());
@@ -153,7 +153,7 @@ async fn saml_sso_signed_responses_only() {
 
 #[tokio::test]
 async fn security_policies() {
-    mock(); let t = setup().await; let (o, _, email) = t.org().await;
+    mock(); let t = setup().await; let (o, org_b, email) = t.org().await; t.business(&org_b).await;
     let (s, _) = t.put("/api/v1/settings/security-policy", &o, json!({"ip_allowlist": ["10.0.0.0/8"]})).await; assert_eq!(s, StatusCode::BAD_REQUEST, "cannot lock yourself out");
     let (s, _) = t.put("/api/v1/settings/security-policy", &o, json!({"session_hours": 99})).await; assert_eq!(s, StatusCode::BAD_REQUEST);
     let (s, _) = t.put("/api/v1/settings/security-policy", &o, json!({"bogus": 1})).await; assert_eq!(s, StatusCode::BAD_REQUEST);
@@ -183,4 +183,10 @@ fn saml_sha1_digest_is_refused_by_allow_list() {
     let cert = idp.create_certificate(&CertificateParams { common_name: "T", issuer_name: "T", days_until_expiration: 30 }).unwrap();
     let x = idp.sign_authn_response(&cert, "a@b.test", "aud", "https://acs", "https://idp", "id-1", &[]).unwrap().to_string().unwrap();
     assert!(x.contains("xmldsig#sha1"));
+}
+
+#[tokio::test] async fn sso_is_a_business_feature() {
+    let t = setup().await; let (o, _, _) = t.org().await;
+    let (s, v) = t.put("/api/v1/settings/sso", &o, serde_json::json!({"protocol": "oidc", "domains": [format!("{}.example", uniq())], "oidc_issuer": "https://idp.example", "oidc_client_id": "x", "client_secret": "y"})).await;
+    assert_eq!(s, axum::http::StatusCode::PAYMENT_REQUIRED, "{v}");
 }

@@ -163,7 +163,12 @@ pub const MSA: &str = "This Master Services Agreement is effective as of 1 March
 #[tokio::test] async fn usage_and_metering() { let t = setup().await; let (o, _, _) = t.org().await; t.doc(&o).await; let (_, u) = t.get("/api/v1/settings/usage", &o).await; assert_eq!(u["documents_this_month"], 1); assert!(u["metered_this_month"]["documents_created"]["quantity"].as_i64().unwrap() >= 1); }
 #[tokio::test] async fn org_export_contains_only_own_data() { let t = setup().await; let (a, _, _) = t.org().await; let (b, _, _) = t.org().await; let secret = format!("Secret{}", uniq()); t.post("/api/v1/documents", &b, json!({"title": secret})).await; t.doc(&a).await;
     let (s, v) = t.get("/api/v1/settings/gdpr/export", &a).await; assert_eq!(s, StatusCode::OK); assert!(!v.to_string().contains(&secret)); assert_eq!(v["data"]["documents"].as_array().unwrap().len(), 1); }
-#[tokio::test] async fn plan_downgrade_guard() { let t = setup().await; let (o, _, _) = t.org().await; t.member(&o, "member").await; t.member(&o, "member").await; let (s, _) = t.post("/api/v1/settings/plan", &o, json!({"plan_id":"free"})).await; assert_eq!(s, StatusCode::CONFLICT); }
+#[tokio::test] async fn plan_downgrade_guard() { let t = setup().await; let (o, org, _) = t.org().await; t.member(&o, "member").await; t.member(&o, "member").await;
+    // trialing/paid orgs cannot switch plans directly (billing provider only)
+    let (s, v) = t.post("/api/v1/settings/plan", &o, json!({"plan_id":"business"})).await; assert_eq!(s, StatusCode::CONFLICT); assert!(v["message"].as_str().unwrap().contains("Billing"));
+    // internal orgs keep the direct switch, guarded by the user-count check
+    sqlx::query("UPDATE subscriptions SET status='internal' WHERE org_id=$1::uuid").bind(&org).execute(&t.st.pool).await.unwrap();
+    let (s, v) = t.post("/api/v1/settings/plan", &o, json!({"plan_id":"free"})).await; assert_eq!(s, StatusCode::CONFLICT); assert!(v["message"].as_str().unwrap().contains("users"), "{v}"); }
 #[tokio::test] async fn branding_validation() { let t = setup().await; let (o, _, _) = t.org().await;
     let (s, _) = t.put("/api/v1/settings/organization", &o, json!({"brand_color":"red;}"})).await; assert_eq!(s, StatusCode::BAD_REQUEST);
     let (s, _) = t.put("/api/v1/settings/organization", &o, json!({"custom_domain":"bad domain"})).await; assert_eq!(s, StatusCode::BAD_REQUEST);
