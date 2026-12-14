@@ -50,32 +50,49 @@ pub fn new_totp(secret_b32: &str, account: &str) -> anyhow::Result<totp_rs::TOTP
         .map_err(|e| anyhow::anyhow!("{e}"))
 }
 
-/// SSRF guard for outbound webhooks / connector URLs: https only (http allowed for
-/// localhost only in dev), and the host must not resolve to a private, loopback,
-/// link-local or metadata address.
+/// SSRF guard (validation only). Prefer [`crate::net::guarded_client`], which also pins the
+/// connection to the vetted addresses so DNS rebinding cannot change the destination.
 pub async fn check_outbound_url(url: &str, allow_private: bool) -> Result<(), String> {
-    let lower = url.to_lowercase();
-    let rest = if let Some(r) = lower.strip_prefix("https://") { r } else if let Some(r) = lower.strip_prefix("http://") {
-        if !allow_private { return Err("only https URLs are allowed".into()); } r
-    } else { return Err("invalid URL scheme".into()) };
-    let hostport = rest.split('/').next().unwrap_or("");
-    if hostport.contains('@') { return Err("credentials in URL are not allowed".into()); }
-    let host = hostport.rsplit_once(':').map(|(h, _)| h).unwrap_or(hostport).trim_matches(|c| c == '[' || c == ']');
-    if host.is_empty() { return Err("missing host".into()); }
-    if allow_private { return Ok(()); }
-    let addrs = tokio::net::lookup_host((host, 443)).await.map_err(|_| "host does not resolve".to_string())?;
-    for a in addrs {
-        if is_private_ip(a.ip()) { return Err("destination resolves to a private address".into()); }
+    crate::net::vet(url, &crate::net::Policy::from_env(allow_private)).await.map(|_| ())
+}
+
+pub fn is_private_ip(ip: IpAddr) -> bool { crate::net::is_blocked_ip(ip) }
+
+/// Decompression-bomb limits for ZIP-based uploads (DOCX, migration archives).
+#[derive(Clone, Copy, Debug)]
+pub struct ZipLimits { pub max_entries: usize, pub max_total_bytes: u64, pub max_entry_bytes: u64, pub max_ratio: u64 }
+impl ZipLimits {
+    pub const DOCX: ZipLimits = ZipLimits { max_entries: 2_000, max_total_bytes: 200 * 1024 * 1024, max_entry_bytes: 50 * 1024 * 1024, max_ratio: 200 };
+}
+
+/// Check the central directory before decompressing anything: entry count, declared sizes,
+/// compression ratio, and path traversal / absolute names. Declared sizes can lie, so
+/// [`read_zip_entry_limited`] also caps the bytes actually inflated.
+pub fn check_zip_archive<R: std::io::Read + std::io::Seek>(zip: &mut zip::ZipArchive<R>, l: &ZipLimits) -> Result<(), String> {
+    if zip.len() > l.max_entries { return Err(format!("archive has too many entries ({} > {})", zip.len(), l.max_entries)); }
+    let mut total: u64 = 0;
+    for i in 0..zip.len() {
+        let f = zip.by_index_raw(i).map_err(|_| "corrupt archive".to_string())?;
+        let name = f.name().map_err(|_| "invalid entry name in archive".to_string())?.to_string();
+        if name.starts_with('/') || name.starts_with('\\') || name.split(['/', '\\']).any(|c| c == "..") || name.contains(':') { return Err(format!("unsafe path in archive: {name}")); }
+        let (u, c) = (f.size(), f.compressed_size());
+        if u > l.max_entry_bytes { return Err(format!("archive entry too large: {name}")); }
+        if u > 1024 * 1024 && c > 0 && u / c > l.max_ratio { return Err(format!("suspicious compression ratio in {name}")); }
+        if u > 1024 * 1024 && c == 0 { return Err(format!("suspicious compression ratio in {name}")); }
+        total = total.saturating_add(u);
+        if total > l.max_total_bytes { return Err("archive expands beyond the size limit".into()); }
     }
     Ok(())
 }
 
-pub fn is_private_ip(ip: IpAddr) -> bool {
-    match ip {
-        IpAddr::V4(v4) => v4.is_private() || v4.is_loopback() || v4.is_link_local() || v4.is_unspecified()
-            || v4.is_broadcast() || v4.octets()[0] == 100 && (v4.octets()[1] & 0xC0) == 64 || v4.octets() == [169, 254, 169, 254],
-        IpAddr::V6(v6) => v6.is_loopback() || v6.is_unspecified() || (v6.segments()[0] & 0xfe00) == 0xfc00 || (v6.segments()[0] & 0xffc0) == 0xfe80,
-    }
+/// Inflate one entry, stopping as soon as `max` bytes are exceeded (does not trust headers).
+pub fn read_zip_entry_limited<R: std::io::Read + std::io::Seek>(zip: &mut zip::ZipArchive<R>, name: &str, max: u64) -> Result<Vec<u8>, String> {
+    use std::io::Read;
+    let f = zip.by_name(name).map_err(|_| format!("{name} missing"))?;
+    let mut out = Vec::new();
+    f.take(max + 1).read_to_end(&mut out).map_err(|e| format!("cannot read {name}: {e}"))?;
+    if out.len() as u64 > max { return Err(format!("{name} expands beyond the size limit")); }
+    Ok(out)
 }
 
 /// Fixed-window in-memory rate limiter (per process). In multi-instance deployments
@@ -176,6 +193,30 @@ mod tests {
         assert!(check_outbound_url("https://user:pw@example.com", false).await.is_err());
         assert!(check_outbound_url("ftp://x", false).await.is_err());
         assert!(check_outbound_url("https://169.254.169.254/latest", false).await.is_err());
+    }
+    fn mkzip(entries: &[(&str, Vec<u8>)]) -> Vec<u8> {
+        use std::io::Write;
+        let mut w = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        for (n, d) in entries { w.start_file(*n, zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated)).unwrap(); w.write_all(d).unwrap(); }
+        w.finish().unwrap().into_inner()
+    }
+    #[test] fn zip_bomb_ratio_rejected() {
+        let z = mkzip(&[("word/document.xml", vec![b'a'; 30 * 1024 * 1024])]);
+        assert!(z.len() < 200_000, "test bomb should compress well");
+        let mut a = zip::ZipArchive::new(std::io::Cursor::new(z)).unwrap();
+        assert!(check_zip_archive(&mut a, &ZipLimits::DOCX).unwrap_err().contains("ratio"));
+    }
+    #[test] fn zip_limits() {
+        let many: Vec<(String, Vec<u8>)> = (0..2001).map(|i| (format!("f{i}"), vec![1u8])).collect();
+        let refs: Vec<(&str, Vec<u8>)> = many.iter().map(|(n, d)| (n.as_str(), d.clone())).collect();
+        let mut a = zip::ZipArchive::new(std::io::Cursor::new(mkzip(&refs))).unwrap();
+        assert!(check_zip_archive(&mut a, &ZipLimits::DOCX).unwrap_err().contains("too many"));
+        let mut a = zip::ZipArchive::new(std::io::Cursor::new(mkzip(&[("../../etc/x", vec![1])]))).unwrap();
+        assert!(check_zip_archive(&mut a, &ZipLimits::DOCX).unwrap_err().contains("unsafe path"));
+        let mut a = zip::ZipArchive::new(std::io::Cursor::new(mkzip(&[("word/document.xml", b"<w:document/>".to_vec())]))).unwrap();
+        assert!(check_zip_archive(&mut a, &ZipLimits::DOCX).is_ok());
+        assert!(read_zip_entry_limited(&mut a, "word/document.xml", 5).unwrap_err().contains("size limit"), "actual inflated bytes are capped");
+        assert_eq!(read_zip_entry_limited(&mut a, "word/document.xml", 100).unwrap(), b"<w:document/>");
     }
     #[test] fn sniff() { assert_eq!(sniff_mime(b"%PDF-1.7"), Some("application/pdf")); assert_eq!(sniff_mime(b"MZ\x90"), None); }
     #[test] fn scan() { assert!(basic_scan(b"%PDF-1.4 /JavaScript (x)").is_err()); assert!(basic_scan(b"%PDF-1.4 hello").is_ok()); }
