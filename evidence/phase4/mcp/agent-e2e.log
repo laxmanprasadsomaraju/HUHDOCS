@@ -1,0 +1,11 @@
+✓ requirements {"customer":"Harbourline Freight 1797265700444","contact":{"first_name":"Ciara","last_name":"Walsh","email":"ciara.1797265700444@harbourline.example"},"seats":2
+✓ CRM records {"company":"142a9fd1-4b06-4f43-b6b4-5444249f2d5e","contact":"031f57cb-28ff-48b5-a1c5-4bba06b93a48"}
+✓ quote priced by backend {"number":"Q-2026-00007","total":"2453.85","tcv":"20280.00","engine":"cpq-1.1.0"}
+✓ quote approved {"status":"approved"}
+✓ proposal document {"document":"b4aa14e0-f791-4087-835e-9fca29717fb9"}
+✓ document approved by manager {}
+✓ sent (explicit confirm required) {"hash":"745fadf0a5f09257eecb26e18f4d579d4b8b47cbc7bfd016d300f4ae09a132b9"}
+✓ recipient signed (SIMULATED recipient) {}
+✓ verified + certificate {"valid":true,"signers":1,"hash":"745fadf0a5f09257eecb26e18f4d579d4b8b47cbc7bfd016d300f4ae09a132b9"}
+
+AGENT E2E PASSED

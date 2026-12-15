@@ -1,0 +1,16 @@
+git: d46a591 Mon Dec 14 15:54:19 UTC 2026
+Docker Compose version v2.40.3
+## production config
+PASS production compose valid
+## services
+alertmanager api backup clamav collab gotenberg postgres prometheus proxy web worker 
+## required variable enforcement
+PASS missing APP_DOMAIN rejected
+PASS missing ACME_EMAIL rejected
+PASS missing S3_BUCKET rejected
+PASS missing MAIL_TRANSPORT rejected
+## no published database/internal ports
+published: {'proxy': ['80', '443', '443']}
+PASS only proxy publishes ports
+PASS backend network internal
+PASS no :latest images

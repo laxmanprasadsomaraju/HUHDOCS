@@ -1,0 +1,8 @@
+PASS | health
+PASS | no key → 401
+PASS | foreign origin → 403
+PASS | initialize + tools/list
+PASS | tool call uses the caller's key
+PASS | bad key rejected by the API
+
+6/6 passed
