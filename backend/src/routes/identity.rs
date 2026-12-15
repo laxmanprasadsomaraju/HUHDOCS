@@ -73,6 +73,8 @@ async fn register(State(st): State<AppState>, headers: HeaderMap, Json(b): Json<
     sqlx::query("INSERT INTO workspaces (org_id, name) VALUES ($1,'General')").bind(org).execute(&mut *tx).await?;
     sqlx::query("INSERT INTO price_books (org_id, name, currency, is_default) VALUES ($1,'Standard EUR','EUR',true)").bind(org).execute(&mut *tx).await?;
     crate::billing::start_trial(&mut tx, org).await?;
+    // realistic starter data so the first login is not empty (flagged, removable); opt out with sample_data:false
+    if b.get("sample_data").and_then(|v| v.as_bool()) != Some(false) { crate::sample::create(&mut tx, org, uid, &org_name).await?; }
     let signup_source = s(&b, "source").filter(|x| x.len() <= 40 && x.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'));
     audit::record(&mut tx, org, None, &format!("user:{uid}<{email}>"), "org.created", json!({"region": region, "terms_accepted_at": chrono::Utc::now(), "trial": crate::billing::pricing().trial.plan, "source": signup_source}), audit::Ctx { ip: Some(&client_ip(&headers)), ua: None }).await?;
     tx.commit().await?;

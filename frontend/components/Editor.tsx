@@ -18,8 +18,9 @@ import DragHandle from "@tiptap/extension-drag-handle-react";
 import FileHandler from "@tiptap/extension-file-handler";
 import Collaboration from "@tiptap/extension-collaboration";
 import CollaborationCaret from "@tiptap/extension-collaboration-caret";
-import { Bold, Italic, Underline as U, Strikethrough, List, ListOrdered, ListChecks, AlignLeft, AlignCenter, AlignRight, AlignJustify, Undo2, Redo2, Table as TableIcon, Minus, Quote, Highlighter, Link2, Image as ImageIcon, Search, Subscript as SubI, Superscript as SupI, RemoveFormatting, GripVertical, Code, Plus } from "lucide-react";
+import { Bold, Italic, Underline as U, Strikethrough, List, ListOrdered, ListChecks, AlignLeft, AlignCenter, AlignRight, AlignJustify, Undo2, Redo2, Table as TableIcon, Minus, Quote, Highlighter, Link2, Image as ImageIcon, Search, Subscript as SubI, Superscript as SupI, RemoveFormatting, GripVertical, Code, Plus, Code2, ChevronsDownUp, Sigma, Pilcrow } from "lucide-react";
 import { Pagination } from "./editor/pagination";
+import { extraExtensions, EXTRA_BLOCKS } from "./editor/extras";
 import { SignatureField, InitialsField, FormField, PricingTable, PaymentBlock, ApprovalBlock, Video, Columns, Column, Conditional, Variable, PageBreak, SectionBreak, CoverPage, Figure, uploadImage, MERGE_FIELDS } from "./editor/nodes";
 import { SearchReplace } from "./editor/search";
 import { slashExtension, SlashItem } from "./editor/slash";
@@ -58,6 +59,7 @@ export const BLOCKS: { key: string; label: string; group: string; content: any }
   { key: "conditional", label: "Conditional section", group: "Workflow", content: { type: "conditional", attrs: { variable: "include_case_study", equals: "yes" }, content: [para("Visible only when the condition matches.")] } },
   { key: "var", label: "Merge field", group: "Workflow", content: { type: "paragraph", content: [{ type: "variable", attrs: { name: "client.company" } }] } },
 ];
+BLOCKS.push(...EXTRA_BLOCKS);
 
 export const FONTS = [["Default", ""], ["Inter", "Inter, sans-serif"], ["Georgia", "Georgia, serif"], ["Times", "'Times New Roman', serif"], ["Helvetica", "Helvetica, Arial, sans-serif"], ["Garamond", "Garamond, serif"], ["Mono", "'JetBrains Mono', monospace"]];
 export const SIZES = ["", "9pt", "10pt", "11pt", "12pt", "14pt", "16pt", "18pt", "24pt", "32pt"];
@@ -74,7 +76,7 @@ export function pageDims(p: PageSettings) {
   return p.orientation === "landscape" ? { w: base[1] * MM, h: base[0] * MM } : { w: base[0] * MM, h: base[1] * MM };
 }
 
-export const DocEditor = forwardRef<EditorHandle, { content: any; editable: boolean; onChange: (json: any) => void; page?: PageSettings; zoom?: number; collab?: Collab | null; onOutline?: (o: Outline) => void; onStats?: (s: { words: number; characters: number }) => void; user?: TrackUser; suggesting?: boolean; onSuggestingChange?: (on: boolean) => void; pageSize?: string; margin?: number; bg?: string }>(function DocEditor(props, ref) {
+export const DocEditor = forwardRef<EditorHandle, { content: any; editable: boolean; onChange: (json: any) => void; page?: PageSettings; zoom?: number; collab?: Collab | null; onOutline?: (o: Outline) => void; onToc?: (items: any[]) => void; onStats?: (s: { words: number; characters: number }) => void; user?: TrackUser; suggesting?: boolean; onSuggestingChange?: (on: boolean) => void; pageSize?: string; margin?: number; bg?: string }>(function DocEditor(props, ref) {
   const { content, editable, onChange, collab, onOutline, onStats } = props;
   const page: PageSettings = props.page || { size: props.pageSize, margin_mm: props.margin, background: props.bg };
   const userZoom = props.zoom || 1;
@@ -91,11 +93,13 @@ export const DocEditor = forwardRef<EditorHandle, { content: any; editable: bool
   const items = useMemo<SlashItem[]>(() => [
     ...BLOCKS.map(b => ({ key: b.key, label: b.label, group: b.group, run: (e: any) => e.chain().focus().insertContent(b.content).run() })),
     { key: "image", label: "Image (upload)", group: "Media", run: (e: any) => pickImage(e) },
+    { key: "youtube", label: "YouTube video", group: "Media", run: (e: any) => { const u = prompt("YouTube link"); if (u) e.chain().focus().setYoutubeVideo({ src: u }).run(); } },
+    { key: "imath", label: "Formula (inline)", group: "Text", run: (e: any) => { const l = prompt("LaTeX formula", "E = mc^2"); if (l) e.chain().focus().insertInlineMath({ latex: l }).run(); } },
   ], []);
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
-      StarterKit.configure({ link: { openOnClick: false, autolink: true, defaultProtocol: "https" }, undoRedo: collab ? false : undefined, dropcursor: false }),
+      StarterKit.configure({ codeBlock: false, link: { openOnClick: false, autolink: true, defaultProtocol: "https" }, undoRedo: collab ? false : undefined, dropcursor: false }),
       Dropcursor.configure({ color: "#1f3a2e", width: 2 }),
       TableKit.configure({ table: { resizable: true, lastColumnResizable: true, allowTableNodeSelection: true } }),
       TextAlign.configure({ types: ["heading", "paragraph"] }),
@@ -108,6 +112,7 @@ export const DocEditor = forwardRef<EditorHandle, { content: any; editable: bool
         onPaste: (e: any, files: File[]) => files.forEach(async f => { const url = await uploadImage(f); e.chain().focus().insertContent({ type: "image", attrs: { src: url, alt: f.name } }).run(); }) }),
       SearchReplace, slashExtension(() => items), TrackChanges.configure({ user: props.user || { id: "anon", name: "Someone" } }),
       SignatureField, InitialsField, FormField, PricingTable, PaymentBlock, ApprovalBlock, Video, Columns, Column, Conditional, Variable, PageBreak, SectionBreak, CoverPage, Figure,
+      ...extraExtensions({ collab: !!collab, onToc: props.onToc }),
       ...(paginate ? [Pagination.configure({ pageHeight: pdims.h, margin: ppad, gap: 24, headerText: page.header_text, footerText: page.footer_text, pageNumbers: page.page_numbers !== false, onPages: setPages })] : []),
       ...(collab ? [Collaboration.configure({ document: collab.doc }), CollaborationCaret.configure({ provider: collab.provider, user: collab.user })] : []),
     ],
@@ -197,6 +202,10 @@ function Toolbar({ editor, onFind, suggesting, onSuggesting }: { editor: any; on
     <span className="sep" />
     <B label="Bullet list" on={s.ul} cmd={() => editor.chain().focus().toggleBulletList().run()}><List /></B><B label="Numbered list" on={s.ol} cmd={() => editor.chain().focus().toggleOrderedList().run()}><ListOrdered /></B>
     <B label="Checklist" on={s.task} cmd={() => editor.chain().focus().toggleTaskList().run()}><ListChecks /></B><B label="Quote" on={s.quote} cmd={() => editor.chain().focus().toggleBlockquote().run()}><Quote /></B>
+    <B label="Code block" on={editor.isActive("codeBlock")} cmd={() => editor.chain().focus().toggleCodeBlock().run()}><Code2 /></B>
+    <B label="Collapsible section" cmd={() => editor.chain().focus().setDetails().run()}><ChevronsDownUp /></B>
+    <B label="Formula" cmd={() => { const l = prompt("LaTeX formula", "\\frac{a}{b}"); if (l) editor.chain().focus().insertInlineMath({ latex: l }).run(); }}><Sigma /></B>
+    <B label="Show invisible characters" on={!!(editor.storage as any).invisibleCharacters?.visibility?.()} cmd={() => editor.commands.toggleInvisibleCharacters()}><Pilcrow /></B>
     <span className="sep" />
     <B label="Link (Ctrl+K)" on={s.link} cmd={() => setLink(editor)}><Link2 /></B><B label="Image" cmd={() => pickImage(editor)}><ImageIcon /></B>
     <B label="Insert table" cmd={() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}><TableIcon /></B><B label="Divider" cmd={() => editor.chain().focus().setHorizontalRule().run()}><Minus /></B>
@@ -220,4 +229,21 @@ function FindBar({ editor, onClose }: { editor: any; onClose: () => void }) {
     <button type="button" className="btn xs" disabled={!editor.isEditable} onClick={() => editor.commands.replaceCurrent(rep)}>Replace</button><button type="button" className="btn xs" disabled={!editor.isEditable} onClick={() => editor.commands.replaceAll(rep)}>Replace all</button>
     <button type="button" className="btn xs ghost" onClick={onClose} aria-label="Close find">✕</button>
   </div>;
+}
+
+/** Move a heading's whole section (the heading and everything up to the next heading of the same
+ *  or a higher level) so it starts before the heading at `beforePos`. Used by Outline drag-and-drop.
+ *  Works on top-level headings; returns false when the move is not possible (e.g. into itself). */
+export function moveSection(editor: any, fromPos: number, beforePos: number): boolean {
+  if (!editor) return false; const doc = editor.state.doc;
+  const tops: { pos: number; node: any }[] = []; doc.forEach((node: any, pos: number) => tops.push({ pos, node }));
+  const fi = tops.findIndex(t => t.pos === fromPos && t.node.type.name === "heading"); const ti = tops.findIndex(t => t.pos === beforePos);
+  if (fi < 0 || ti < 0 || fi === ti) return false;
+  const level = tops[fi].node.attrs.level; let ei = fi + 1;
+  while (ei < tops.length && !(tops[ei].node.type.name === "heading" && tops[ei].node.attrs.level <= level)) ei++;
+  if (ti > fi && ti < ei) return false; // target inside the moving section
+  const start = tops[fi].pos; const end = ei < tops.length ? tops[ei].pos : doc.content.size;
+  const slice = doc.slice(start, end); const tr = editor.state.tr.delete(start, end);
+  tr.insert(tr.mapping.map(tops[ti].pos), slice.content);
+  editor.view.dispatch(tr.scrollIntoView()); return true;
 }

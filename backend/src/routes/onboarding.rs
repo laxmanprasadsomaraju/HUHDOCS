@@ -4,12 +4,14 @@
 //! admins) as a distribution — the "first document in 15 minutes" target is measured, not assumed.
 use crate::{auth::Auth, error::AppResult, AppState};
 use axum::{extract::State, routing::{get, post}, Json, Router};
+use crate::error::AppError;
 use serde_json::{json, Value};
 
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/onboarding", get(status))
         .route("/onboarding/dismiss", post(dismiss))
+        .route("/onboarding/sample-data", get(sample_status).post(add_sample).delete(remove_sample))
         .route("/platform/onboarding/metrics", get(metrics))
 }
 
@@ -19,13 +21,13 @@ async fn status(State(st): State<AppState>, a: Auth) -> AppResult<Json<Value>> {
         "SELECT
            (o.brand_logo_url IS NOT NULL OR o.brand_color <> '#1F3A2E'),
            (SELECT count(*) FROM memberships WHERE org_id=o.id) > 1 OR EXISTS (SELECT 1 FROM invitations WHERE org_id=o.id),
-           EXISTS (SELECT 1 FROM contacts WHERE org_id=o.id),
-           EXISTS (SELECT 1 FROM products WHERE org_id=o.id),
-           EXISTS (SELECT 1 FROM documents WHERE org_id=o.id AND deleted_at IS NULL),
-           EXISTS (SELECT 1 FROM quotes WHERE org_id=o.id),
+           EXISTS (SELECT 1 FROM contacts WHERE org_id=o.id AND NOT is_sample),
+           EXISTS (SELECT 1 FROM products WHERE org_id=o.id AND NOT is_sample),
+           EXISTS (SELECT 1 FROM documents WHERE org_id=o.id AND deleted_at IS NULL AND NOT is_sample),
+           EXISTS (SELECT 1 FROM quotes WHERE org_id=o.id AND NOT is_sample),
            EXISTS (SELECT 1 FROM approvals WHERE org_id=o.id),
-           EXISTS (SELECT 1 FROM documents WHERE org_id=o.id AND sent_at IS NOT NULL),
-           EXISTS (SELECT 1 FROM documents WHERE org_id=o.id AND status='completed'),
+           EXISTS (SELECT 1 FROM documents WHERE org_id=o.id AND sent_at IS NOT NULL AND NOT is_sample),
+           EXISTS (SELECT 1 FROM documents WHERE org_id=o.id AND status='completed' AND NOT is_sample),
            (SELECT extract(epoch FROM min(sent_at) - o.created_at)::float8 FROM documents WHERE org_id=o.id AND sent_at IS NOT NULL),
            o.created_at,
            coalesce((o.feature_flags->>'onboarding_dismissed')::boolean, false)
@@ -62,4 +64,30 @@ async fn metrics(State(st): State<AppState>, a: Auth) -> AppResult<Json<Value>> 
         SELECT json_build_object('organisations', count(*), 'sent_any', count(s), 'within_15_min', count(*) FILTER (WHERE s <= 900),
           'median_seconds', percentile_cont(0.5) WITHIN GROUP (ORDER BY s), 'p90_seconds', percentile_cont(0.9) WITHIN GROUP (ORDER BY s)) FROM t").fetch_one(&st.pool).await?;
     Ok(Json(v))
+}
+
+async fn sample_status(State(st): State<AppState>, a: Auth) -> AppResult<Json<Value>> {
+    a.require("read")?;
+    let (at, n): (Option<chrono::DateTime<chrono::Utc>>, i64) = sqlx::query_as("SELECT o.sample_data_at, (SELECT count(*) FROM documents d WHERE d.org_id=o.id AND d.is_sample AND d.deleted_at IS NULL) FROM organizations o WHERE o.id=$1").bind(a.org_id).fetch_one(&st.pool).await?;
+    Ok(Json(json!({"created_at": at, "present": n > 0, "sample_documents": n})))
+}
+
+/// Add the sample set (admins; once per organisation).
+async fn add_sample(State(st): State<AppState>, a: Auth) -> AppResult<Json<Value>> {
+    a.require("settings")?;
+    let name: String = sqlx::query_scalar("SELECT name FROM organizations WHERE id=$1").bind(a.org_id).fetch_one(&st.pool).await?;
+    let mut tx = st.pool.begin().await?;
+    let created = crate::sample::create(&mut tx, a.org_id, a.user_id, &name).await?;
+    tx.commit().await?;
+    if !created { return Err(AppError::Conflict("sample data was already added to this workspace".into())); }
+    crate::audit::record_pool(&st.pool, a.org_id, None, &a.actor(), "sample_data.added", json!({})).await?;
+    Ok(Json(json!({"created": true})))
+}
+
+/// Remove the sample set (admins). Real data is never touched.
+async fn remove_sample(State(st): State<AppState>, a: Auth) -> AppResult<Json<Value>> {
+    a.require("settings")?;
+    let removed = crate::sample::remove(&st.pool, a.org_id).await?;
+    crate::audit::record_pool(&st.pool, a.org_id, None, &a.actor(), "sample_data.removed", removed.clone()).await?;
+    Ok(Json(json!({"removed": removed})))
 }

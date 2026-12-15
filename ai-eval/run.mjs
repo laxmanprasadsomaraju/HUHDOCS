@@ -111,7 +111,7 @@ const orgs = {};
 async function register(label) {
   const email = `ai-eval-${runId.toLowerCase()}-${label.toLowerCase()}-${randomBytes(3).toString("hex")}@example.com`;
   const password = `Eval-${randomBytes(9).toString("base64url")}-Pass!`;
-  const j = must(await call("POST", "/auth/register", { body: { email, name: `AI Eval ${label}`, organization: `AI Eval Org ${label} ${runId}`, password, accept_terms: true } }), `register org ${label}`);
+  const j = must(await call("POST", "/auth/register", { body: { email, name: `AI Eval ${label}`, organization: `AI Eval Org ${label} ${runId}`, password, accept_terms: true, sample_data: false } }), `register org ${label}`);
   return { label, token: j.token, orgId: j.org_id, email, docs: new Map(), contracts: new Map(), catalogue: false };
 }
 const para = (t) => ({ type: "paragraph", content: [{ type: "text", text: t }] });

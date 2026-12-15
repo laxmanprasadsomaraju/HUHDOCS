@@ -1,5 +1,5 @@
 "use client";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { FilePlus2, Upload, Trash2, Archive, Tag, RotateCcw, FolderPlus, Search, Download } from "lucide-react";
 import { api, ago } from "@/lib/api";
@@ -9,7 +9,7 @@ const STATUSES = ["draft", "awaiting_approval", "approved", "sent", "viewed", "p
 
 export default function Documents() {
   const router = useRouter(); const toast = useToast(); const fileRef = useRef<HTMLInputElement>(null);
-  const [view, setView] = useState("active"); const [status, setStatus] = useState(""); const [q, setQ] = useState(""); const [sort, setSort] = useState("updated"); const [folder, setFolder] = useState(""); const [tag, setTag] = useState(""); const [mine, setMine] = useState(false); const [ws, setWs] = useState("");
+  const [view, setView] = useState("active"); const [status, setStatus] = useState(""); const [q, setQ] = useState(""); useEffect(() => { const v = new URLSearchParams(window.location.search).get("q"); if (v) setQ(v); }, []); const [sort, setSort] = useState("updated"); const [folder, setFolder] = useState(""); const [tag, setTag] = useState(""); const [mine, setMine] = useState(false); const [ws, setWs] = useState("");
   const [sel, setSel] = useState<string[]>([]); const [modal, setModal] = useState<string | null>(null);
   const qs = new URLSearchParams({ view, sort, ...(status && { status }), ...(q && { q }), ...(folder && { folder_id: folder }), ...(tag && { tag }), ...(mine && { owner: "me" }), ...(ws && { workspace_id: ws }) }).toString();
   const { data, loading, error, reload } = useApi<any>(`/documents?${qs}`, [qs]);

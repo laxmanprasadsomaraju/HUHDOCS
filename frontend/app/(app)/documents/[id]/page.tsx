@@ -6,7 +6,7 @@ import { GitPullRequestArrow } from "lucide-react";
 import { Sparkles, Send, Download, Copy, History, MessageSquare, Users, Settings2, Braces, ShieldCheck, CheckCircle2, AlertTriangle, GripVertical, Lock, Eye, Ban, Bell, Stamp, ListTree, FileDown, FileUp, ZoomIn, ZoomOut } from "lucide-react";
 import { api, ago, fmtDateTime } from "@/lib/api";
 import { useApi, Status, useToast, Modal, Field, ErrorBox } from "@/components/ui";
-import { DocEditor, BLOCKS, EditorHandle, Outline, Collab, listChanges } from "@/components/Editor";
+import { DocEditor, BLOCKS, EditorHandle, Outline, Collab, listChanges, moveSection } from "@/components/Editor";
 import { useCollab } from "@/lib/collab";
 import { exportDocx, importDocx } from "@/lib/docx";
 import { uploadImage } from "@/components/editor/nodes";
@@ -93,9 +93,14 @@ export default function DocumentPage({ params }: { params: Promise<{ id: string 
         <div className="seg mb-16" style={{ width: "100%" }}>{[["outline", <ListTree key="o" size={14} />, "Outline"], ["vars", <Braces key="v" size={14} />, "Fields"], ["people", <Users key="p" size={14} />, "Signers"], ["page", <Settings2 key="s" size={14} />, "Page"], ["chat", <MessageSquare key="c" size={14} />, "Comments"], ["changes", <GitPullRequestArrow key="g" size={14} />, "Changes"], ["ask", <Sparkles key="a" size={14} />, "Ask AI"], ["hist", <History key="h" size={14} />, "History"]].map(([k, icon, l]) =>
           <button key={k as string} className={tab === k ? "on" : ""} style={{ flex: 1, padding: 0 }} title={l as string} aria-label={l as string} onClick={() => setTab(k as string)}>{icon}</button>)}</div>
         {tab === "outline" && <div><div className="panel-title mb-8">Outline</div>{outline.length === 0 && <div className="small faint">Add headings to build the outline.</div>}
-          {outline.map((o, i) => <button key={i} className="outline-item" style={{ paddingLeft: (o.level - 1) * 12 + 6 }} onClick={() => { const e = ed.current?.editor; if (!e) return; e.chain().focus().setTextSelection(o.pos + 1).scrollIntoView().run(); }}>{o.text || "Untitled heading"}</button>)}</div>}
-        {tab === "vars" && <VariablesPanel doc={doc} editable={editable} onSave={v => { setData({ ...doc, variables: v }); queue({ variables: v }); }} />}
-        {tab === "people" && <RecipientsPanel doc={doc} reload={reload} />}
+          {outline.length > 1 && editable && <div className="tiny faint mb-8">Drag a heading to move its whole section.</div>}
+          {outline.map((o, i) => <button key={i} className="outline-item" data-testid={`outline-${i}`} draggable={editable} style={{ paddingLeft: (o.level - 1) * 12 + 6 }}
+            onDragStart={e => { e.dataTransfer.setData("application/x-wigmore-section", String(o.pos)); e.dataTransfer.effectAllowed = "move"; }}
+            onDragOver={e => { if (e.dataTransfer.types.includes("application/x-wigmore-section")) e.preventDefault(); }}
+            onDrop={e => { const from = Number(e.dataTransfer.getData("application/x-wigmore-section")); e.preventDefault(); if (!moveSection(ed.current?.editor, from, o.pos)) toast("That section can't be moved there", true); }}
+            onClick={() => { const e = ed.current?.editor; if (!e) return; e.chain().focus().setTextSelection(o.pos + 1).scrollIntoView().run(); }}>{o.text || "Untitled heading"}</button>)}</div>}
+        {tab === "vars" && <VariablesPanel doc={doc} editable={editable} onInsert={c => ed.current?.insert(c)} onSave={v => { setData({ ...doc, variables: v }); queue({ variables: v }); }} />}
+        {tab === "people" && <RecipientsPanel doc={doc} reload={reload} onInsert={editable ? (c => ed.current?.insert(c)) : undefined} />}
         {tab === "page" && <PagePanel doc={doc} editable={editable} onChange={p => { setData({ ...doc, page_settings: p }); queue({ page_settings: p }); }} onMeta={m => queue(m)} />}
         {tab === "chat" && <CommentsPanel id={id} ed={ed} />}
         {tab === "changes" && <ChangesPanel id={id} ed={ed} editable={editable} />}
@@ -114,22 +119,35 @@ function LibraryBlocks({ editable, onInsert }: { editable: boolean; onInsert: (c
   return <><div className="nav-section">Content library</div>{data.map(b => <div key={b.id} className="block-tile" draggable={editable} onDragStart={e => e.dataTransfer.setData("application/x-wigmore-content", JSON.stringify(b.content.content))} onClick={() => editable && onInsert(b.content.content)} role="button" tabIndex={0}>{b.approved ? <CheckCircle2 color="var(--ok)" /> : <AlertTriangle />}<span className="ellipsis">{b.name}</span></div>)}</>;
 }
 
-function VariablesPanel({ doc, editable, onSave }: { doc: any; editable: boolean; onSave: (v: any) => void }) {
+function VariablesPanel({ doc, editable, onSave, onInsert }: { doc: any; editable: boolean; onSave: (v: any) => void; onInsert?: (c: any) => void }) {
   const [v, setV] = useState<any>(doc.variables || {}); const keys = Array.from(new Set([...(doc.detected_variables || []), ...Object.keys(v)]));
   return <div><div className="panel-title mb-8">Merge fields</div><p className="small muted" style={{ marginTop: 0 }}>Values replace {"{{field}}"} placeholders in the preview, PDF and signing view.</p>
     {keys.length === 0 && <div className="small faint">No merge fields in this document. Type {"{{client.company}}"} or insert a merge field block.</div>}
-    {keys.map(k => <Field key={k} label={k}><input className="input" disabled={!editable} value={v[k] ?? ""} onChange={e => setV({ ...v, [k]: e.target.value })} onBlur={() => onSave(v)} /></Field>)}
+    {editable && keys.length > 0 && <div className="tiny faint mb-8">Drag a field into the document to place it, or click the chip to insert at the cursor.</div>}
+    {keys.map(k => <Field key={k} label={<span className="chip var-chip" draggable={editable} data-testid={`var-chip-${k}`} title="Drag into the document"
+        onDragStart={e => { e.dataTransfer.setData("application/x-wigmore-content", JSON.stringify([{ type: "variable", attrs: { name: k } }])); e.dataTransfer.effectAllowed = "copy"; }}
+        onClick={() => editable && onInsert?.({ type: "variable", attrs: { name: k } })}>{`{{${k}}}`}</span> as any}><input className="input" disabled={!editable} value={v[k] ?? ""} onChange={e => setV({ ...v, [k]: e.target.value })} onBlur={() => onSave(v)} /></Field>)}
     {editable && <button className="btn sm" onClick={() => { const k = prompt("Field name (e.g. project.goal)"); if (k) { const n = { ...v, [k]: "" }; setV(n); onSave(n); } }}>Add field</button>}</div>;
 }
 
-function RecipientsPanel({ doc, reload }: { doc: any; reload: () => void }) {
+function RecipientsPanel({ doc, reload, onInsert }: { doc: any; reload: () => void; onInsert?: (c: any) => void }) {
   const toast = useToast(); const locked = !["draft", "approved", "awaiting_approval"].includes(doc.status);
   const [rows, setRows] = useState<any[]>(doc.recipients?.length ? doc.recipients : [{ name: "", email: "", role: "signer", signing_order: 1, auth_method: "email_link" }]);
   const [mode, setMode] = useState(doc.signing_mode); const [reassign, setReassign] = useState<any>(null); const [roles, setRoles] = useState(false);
   const { data: caps } = useApi<any>("/signing/capabilities");
   const save = async () => { try { await api(`/documents/${doc.id}/recipients`, { body: { signing_mode: mode, recipients: rows.map((r, i) => ({ ...r, signing_order: mode === "parallel" ? 1 : (r.signing_order || i + 1) })) } }); toast("Recipients saved"); reload(); } catch (e: any) { toast(e.message, true); } };
   return <div><div className="row between mb-8"><span className="panel-title">Recipients</span>{!locked && <div className="seg"><button className={mode === "sequential" ? "on" : ""} onClick={() => setMode("sequential")}>In order</button><button className={mode === "parallel" ? "on" : ""} onClick={() => setMode("parallel")}>Any order</button></div>}</div>
-    {rows.map((r, i) => <div key={i} className="panel panel-body mb-8" style={{ padding: 10 }}>
+    {rows.map((r, i) => <div key={i} className="panel panel-body mb-8" style={{ padding: 10 }} data-testid={`recipient-${i}`} draggable={!locked && mode !== "parallel"}
+      onDragStart={e => { if ((e.target as HTMLElement).closest("input,select,textarea,.chip")) return; e.dataTransfer.setData("application/x-wigmore-recipient", String(i)); }}
+      onDragOver={e => { if (e.dataTransfer.types.includes("application/x-wigmore-recipient")) e.preventDefault(); }}
+      onDrop={e => { const from = e.dataTransfer.getData("application/x-wigmore-recipient"); if (from === "") return; e.preventDefault(); const n = [...rows]; const [m] = n.splice(Number(from), 1); n.splice(i, 0, m); setRows(n.map((x, j) => ({ ...x, signing_order: j + 1 }))); }}>
+      {onInsert && r.role === "signer" && (() => { const role = r.template_role || (i === 0 ? "Client" : `Signer ${i + 1}`);
+        const chips: [string, any][] = [["Signature", { type: "signatureField", attrs: { role, required: true } }], ["Initials", { type: "initialsField", attrs: { role, required: true } }],
+          ["Date", { type: "formField", attrs: { label: "Date", kind: "date", role, required: true } }], ["Text", { type: "formField", attrs: { label: "Text", kind: "text", role, required: false } }]];
+        return <div className="product-chips mb-8" aria-label={`Fields for ${r.name || role} — drag into the document`}>{chips.map(([l, c]) =>
+          <button type="button" key={l} className="chip" draggable data-testid={`signer-${i}-${l.toLowerCase()}`} title={`Drag a ${l.toLowerCase()} field for ${r.name || role} into the document`}
+            onDragStart={e => { e.stopPropagation(); e.dataTransfer.setData("application/x-wigmore-content", JSON.stringify(c)); e.dataTransfer.effectAllowed = "copy"; if (!r.template_role) setRows(rows.map((x, j) => j === i ? { ...x, template_role: role } : x)); }} onClick={() => { onInsert(c); if (!r.template_role) setRows(rows.map((x, j) => j === i ? { ...x, template_role: role } : x)); }}>{l}</button>)}
+          <span className="tiny faint">role: {role}</span></div>; })()}
       {locked ? <><div className="row between"><div><div style={{ fontWeight: 500 }}>{r.signing_order}. {r.name}</div><div className="tiny muted">{r.email} · {r.auth_method.replace(/_/g, " ")}</div>{r.decline_reason && <div className="tiny" style={{ color: "var(--bad)" }}>“{r.decline_reason}”</div>}</div><Status s={r.status} /></div>
         {["sent", "viewed", "partially_signed"].includes(doc.status) && ["pending", "sent", "viewed"].includes(r.status) && ["signer", "approver"].includes(r.role) && <div className="row mt-8 gap-8">
           <button className="btn sm" data-testid={`in-person-${i}`} onClick={async () => { try { const v: any = await api(`/documents/${doc.id}/recipients/${r.id}/in-person`, { body: {} }); if (confirm(`Hand this device to ${r.name}. The signing session opens now and expires in 30 minutes.`)) window.open(v.url, "_blank"); } catch (e: any) { toast(e.message, true); } }}>Sign in person</button>

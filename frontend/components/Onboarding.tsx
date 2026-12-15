@@ -28,3 +28,14 @@ export function OnboardingChecklist() {
     </div>
   </div>;
 }
+
+/** Notice shown while the workspace still contains the starter sample data (removable in one click). */
+export function SampleDataNotice() {
+  const { data, reload } = useApi<any>("/onboarding/sample-data");
+  if (!data?.present) return null;
+  return <div className="notice row mb-16" data-testid="sample-data-notice" style={{ gap: 10 }}>
+    <span className="grow small">Your workspace includes <strong>sample data</strong> — a showcase proposal, an NDA, a quote, a contract, a form and a workflow — so you can explore every feature. Items are marked “sample”.</span>
+    <Link className="btn sm" href="/documents?q=Sample">Open the sample proposal</Link>
+    <button className="btn sm ghost" onClick={async () => { if (!confirm("Remove all sample data? Your own records are not affected.")) return; await api("/onboarding/sample-data", { method: "DELETE" }); reload(); location.reload(); }}>Remove sample data</button>
+  </div>;
+}

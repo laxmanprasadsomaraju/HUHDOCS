@@ -1,0 +1,9 @@
+
+Running 5 tests using 1 worker
+
+[1/5] [chromium] › e2e/phase4-editor.spec.ts:23:1 › the sample proposal shows every showcase block, rendered
+[2/5] [chromium] › e2e/phase4-editor.spec.ts:44:1 › drag blocks, merge fields and signer fields from the side panels into the document
+[3/5] [chromium] › e2e/phase4-editor.spec.ts:72:1 › outline drag moves a whole section
+[4/5] [chromium] › e2e/phase4-editor.spec.ts:81:1 › editor extras: emoji shortcodes, mentions, inline maths, code highlighting
+[5/5] [chromium] › e2e/phase4-editor.spec.ts:99:1 › quote builder: drag products in and reorder lines; forms: drag field types
+  5 passed (21.0s)

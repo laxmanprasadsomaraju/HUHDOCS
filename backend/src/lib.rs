@@ -19,6 +19,7 @@ pub mod render;
 pub mod reportexpr;
 pub mod richhtml;
 pub mod routes;
+pub mod sample;
 pub mod security;
 pub mod sms;
 pub mod seed;

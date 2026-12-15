@@ -27,8 +27,11 @@ function Designer({ form, onClose, onSaved }: { form: any; onClose: () => void; 
   return <Modal title="Form designer" wide onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" onClick={save}>Save form</button></>}>
     {err && <div className="error-box mb-16">{err}</div>}
     <Field label="Form name"><input className="input" value={name} onChange={e => setName(e.target.value)} /></Field>
+    <div className="label">Field types — drag into the form or click to add</div>
+    <div className="product-chips mb-8">{TYPES.map(t => <button type="button" key={t} className="chip" draggable data-testid={`form-type-${t}`} onDragStart={e => { setDrag(null); e.dataTransfer.setData("application/x-form-type", t); }}
+      onClick={() => setFields([...fields, { key: `${t}_${fields.length + 1}`, label: `New ${t} field`, type: t }])}>+ {t}</button>)}</div>
     <div className="label">Fields — drag to reorder</div>
-    {fields.map((f, i) => <div key={i} className="panel panel-body mb-8" style={{ padding: 10, opacity: drag === i ? .5 : 1 }} draggable onDragStart={() => setDrag(i)} onDragOver={e => e.preventDefault()} onDrop={() => { if (drag === null) return; const n = [...fields]; const [m] = n.splice(drag, 1); n.splice(i, 0, m); setFields(n); setDrag(null); }}>
+    {fields.map((f, i) => <div key={i} className="panel panel-body mb-8" style={{ padding: 10, opacity: drag === i ? .5 : 1 }} draggable onDragStart={() => setDrag(i)} onDragOver={e => e.preventDefault()} onDrop={e => { const t = e.dataTransfer.getData("application/x-form-type"); if (t) { const n = [...fields]; n.splice(i, 0, { key: `${t}_${fields.length + 1}`, label: `New ${t} field`, type: t }); setFields(n); return; } if (drag === null) return; const n = [...fields]; const [m] = n.splice(drag, 1); n.splice(i, 0, m); setFields(n); setDrag(null); }}>
       <div className="row"><GripVertical size={14} className="muted" style={{ cursor: "grab" }} /><input className="input" style={{ width: 130 }} value={f.key} onChange={e => upd(i, { key: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "_") })} aria-label="Key" /><input className="input grow" value={f.label} onChange={e => upd(i, { label: e.target.value })} aria-label="Label" />
         <select className="select" style={{ width: 110 }} value={f.type} onChange={e => upd(i, { type: e.target.value })}>{TYPES.map(t => <option key={t}>{t}</option>)}</select>
         <label className="check small"><input type="checkbox" checked={!!f.required} onChange={e => upd(i, { required: e.target.checked })} /> Req.</label><button className="btn ghost icon sm" onClick={() => setFields(fields.filter((_, j) => j !== i))} aria-label="Remove field"><Trash2 size={13} /></button></div>
@@ -36,6 +39,7 @@ function Designer({ form, onClose, onSaved }: { form: any; onClose: () => void; 
       <div className="row mt-8 small muted">Show only if <select className="select" style={{ width: 130, height: 26 }} value={f.show_if?.field || ""} onChange={e => upd(i, { show_if: e.target.value ? { field: e.target.value, equals: f.show_if?.equals || "" } : undefined })}><option value="">(always)</option>{fields.filter((_, j) => j !== i).map(o => <option key={o.key} value={o.key}>{o.key}</option>)}</select>
         {f.show_if && <>equals <input className="input" style={{ width: 120, height: 26 }} value={f.show_if.equals} onChange={e => upd(i, { show_if: { ...f.show_if, equals: e.target.value } })} /></>}</div>
     </div>)}
+    <div className="drop-zone small muted" onDragOver={e => e.preventDefault()} onDrop={e => { const t = e.dataTransfer.getData("application/x-form-type"); if (t) setFields([...fields, { key: `${t}_${fields.length + 1}`, label: `New ${t} field`, type: t }]); }}>Drop a field type here to add it at the end</div>
     <button className="btn sm" onClick={() => setFields([...fields, { key: `field_${fields.length + 1}`, label: "New field", type: "text" }])}><Plus size={13} /> Add field</button>
   </Modal>;
 }

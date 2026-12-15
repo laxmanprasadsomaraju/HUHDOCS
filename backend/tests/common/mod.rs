@@ -47,7 +47,7 @@ impl T {
     /// Registers a new organisation; returns (token, org_id, email)
     pub async fn org(&self) -> (String, String, String) {
         let email = format!("owner-{}@test.dev", uniq());
-        let (s, v) = self.req("POST", "/api/v1/auth/register", None, Some(json!({"email": email, "name": "Owner", "organization": format!("Org {}", uniq()), "password": "correct-horse-battery", "accept_terms": true}))).await;
+        let (s, v) = self.req("POST", "/api/v1/auth/register", None, Some(json!({"email": email, "name": "Owner", "organization": format!("Org {}", uniq()), "sample_data": false, "password": "correct-horse-battery", "accept_terms": true}))).await;
         assert_eq!(s, StatusCode::CREATED, "{v}");
         (v["token"].as_str().unwrap().to_string(), v["org_id"].as_str().unwrap().to_string(), email)
     }

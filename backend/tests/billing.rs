@@ -221,3 +221,29 @@ async fn onboarding_checklist_reflects_real_progress() {
     let (s, _) = t.post("/api/v1/onboarding/dismiss", &o, json!({})).await; assert_eq!(s, StatusCode::OK);
     let (_, v) = t.get("/api/v1/onboarding", &o).await; assert_eq!(v["dismissed"], true);
 }
+
+#[tokio::test]
+async fn new_workspace_gets_removable_sample_data() {
+    let t = setup().await;
+    let email = format!("s{}@t.dev", uniq());
+    let (s, v) = t.req("POST", "/api/v1/auth/register", None, Some(json!({"email": email, "name": "Owner", "organization": format!("Sample Org {}", uniq()), "password": "correct horse battery 9", "accept_terms": true}))).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let o = v["token"].as_str().unwrap().to_string();
+    let (_, docs) = t.get("/api/v1/documents", &o).await;
+    let list = docs.get("items").cloned().unwrap_or(docs.clone());
+    let titles: Vec<String> = list.as_array().unwrap().iter().map(|d| d["title"].as_str().unwrap_or("").to_string()).collect();
+    assert!(titles.iter().any(|x| x.starts_with("Sample proposal")), "{titles:?}");
+    // the sample proposal carries engine-priced rows and the showcase blocks
+    let id = list.as_array().unwrap().iter().find(|d| d["title"].as_str().unwrap_or("").starts_with("Sample proposal")).unwrap()["id"].as_str().unwrap().to_string();
+    let (_, d) = t.get(&format!("/api/v1/documents/{id}"), &o).await; let c = d["content"].to_string();
+    for k in ["tableOfContentsBlock", "pricingTable", "signatureField", "details", "blockMath", "columns", "coverPage"] { assert!(c.contains(k), "missing {k}"); }
+    let (_, q) = t.get("/api/v1/quotes", &o).await; assert!(q.to_string().contains("Q-SAMPLE-"), "{q}");
+    // onboarding ignores sample rows
+    let (_, ob) = t.get("/api/v1/onboarding", &o).await;
+    assert!(ob["steps"].as_array().unwrap().iter().filter(|s| ["contacts", "products", "proposal", "quote"].contains(&s["key"].as_str().unwrap_or(""))).all(|s| s["done"] == false), "{ob}");
+    // remove: documents soft-deleted, the rest gone; adding again is refused (once per org)
+    let (s, r) = t.delete("/api/v1/onboarding/sample-data", &o).await; assert_eq!(s, StatusCode::OK, "{r}");
+    assert_eq!(r["removed"]["documents"], 2); assert_eq!(r["removed"]["quotes"], 1); assert_eq!(r["removed"]["companies"], 3);
+    let (_, docs) = t.get("/api/v1/documents", &o).await; assert!(!docs.to_string().contains("Sample proposal"));
+    let (s, _) = t.post("/api/v1/onboarding/sample-data", &o, json!({})).await; assert_eq!(s, StatusCode::CONFLICT);
+}

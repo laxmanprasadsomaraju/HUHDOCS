@@ -93,6 +93,7 @@ fn inline(n: &Value, ctx: &Ctx) -> String {
                 "text" => out.push_str(&text_with_marks(c, ctx)),
                 "hardBreak" => out.push_str("<br>"),
                 "variable" => { let name = s(c, "/attrs/name").unwrap_or(""); out.push_str(&format!("<span class=\"var\">{}</span>", esc(&substitute(&format!("{{{{{name}}}}}"), ctx.vars)))); }
+                "inlineMath" => out.push_str(&format!("<code class=\"math\">{}</code>", esc(s(c, "/attrs/latex").unwrap_or("")))),
                 "mention" => out.push_str(&format!("<span class=\"mention\">@{}</span>", esc(s(c, "/attrs/label").or(s(c, "/attrs/id")).unwrap_or("")))),
                 "image" => out.push_str(&image(c, ctx)),
                 _ => out.push_str(&inline(c, ctx)),
@@ -203,6 +204,16 @@ fn node(n: &Value, ctx: &Ctx, out: &mut String) {
         "paymentBlock" => out.push_str("<div class=\"payment\">Payment is collected online after signing, according to the quote's payment schedule.</div>"),
         "video" | "youtube" => { let src = s(n, "/attrs/src").unwrap_or(""); out.push_str(&match safe_href(src) { Some(h) => format!("<p class=\"embed\">Video: <a href=\"{h}\">{h}</a></p>"), None => "<p class=\"embed\">[Video]</p>".into() }); }
         "details" => { out.push_str("<div class=\"details\">"); children(n, ctx, out); out.push_str("</div>"); }
+        "detailsSummary" => out.push_str(&format!("<p class=\"details-summary\"><strong>{}</strong></p>", inline(n, ctx))),
+        "detailsContent" => { out.push_str("<div class=\"details-content\">"); children(n, ctx, out); out.push_str("</div>"); }
+        // KaTeX is rendered in the browser; the PDF shows the formula source (documented limitation)
+        "blockMath" => out.push_str(&format!("<p class=\"math\"><code>{}</code></p>", esc(s(n, "/attrs/latex").unwrap_or("")))),
+        "tableOfContentsBlock" => {
+            out.push_str("<nav class=\"toc\"><p><strong>Contents</strong></p>");
+            let hs = HEADINGS.with(|h| h.borrow().clone());
+            for (level, text) in hs { out.push_str(&format!("<p class=\"toc-l{level}\" style=\"margin-left:{}pt\">{}</p>", (level.saturating_sub(1)) * 12, esc(&substitute(&text, ctx.vars)))); }
+            out.push_str("</nav>");
+        }
         _ => { if n.get("content").is_some() { children(n, ctx, out) } else if n.get("text").is_some() { out.push_str(&text_with_marks(n, ctx)) } }
     }
 }
@@ -246,7 +257,28 @@ fn row(r: &Value, ctx: &Ctx, out: &mut String) {
 }
 fn children(n: &Value, ctx: &Ctx, out: &mut String) { if let Some(a) = n.get("content").and_then(|c| c.as_array()) { for c in a { node(c, ctx, out); } } }
 
-pub fn body_html(doc: &Value, ctx: &Ctx) -> String { let mut out = String::new(); node(doc, ctx, &mut out); out }
+thread_local! { static HEADINGS: std::cell::RefCell<Vec<(usize, String)>> = const { std::cell::RefCell::new(Vec::new()) }; }
+
+pub fn body_html(doc: &Value, ctx: &Ctx) -> String {
+    // headings of the whole document, for table-of-contents blocks anywhere in it
+    let mut hs = vec![]; collect_headings(doc, &mut hs); HEADINGS.with(|h| *h.borrow_mut() = hs);
+    let mut out = String::new(); node(doc, ctx, &mut out); out
+}
+
+fn text_of(n: &Value, out: &mut String) {
+    if let Some(t) = n.get("text").and_then(|t| t.as_str()) { out.push_str(t); }
+    if n.get("type").and_then(|t| t.as_str()) == Some("variable") { if let Some(v) = n.pointer("/attrs/name").and_then(|v| v.as_str()) { out.push_str(&format!("{{{{{v}}}}}")); } }
+    if let Some(a) = n.get("content").and_then(|c| c.as_array()) { for c in a { text_of(c, out); } }
+}
+
+fn collect_headings(n: &Value, out: &mut Vec<(usize, String)>) {
+    if n.get("type").and_then(|t| t.as_str()) == Some("heading") {
+        let lvl = n.pointer("/attrs/level").and_then(|l| l.as_u64()).unwrap_or(1) as usize;
+        let mut t = String::new(); text_of(n, &mut t); out.push((lvl, t));
+        return;
+    }
+    if let Some(a) = n.get("content").and_then(|c| c.as_array()) { for c in a { collect_headings(c, out); } }
+}
 
 fn page_box(page: &Value, key: &str, vars: &Map<String, Value>) -> String {
     // "{page}" / "{pages}" tokens become CSS counters in @page margin boxes (Chromium ≥ 131).
@@ -327,6 +359,13 @@ mod tests {
     use super::*;
     use serde_json::json;
     fn html(doc: Value) -> String { let v = Map::new(); let a = HashMap::new(); document_html("T", &doc, &Ctx { vars: &v, assets: &a }, &json!({}), "#123456", None) }
+    #[test] fn new_tiptap_nodes_render() {
+        let h = body(json!({"type":"doc","content":[{"type":"tableOfContentsBlock"},{"type":"heading","attrs":{"level":1},"content":[{"type":"text","text":"Scope"}]},{"type":"heading","attrs":{"level":2},"content":[{"type":"text","text":"Pricing <b>"}]},
+            {"type":"details","content":[{"type":"detailsSummary","content":[{"type":"text","text":"FAQ"}]},{"type":"detailsContent","content":[{"type":"paragraph","content":[{"type":"text","text":"Answer"}]}]}]},
+            {"type":"blockMath","attrs":{"latex":"a<b"}},{"type":"paragraph","content":[{"type":"inlineMath","attrs":{"latex":"x^2"}},{"type":"mention","attrs":{"id":"u1","label":"Aoife"}}]}]}));
+        assert!(h.contains("<nav class=\"toc\">") && h.contains(">Scope</p>") && h.contains("Pricing &lt;b&gt;"), "{h}");
+        assert!(h.contains("<strong>FAQ</strong>") && h.contains("Answer") && h.contains("a&lt;b") && h.contains("x^2") && h.contains("@Aoife"), "{h}");
+    }
     fn body(doc: Value) -> String { let v = Map::new(); let a = HashMap::new(); body_html(&doc, &Ctx { vars: &v, assets: &a }) }
     #[test] fn tracked_changes_render_as_ins_del() {
         let b = body(json!({"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"new","marks":[{"type":"insertion","attrs":{"author":"<b>x</b>"}}]},{"type":"text","text":"old","marks":[{"type":"deletion","attrs":{"author":"y"}}]}]}]}));

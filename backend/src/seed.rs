@@ -115,6 +115,8 @@ pub async fn seed_demo(pool: &PgPool) -> anyhow::Result<()> {
             .bind(json!({"type":"doc","content":[{"type":"heading","attrs":{"level":3},"content":[{"type":"text","text":n}]},{"type":"paragraph","content":[{"type":"text","text":"Approved wording maintained by Legal. Insert as-is; edits require approval."}]}]})).bind(risk).execute(pool).await?;
     }
     sqlx::query("INSERT INTO folders (org_id, name) VALUES ($1,'Proposals'),($1,'Contracts'),($1,'HR')").bind(o).execute(pool).await?;
+    // the showcase proposal (every editor block), sample NDA, contract, form and workflow
+    let mut tx = pool.begin().await?; crate::sample::create(&mut tx, o, owner, "Wigmore Demo Ltd").await?; tx.commit().await?;
     sqlx::query("INSERT INTO forms (org_id, name, schema, public_slug) VALUES ($1,'Request a proposal',$2,'demo-request')").bind(o)
         .bind(json!({"fields":[{"key":"name","label":"Full name","type":"text","required":true},{"key":"email","label":"Work email","type":"email","required":true},{"key":"company","label":"Company","type":"text","required":true},{"key":"plan","label":"Interested in","type":"select","options":["Team","Business","Enterprise"],"required":true},{"key":"seats","label":"Number of seats","type":"number","show_if":{"field":"plan","equals":"Enterprise"},"required":true}]})).execute(pool).await?;
     Ok(())
