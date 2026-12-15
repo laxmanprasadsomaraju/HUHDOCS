@@ -4,6 +4,34 @@ Branch `phase4` from `phase2-recovery@d46a591` (2026-12-14). Owner briefs: Phase
 
 Execution model: one engineer agent (this session) runs the workstreams sequentially in priority order, with helper subagents only for isolated, non-overlapping work (e.g. research, marketing pages, evaluation datasets). Parallel agents are not claimed where they were not used.
 
+## Status update — 2026-12-15 22:20 GMT (supersedes the TODO markers in the tables below)
+| ID | Status | Evidence |
+|---|---|---|
+| S-1 SSRF pinned client | DONE | `backend/src/net.rs`, `tests/phase4_security.rs` (commit 4a72107) |
+| S-2 zip-bomb / PDF limits | DONE | `tests/phase4_security.rs` |
+| S-3 production preflight | DONE | `backend/src/lib.rs` preflight tests |
+| S-4 secrets `*_FILE`, key versioning | DONE | `tests/key_rotation.rs` |
+| S-5 signing links / immutability | DONE (Phase 3 tests re-run green) | `tests/api_signing.rs` 22/22 |
+| S-6 secret scanning, S-7 chrono | TODO | — |
+| P-1 production compose | DONE (config validated, not deployed) | `evidence/phase4/deploy/` |
+| P-2 storage quarantine | PARTIAL (ClamAV fail-closed in preflight; live clamd not run) | — |
+| P-3 observability | DONE (metrics, request ids, heartbeats) | `src/metrics.rs` |
+| P-4 DR re-run | TODO | — |
+| C-1/C-2 billing + entitlements (Stripe test mode via stripe-mock) | DONE (mock); live Stripe test keys BLOCKED_EXTERNAL | `tests/billing.rs` 8/8 |
+| C-3 owner SaaS metrics | PARTIAL | — |
+| C-4 onboarding | DONE; sample data added 2026-12-15; time-to-first-send measured per org, target not claimed | `tests/billing.rs` sample test, `/platform/onboarding/metrics` |
+| C-5 support/status/contact | DONE | contact 201/400 and status checked 2026-12-15 |
+| W-1 website | DONE (static); legal pages draft | `website/VERIFICATION.md` |
+| M-1 migration timing | TODO | — |
+| E-1 pagination spike | DONE behind flag; fidelity verification TODO | `frontend/components/editor/pagination.ts` |
+| E-2 golden fidelity, E-3 Word add-in | TODO / BLOCKED_EXTERNAL (M365 tenant) | — |
+| Editor DnD + Tiptap extras (owner request 2026-12-15) | DONE | `e2e/phase4-editor.spec.ts` 5/5, `evidence/phase4/editor/` |
+| I-7/I-8 integrations | MOCK_PASS 12, BLOCKED_EXTERNAL 6; invoice idempotency defect fixed | `docs/PHASE4_INTEGRATION_VERIFICATION.md` |
+| A-1 AI eval | DONE: 112 cases, 97/112 with real runs | `docs/PHASE4_AI_EVALUATION_REPORT.md` |
+| A-3 MCP confirmation | DONE | `evidence/phase4/mcp/` |
+| Q-1…Q-5 | TODO | — |
+| D-1 documents | PARTIAL: AI_EVALUATION_REPORT, INTEGRATION_VERIFICATION, RELEASE_ASSESSMENT written; others TODO | `docs/PHASE4_*` |
+
 ## Baseline (§3)
 | ID | Item | Acceptance | Status | Evidence |
 |---|---|---|---|---|

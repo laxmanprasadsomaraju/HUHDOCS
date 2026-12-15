@@ -1,0 +1,43 @@
+
+Running 38 tests using 1 worker
+
+[1/38] [firefox] › e2e/app.spec.ts:5:3 › authentication & multi-login › login page renders and rejects a wrong password @xb @mobile
+[2/38] [firefox] › e2e/app.spec.ts:15:3 › authentication & multi-login › owner logs in and sees their organisation @xb @mobile
+[3/38] [firefox] › e2e/app.spec.ts:54:3 › shell UX › command palette opens with Ctrl+K and navigates @xb
+[4/38] [firefox] › e2e/app.spec.ts:64:3 › shell UX › template gallery filters by category @xb
+[5/38] [firefox] › e2e/app.spec.ts:71:3 › documents & e-signature (real browser) › create from template, two sequential signers sign, PDF + verification @xb
+[6/38] [firefox] › e2e/app.spec.ts:112:3 › documents & e-signature (real browser) › signer can decline with a reason @xb @mobile
+[7/38] [firefox] › e2e/app.spec.ts:130:3 › public form, deal room, payment › public form submission is stored @xb @mobile
+[8/38] [firefox] › e2e/app.spec.ts:145:3 › public form, deal room, payment › deal room: stakeholder invite link opens the room, comments and milestones work @xb @mobile
+[9/38] [firefox] › e2e/app.spec.ts:169:3 › CPQ, reports, settings, GDPR › quote builder calculates through the backend engine @xb
+[10/38] [firefox] › e2e/app.spec.ts:173:3 › CPQ, reports, settings, GDPR › report runs and exports CSV @xb
+[11/38] [firefox] › e2e/editor.spec.ts:17:3 › document editor › toolbar: font, size, bold, colour persist through autosave @xb
+[12/38] [firefox] › e2e/editor.spec.ts:29:3 › document editor › slash command inserts a table; table bubble merges cells @xb
+[13/38] [firefox] › e2e/editor.spec.ts:42:3 › document editor › find & replace: case-insensitive count and replace all @xb
+[14/38] [firefox] › e2e/phase3-integrations-signing.spec.ts:84:1 › template roles and inherited settings @xb
+[15/38] [webkit] › e2e/app.spec.ts:5:3 › authentication & multi-login › login page renders and rejects a wrong password @xb @mobile
+[16/38] [webkit] › e2e/app.spec.ts:15:3 › authentication & multi-login › owner logs in and sees their organisation @xb @mobile
+[17/38] [webkit] › e2e/app.spec.ts:54:3 › shell UX › command palette opens with Ctrl+K and navigates @xb
+[18/38] [webkit] › e2e/app.spec.ts:64:3 › shell UX › template gallery filters by category @xb
+[19/38] [webkit] › e2e/app.spec.ts:71:3 › documents & e-signature (real browser) › create from template, two sequential signers sign, PDF + verification @xb
+[20/38] [webkit] › e2e/app.spec.ts:112:3 › documents & e-signature (real browser) › signer can decline with a reason @xb @mobile
+[21/38] [webkit] › e2e/app.spec.ts:130:3 › public form, deal room, payment › public form submission is stored @xb @mobile
+[22/38] [webkit] › e2e/app.spec.ts:145:3 › public form, deal room, payment › deal room: stakeholder invite link opens the room, comments and milestones work @xb @mobile
+[23/38] [webkit] › e2e/app.spec.ts:169:3 › CPQ, reports, settings, GDPR › quote builder calculates through the backend engine @xb
+[24/38] [webkit] › e2e/app.spec.ts:173:3 › CPQ, reports, settings, GDPR › report runs and exports CSV @xb
+[25/38] [webkit] › e2e/editor.spec.ts:17:3 › document editor › toolbar: font, size, bold, colour persist through autosave @xb
+[26/38] [webkit] › e2e/editor.spec.ts:29:3 › document editor › slash command inserts a table; table bubble merges cells @xb
+[27/38] [webkit] › e2e/editor.spec.ts:42:3 › document editor › find & replace: case-insensitive count and replace all @xb
+[28/38] [webkit] › e2e/phase3-integrations-signing.spec.ts:84:1 › template roles and inherited settings @xb
+[29/38] [mobile-chrome] › e2e/app.spec.ts:5:3 › authentication & multi-login › login page renders and rejects a wrong password @xb @mobile
+[30/38] [mobile-chrome] › e2e/app.spec.ts:15:3 › authentication & multi-login › owner logs in and sees their organisation @xb @mobile
+[31/38] [mobile-chrome] › e2e/app.spec.ts:112:3 › documents & e-signature (real browser) › signer can decline with a reason @xb @mobile
+[32/38] [mobile-chrome] › e2e/app.spec.ts:130:3 › public form, deal room, payment › public form submission is stored @xb @mobile
+[33/38] [mobile-chrome] › e2e/app.spec.ts:145:3 › public form, deal room, payment › deal room: stakeholder invite link opens the room, comments and milestones work @xb @mobile
+[34/38] [mobile-safari] › e2e/app.spec.ts:5:3 › authentication & multi-login › login page renders and rejects a wrong password @xb @mobile
+[35/38] [mobile-safari] › e2e/app.spec.ts:15:3 › authentication & multi-login › owner logs in and sees their organisation @xb @mobile
+[36/38] [mobile-safari] › e2e/app.spec.ts:112:3 › documents & e-signature (real browser) › signer can decline with a reason @xb @mobile
+[37/38] [mobile-safari] › e2e/app.spec.ts:130:3 › public form, deal room, payment › public form submission is stored @xb @mobile
+[38/38] [mobile-safari] › e2e/app.spec.ts:145:3 › public form, deal room, payment › deal room: stakeholder invite link opens the room, comments and milestones work @xb @mobile
+  38 passed (2.9m)
+EXIT 0

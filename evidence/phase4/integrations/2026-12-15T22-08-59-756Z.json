@@ -1,0 +1,954 @@
+{
+  "generated_at": "2026-12-15T22:09:00.282Z",
+  "api": "http://127.0.0.1:8080/api/v1",
+  "write_checks": true,
+  "results": [
+    {
+      "provider": "hubspot",
+      "name": "HubSpot",
+      "mode": "mock",
+      "capabilities": [
+        "pull_contacts",
+        "push_contact"
+      ],
+      "checks": [
+        {
+          "name": "connection test",
+          "pass": true,
+          "http": 200,
+          "ms": 19
+        },
+        {
+          "name": "pull (first sync)",
+          "pass": true,
+          "http": 200,
+          "ms": 32
+        },
+        {
+          "name": "pull (repeat sync is idempotent)",
+          "pass": true,
+          "http": 200,
+          "ms": 31
+        },
+        {
+          "name": "push contact (sandbox)",
+          "pass": true,
+          "http": 200,
+          "ms": 11
+        }
+      ],
+      "status": "MOCK_PASS",
+      "note": "server uses the provider contract mock (INTEGRATIONS_MOCK_BASE) — not live verification",
+      "provider_calls": [
+        {
+          "operation": "push.contact",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 2,
+          "at": "2026-12-15T22:08:59.91302+00:00"
+        },
+        {
+          "operation": "pull.contacts",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 2,
+          "at": "2026-12-15T22:08:59.901428+00:00"
+        },
+        {
+          "operation": "pull.contacts",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 2,
+          "at": "2026-12-15T22:08:59.894204+00:00"
+        },
+        {
+          "operation": "pull.contacts",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 2,
+          "at": "2026-12-15T22:08:59.865642+00:00"
+        },
+        {
+          "operation": "pull.contacts",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 5,
+          "at": "2026-12-15T22:08:59.859601+00:00"
+        },
+        {
+          "operation": "test",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 1,
+          "at": "2026-12-15T22:08:59.834423+00:00"
+        },
+        {
+          "operation": "push.contact",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 2,
+          "at": "2026-12-15T22:08:33.819517+00:00"
+        },
+        {
+          "operation": "pull.contacts",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 2,
+          "at": "2026-12-15T22:08:33.806486+00:00"
+        },
+        {
+          "operation": "pull.contacts",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 1,
+          "at": "2026-12-15T22:08:33.800877+00:00"
+        },
+        {
+          "operation": "pull.contacts",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 2,
+          "at": "2026-12-15T22:08:33.779372+00:00"
+        },
+        {
+          "operation": "pull.contacts",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 2,
+          "at": "2026-12-15T22:08:33.772196+00:00"
+        },
+        {
+          "operation": "test",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 1,
+          "at": "2026-12-15T22:08:33.732541+00:00"
+        },
+        {
+          "operation": "oauth.token",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 3,
+          "at": "2026-12-15T22:08:26.699905+00:00"
+        }
+      ]
+    },
+    {
+      "provider": "salesforce",
+      "name": "Salesforce",
+      "mode": "mock",
+      "capabilities": [
+        "pull_contacts",
+        "push_contact"
+      ],
+      "checks": [
+        {
+          "name": "connection test",
+          "pass": true,
+          "http": 200,
+          "ms": 11
+        },
+        {
+          "name": "pull (first sync)",
+          "pass": true,
+          "http": 200,
+          "ms": 16
+        },
+        {
+          "name": "pull (repeat sync is idempotent)",
+          "pass": true,
+          "http": 200,
+          "ms": 18
+        },
+        {
+          "name": "push contact (sandbox)",
+          "pass": true,
+          "http": 200,
+          "ms": 12
+        }
+      ],
+      "status": "MOCK_PASS",
+      "note": "server uses the provider contract mock (INTEGRATIONS_MOCK_BASE) — not live verification",
+      "provider_calls": [
+        {
+          "operation": "push.contact",
+          "http_status": 204,
+          "attempts": 1,
+          "ms": 2,
+          "at": "2026-12-15T22:08:59.978337+00:00"
+        },
+        {
+          "operation": "pull.contacts",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 1,
+          "at": "2026-12-15T22:08:59.965102+00:00"
+        },
+        {
+          "operation": "pull.contacts",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 1,
+          "at": "2026-12-15T22:08:59.960908+00:00"
+        },
+        {
+          "operation": "pull.contacts",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 1,
+          "at": "2026-12-15T22:08:59.948382+00:00"
+        },
+        {
+          "operation": "pull.contacts",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 1,
+          "at": "2026-12-15T22:08:59.944181+00:00"
+        },
+        {
+          "operation": "test",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 2,
+          "at": "2026-12-15T22:08:59.931441+00:00"
+        },
+        {
+          "operation": "push.contact",
+          "http_status": 204,
+          "attempts": 1,
+          "ms": 1,
+          "at": "2026-12-15T22:08:33.891212+00:00"
+        },
+        {
+          "operation": "pull.contacts",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 1,
+          "at": "2026-12-15T22:08:33.877679+00:00"
+        },
+        {
+          "operation": "pull.contacts",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 1,
+          "at": "2026-12-15T22:08:33.873545+00:00"
+        },
+        {
+          "operation": "pull.contacts",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 2,
+          "at": "2026-12-15T22:08:33.859847+00:00"
+        },
+        {
+          "operation": "pull.contacts",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 2,
+          "at": "2026-12-15T22:08:33.854366+00:00"
+        },
+        {
+          "operation": "test",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 1,
+          "at": "2026-12-15T22:08:33.8393+00:00"
+        },
+        {
+          "operation": "oauth.token",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 2,
+          "at": "2026-12-15T22:08:26.721166+00:00"
+        }
+      ]
+    },
+    {
+      "provider": "pipedrive",
+      "name": "Pipedrive",
+      "mode": "mock",
+      "capabilities": [
+        "pull_contacts",
+        "push_contact"
+      ],
+      "checks": [
+        {
+          "name": "connection test",
+          "pass": true,
+          "http": 200,
+          "ms": 11
+        },
+        {
+          "name": "pull (first sync)",
+          "pass": true,
+          "http": 200,
+          "ms": 15
+        },
+        {
+          "name": "pull (repeat sync is idempotent)",
+          "pass": true,
+          "http": 200,
+          "ms": 13
+        },
+        {
+          "name": "push contact (sandbox)",
+          "pass": true,
+          "http": 200,
+          "ms": 10
+        }
+      ],
+      "status": "MOCK_PASS",
+      "note": "server uses the provider contract mock (INTEGRATIONS_MOCK_BASE) — not live verification",
+      "provider_calls": [
+        {
+          "operation": "push.contact",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 2,
+          "at": "2026-12-15T22:09:00.031951+00:00"
+        },
+        {
+          "operation": "pull.contacts",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 2,
+          "at": "2026-12-15T22:09:00.021151+00:00"
+        },
+        {
+          "operation": "pull.contacts",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 1,
+          "at": "2026-12-15T22:09:00.004568+00:00"
+        },
+        {
+          "operation": "test",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 1,
+          "at": "2026-12-15T22:08:59.99204+00:00"
+        },
+        {
+          "operation": "push.contact",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 1,
+          "at": "2026-12-15T22:08:33.946505+00:00"
+        },
+        {
+          "operation": "pull.contacts",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 1,
+          "at": "2026-12-15T22:08:33.934803+00:00"
+        },
+        {
+          "operation": "pull.contacts",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 1,
+          "at": "2026-12-15T22:08:33.918687+00:00"
+        },
+        {
+          "operation": "test",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 1,
+          "at": "2026-12-15T22:08:33.9048+00:00"
+        },
+        {
+          "operation": "oauth.token",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 2,
+          "at": "2026-12-15T22:08:26.741472+00:00"
+        }
+      ]
+    },
+    {
+      "provider": "zoho",
+      "name": "Zoho CRM",
+      "mode": "mock",
+      "capabilities": [
+        "pull_contacts",
+        "push_contact"
+      ],
+      "checks": [
+        {
+          "name": "connection test",
+          "pass": true,
+          "http": 200,
+          "ms": 9
+        },
+        {
+          "name": "pull (first sync)",
+          "pass": true,
+          "http": 200,
+          "ms": 12
+        },
+        {
+          "name": "pull (repeat sync is idempotent)",
+          "pass": true,
+          "http": 200,
+          "ms": 14
+        },
+        {
+          "name": "push contact (sandbox)",
+          "pass": true,
+          "http": 200,
+          "ms": 10
+        }
+      ],
+      "status": "MOCK_PASS",
+      "note": "server uses the provider contract mock (INTEGRATIONS_MOCK_BASE) — not live verification",
+      "provider_calls": [
+        {
+          "operation": "push.contact",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 2,
+          "at": "2026-12-15T22:09:00.080634+00:00"
+        },
+        {
+          "operation": "pull.contacts",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 1,
+          "at": "2026-12-15T22:09:00.069454+00:00"
+        },
+        {
+          "operation": "pull.contacts",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 2,
+          "at": "2026-12-15T22:09:00.0565+00:00"
+        },
+        {
+          "operation": "test",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 1,
+          "at": "2026-12-15T22:09:00.044179+00:00"
+        },
+        {
+          "operation": "push.contact",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 1,
+          "at": "2026-12-15T22:08:33.99296+00:00"
+        },
+        {
+          "operation": "pull.contacts",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 1,
+          "at": "2026-12-15T22:08:33.982983+00:00"
+        },
+        {
+          "operation": "pull.contacts",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 2,
+          "at": "2026-12-15T22:08:33.971974+00:00"
+        },
+        {
+          "operation": "test",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 2,
+          "at": "2026-12-15T22:08:33.959517+00:00"
+        },
+        {
+          "operation": "oauth.token",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 2,
+          "at": "2026-12-15T22:08:26.762312+00:00"
+        }
+      ]
+    },
+    {
+      "provider": "google_drive",
+      "name": "Google Drive",
+      "mode": "mock",
+      "capabilities": [
+        "export_file"
+      ],
+      "checks": [
+        {
+          "name": "connection test",
+          "pass": true,
+          "http": 200,
+          "ms": 8
+        },
+        {
+          "name": "export signed PDF (sandbox)",
+          "pass": true,
+          "http": 200,
+          "ms": 14
+        }
+      ],
+      "status": "MOCK_PASS",
+      "note": "server uses the provider contract mock (INTEGRATIONS_MOCK_BASE) — not live verification",
+      "provider_calls": [
+        {
+          "operation": "export.file",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 2,
+          "at": "2026-12-15T22:09:00.10707+00:00"
+        },
+        {
+          "operation": "test",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 1,
+          "at": "2026-12-15T22:09:00.093422+00:00"
+        },
+        {
+          "operation": "test",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 1,
+          "at": "2026-12-15T22:08:34.006081+00:00"
+        },
+        {
+          "operation": "oauth.token",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 8,
+          "at": "2026-12-15T22:08:26.78718+00:00"
+        }
+      ]
+    },
+    {
+      "provider": "onedrive",
+      "name": "Microsoft OneDrive",
+      "mode": "mock",
+      "capabilities": [
+        "export_file"
+      ],
+      "checks": [
+        {
+          "name": "connection test",
+          "pass": true,
+          "http": 200,
+          "ms": 7
+        },
+        {
+          "name": "export signed PDF (sandbox)",
+          "pass": true,
+          "http": 200,
+          "ms": 16
+        }
+      ],
+      "status": "MOCK_PASS",
+      "note": "server uses the provider contract mock (INTEGRATIONS_MOCK_BASE) — not live verification",
+      "provider_calls": [
+        {
+          "operation": "export.file",
+          "http_status": 201,
+          "attempts": 1,
+          "ms": 2,
+          "at": "2026-12-15T22:09:00.132552+00:00"
+        },
+        {
+          "operation": "test",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 1,
+          "at": "2026-12-15T22:09:00.118263+00:00"
+        },
+        {
+          "operation": "test",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 1,
+          "at": "2026-12-15T22:08:34.019164+00:00"
+        },
+        {
+          "operation": "oauth.token",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 2,
+          "at": "2026-12-15T22:08:26.810985+00:00"
+        }
+      ]
+    },
+    {
+      "provider": "sharepoint",
+      "name": "SharePoint",
+      "mode": "mock",
+      "capabilities": [
+        "export_file"
+      ],
+      "checks": [
+        {
+          "name": "connection test",
+          "pass": true,
+          "http": 200,
+          "ms": 9
+        },
+        {
+          "name": "export signed PDF (sandbox)",
+          "pass": false,
+          "http": 400,
+          "ms": 9,
+          "detail": {
+            "error": "bad_request",
+            "message": "bad request: SharePoint needs config.site_id"
+          }
+        }
+      ],
+      "status": "FAIL",
+      "note": "",
+      "provider_calls": [
+        {
+          "operation": "test",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 2,
+          "at": "2026-12-15T22:09:00.146783+00:00"
+        },
+        {
+          "operation": "test",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 1,
+          "at": "2026-12-15T22:08:34.033633+00:00"
+        },
+        {
+          "operation": "oauth.token",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 1,
+          "at": "2026-12-15T22:08:26.829227+00:00"
+        }
+      ]
+    },
+    {
+      "provider": "dropbox",
+      "name": "Dropbox",
+      "mode": "mock",
+      "capabilities": [
+        "export_file"
+      ],
+      "checks": [
+        {
+          "name": "connection test",
+          "pass": true,
+          "http": 200,
+          "ms": 9
+        },
+        {
+          "name": "export signed PDF (sandbox)",
+          "pass": true,
+          "http": 200,
+          "ms": 16
+        }
+      ],
+      "status": "MOCK_PASS",
+      "note": "server uses the provider contract mock (INTEGRATIONS_MOCK_BASE) — not live verification",
+      "provider_calls": [
+        {
+          "operation": "export.file",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 3,
+          "at": "2026-12-15T22:09:00.182757+00:00"
+        },
+        {
+          "operation": "test",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 2,
+          "at": "2026-12-15T22:09:00.168683+00:00"
+        },
+        {
+          "operation": "test",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 1,
+          "at": "2026-12-15T22:08:34.046569+00:00"
+        },
+        {
+          "operation": "oauth.token",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 2,
+          "at": "2026-12-15T22:08:26.852199+00:00"
+        }
+      ]
+    },
+    {
+      "provider": "slack",
+      "name": "Slack",
+      "mode": "mock",
+      "capabilities": [
+        "notify"
+      ],
+      "checks": [
+        {
+          "name": "connection test",
+          "pass": true,
+          "http": 200,
+          "ms": 10
+        },
+        {
+          "name": "send test notification",
+          "pass": true,
+          "http": 200,
+          "ms": 8
+        }
+      ],
+      "status": "MOCK_PASS",
+      "note": "server uses the provider contract mock (INTEGRATIONS_MOCK_BASE) — not live verification",
+      "provider_calls": [
+        {
+          "operation": "notify",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 1,
+          "at": "2026-12-15T22:09:00.206384+00:00"
+        },
+        {
+          "operation": "test",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 1,
+          "at": "2026-12-15T22:09:00.197634+00:00"
+        },
+        {
+          "operation": "test",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 2,
+          "at": "2026-12-15T22:08:34.060904+00:00"
+        },
+        {
+          "operation": "oauth.token",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 2,
+          "at": "2026-12-15T22:08:26.868685+00:00"
+        }
+      ]
+    },
+    {
+      "provider": "teams",
+      "name": "Microsoft Teams",
+      "mode": "mock",
+      "capabilities": [
+        "notify"
+      ],
+      "checks": [],
+      "status": "BLOCKED_EXTERNAL",
+      "note": "not connected (no connection) — connect it in Settings → Integrations"
+    },
+    {
+      "provider": "stripe",
+      "name": "Stripe",
+      "mode": "mock",
+      "capabilities": [
+        "create_payment"
+      ],
+      "checks": [],
+      "status": "BLOCKED_EXTERNAL",
+      "note": "not connected (no connection) — connect it in Settings → Integrations"
+    },
+    {
+      "provider": "paypal",
+      "name": "PayPal",
+      "mode": "mock",
+      "capabilities": [
+        "create_payment"
+      ],
+      "checks": [],
+      "status": "BLOCKED_EXTERNAL",
+      "note": "not connected (no connection) — connect it in Settings → Integrations"
+    },
+    {
+      "provider": "quickbooks",
+      "name": "QuickBooks Online",
+      "mode": "mock",
+      "capabilities": [
+        "push_invoice"
+      ],
+      "checks": [
+        {
+          "name": "connection test",
+          "pass": true,
+          "http": 200,
+          "ms": 9
+        },
+        {
+          "name": "push invoice (sandbox)",
+          "pass": true,
+          "http": 200,
+          "ms": 12
+        },
+        {
+          "name": "push invoice again (no duplicate)",
+          "pass": false,
+          "http": 200,
+          "ms": 11,
+          "detail": {
+            "currency": "EUR",
+            "engine_total": "56635.35",
+            "provider": "quickbooks",
+            "quote": "Q-2026-00012",
+            "remote_invoice_id": "130",
+            "status": "draft"
+          }
+        }
+      ],
+      "status": "FAIL",
+      "note": "",
+      "provider_calls": [
+        {
+          "operation": "push.invoice",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 1,
+          "at": "2026-12-15T22:09:00.240586+00:00"
+        },
+        {
+          "operation": "push.invoice",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 3,
+          "at": "2026-12-15T22:09:00.229334+00:00"
+        },
+        {
+          "operation": "test",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 1,
+          "at": "2026-12-15T22:09:00.217401+00:00"
+        },
+        {
+          "operation": "test",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 1,
+          "at": "2026-12-15T22:08:34.08024+00:00"
+        },
+        {
+          "operation": "oauth.token",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 2,
+          "at": "2026-12-15T22:08:26.882866+00:00"
+        }
+      ]
+    },
+    {
+      "provider": "xero",
+      "name": "Xero",
+      "mode": "mock",
+      "capabilities": [
+        "push_invoice"
+      ],
+      "checks": [
+        {
+          "name": "connection test",
+          "pass": true,
+          "http": 200,
+          "ms": 8
+        },
+        {
+          "name": "push invoice (sandbox)",
+          "pass": true,
+          "http": 200,
+          "ms": 11
+        },
+        {
+          "name": "push invoice again (no duplicate)",
+          "pass": false,
+          "http": 200,
+          "ms": 12,
+          "detail": {
+            "currency": "EUR",
+            "engine_total": "56635.35",
+            "provider": "xero",
+            "quote": "Q-2026-00012",
+            "remote_invoice_id": "243216c5-369e-4056-ac67-05388f86dc81",
+            "status": "draft"
+          }
+        }
+      ],
+      "status": "FAIL",
+      "note": "",
+      "provider_calls": [
+        {
+          "operation": "push.invoice",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 1,
+          "at": "2026-12-15T22:09:00.274237+00:00"
+        },
+        {
+          "operation": "push.invoice",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 1,
+          "at": "2026-12-15T22:09:00.263562+00:00"
+        },
+        {
+          "operation": "test",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 1,
+          "at": "2026-12-15T22:09:00.253669+00:00"
+        },
+        {
+          "operation": "test",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 1,
+          "at": "2026-12-15T22:08:34.091982+00:00"
+        },
+        {
+          "operation": "oauth.token",
+          "http_status": 200,
+          "attempts": 1,
+          "ms": 2,
+          "at": "2026-12-15T22:08:26.899523+00:00"
+        }
+      ]
+    },
+    {
+      "provider": "bamboohr",
+      "name": "BambooHR",
+      "mode": "mock",
+      "capabilities": [
+        "pull_employees"
+      ],
+      "checks": [],
+      "status": "BLOCKED_EXTERNAL",
+      "note": "not connected (no connection) — connect it in Settings → Integrations"
+    },
+    {
+      "provider": "zapier",
+      "name": "Zapier",
+      "mode": "mock",
+      "capabilities": [
+        "notify"
+      ],
+      "checks": [],
+      "status": "BLOCKED_EXTERNAL",
+      "note": "not connected (no connection) — connect it in Settings → Integrations"
+    },
+    {
+      "provider": "make",
+      "name": "Make",
+      "mode": "mock",
+      "capabilities": [
+        "notify"
+      ],
+      "checks": [],
+      "status": "BLOCKED_EXTERNAL",
+      "note": "not connected (no connection) — connect it in Settings → Integrations"
+    }
+  ]
+}

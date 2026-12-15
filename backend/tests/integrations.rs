@@ -169,6 +169,12 @@ async fn storage_export_messaging_accounting_payments_hr() {
         let (s, v) = t.post(&format!("/api/v1/integrations/{p}/test"), &o, json!({})).await; assert_eq!(v["ok"], true, "{p}: {s} {v}");
         let (s, v) = t.post(&format!("/api/v1/integrations/{p}/invoice"), &o, json!({"quote_id": qid})).await; assert_eq!(s, StatusCode::OK, "{p}: {v}");
         assert!(v["remote_invoice_id"].is_string()); assert_eq!(v["engine_total"], "2390.00");
+        // pushing the same quote again returns the existing invoice, no second provider call
+        let before = requests().await.iter().filter(|x| x["method"] == "POST" && (x["host"] == "api.xero.com" || x["host"] == "sandbox-quickbooks.api.intuit.com")).count();
+        let (s, v2) = t.post(&format!("/api/v1/integrations/{p}/invoice"), &o, json!({"quote_id": qid})).await; assert_eq!(s, StatusCode::OK, "{p}: {v2}");
+        assert_eq!(v2["duplicate"], true); assert_eq!(v2["remote_invoice_id"], v["remote_invoice_id"]);
+        let after = requests().await.iter().filter(|x| x["method"] == "POST" && (x["host"] == "api.xero.com" || x["host"] == "sandbox-quickbooks.api.intuit.com")).count();
+        assert_eq!(before, after, "{p}: no second invoice created at the provider");
     }
     let r = requests().await;
     let qb = r.iter().find(|x| x["host"] == "sandbox-quickbooks.api.intuit.com" && x["method"] == "POST").unwrap();

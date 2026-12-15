@@ -531,24 +531,41 @@ pub async fn invoice(st: &AppState, org: Uuid, provider: &str, quote: Uuid) -> A
     let lines = input["lines"].as_array().cloned().unwrap_or_default();
     let c = load_conn(st, org, provider).await?;
     let b = base(&c);
+    // idempotency: reserve (org, provider, quote) before calling the provider; a repeat returns the
+    // invoice already created instead of a second one. A stale reservation (crash mid-call, > 10 min)
+    // is taken over.
+    let reserved: Option<i32> = sqlx::query_scalar("INSERT INTO integration_pushes (org_id, provider, kind, local_id) VALUES ($1,$2,'invoice',$3) ON CONFLICT (org_id, provider, kind, local_id) DO UPDATE SET created_at=now() WHERE integration_pushes.remote_id IS NULL AND integration_pushes.created_at < now() - interval '10 minutes' RETURNING 1")
+        .bind(org).bind(provider).bind(quote).fetch_optional(&st.pool).await?;
+    if reserved.is_none() {
+        let prev: Option<Option<String>> = sqlx::query_scalar("SELECT remote_id FROM integration_pushes WHERE org_id=$1 AND provider=$2 AND kind='invoice' AND local_id=$3").bind(org).bind(provider).bind(quote).fetch_optional(&st.pool).await?;
+        return match prev.flatten() {
+            Some(id) => Ok(json!({"provider": provider, "quote": number, "remote_invoice_id": id, "engine_total": totals["total"], "currency": currency, "status": "draft", "duplicate": true})),
+            None => Err(AppError::Conflict("an invoice for this quote is already being created; try again in a moment".into())),
+        };
+    }
     let r = match provider {
         "xero" => {
             let acct = c.mapping["account_code"].as_str().unwrap_or("200");
             let items: Vec<Value> = lines.iter().map(|l| json!({"Description": l["name"].as_str().or(l["sku"].as_str()).unwrap_or("Item"), "Quantity": l["quantity"].as_str().and_then(|x| x.parse::<f64>().ok()).unwrap_or(1.0), "UnitAmount": l["unit_price"].as_str().and_then(|x| x.parse::<f64>().ok()).unwrap_or(0.0), "DiscountRate": l["discount_pct"].as_str().and_then(|x| x.parse::<f64>().ok()), "AccountCode": acct})).collect();
             let body = json!({"Invoices": [{"Type": "ACCREC", "Contact": {"Name": customer, "EmailAddress": email}, "Reference": number, "CurrencyCode": currency, "Status": "DRAFT", "LineAmountTypes": "Exclusive", "LineItems": items}]});
-            call(st, org, &c, "push.invoice", || req(&c, reqwest::Method::POST, &format!("{b}/api.xro/2.0/Invoices")).json(&body)).await?
+            call(st, org, &c, "push.invoice", || req(&c, reqwest::Method::POST, &format!("{b}/api.xro/2.0/Invoices")).json(&body)).await
         }
         "quickbooks" => {
             let realm = c.creds["realm_id"].as_str().ok_or(AppError::BadRequest("QuickBooks realm (company) id missing; reconnect".into()))?.to_string();
             let item = c.mapping["item_ref"].as_str().unwrap_or("1"); let cust = c.config["customer_ref"].as_str().unwrap_or("1");
             let items: Vec<Value> = lines.iter().map(|l| { let qty = l["quantity"].as_str().and_then(|x| x.parse::<f64>().ok()).unwrap_or(1.0); let up = l["unit_price"].as_str().and_then(|x| x.parse::<f64>().ok()).unwrap_or(0.0); json!({"DetailType": "SalesItemLineDetail", "Amount": (qty * up * 100.0).round() / 100.0, "Description": l["name"].as_str().unwrap_or("Item"), "SalesItemLineDetail": {"ItemRef": {"value": item}, "Qty": qty, "UnitPrice": up}}) }).collect();
             let body = json!({"Line": items, "CustomerRef": {"value": cust}, "DocNumber": number.chars().take(21).collect::<String>(), "CurrencyRef": {"value": currency}, "PrivateNote": format!("Wigmore Doc quote {number}; engine total {}", totals["total"].as_str().unwrap_or(""))});
-            call(st, org, &c, "push.invoice", || req(&c, reqwest::Method::POST, &format!("{b}/v3/company/{realm}/invoice?minorversion=73")).json(&body)).await?
+            call(st, org, &c, "push.invoice", || req(&c, reqwest::Method::POST, &format!("{b}/v3/company/{realm}/invoice?minorversion=73")).json(&body)).await
         }
-        other => return Err(AppError::BadRequest(format!("{other} is not an accounting integration"))),
+        other => Err(AppError::BadRequest(format!("{other} is not an accounting integration"))),
     };
+    let r = match r { Ok(r) => r, Err(e) => {
+        sqlx::query("DELETE FROM integration_pushes WHERE org_id=$1 AND provider=$2 AND kind='invoice' AND local_id=$3 AND remote_id IS NULL").bind(org).bind(provider).bind(quote).execute(&st.pool).await?;
+        return Err(e);
+    } };
     let remote_id = r.body["Invoices"][0]["InvoiceID"].as_str().or(r.body["Invoice"]["Id"].as_str()).map(String::from);
     log_call(st, org, c.id, "push.invoice", "ok", &r, Some(1), &format!("invoice for quote {number}")).await?;
+    sqlx::query("UPDATE integration_pushes SET remote_id=$4, completed_at=now() WHERE org_id=$1 AND provider=$2 AND kind='invoice' AND local_id=$3").bind(org).bind(provider).bind(quote).bind(remote_id.clone().unwrap_or_else(|| "unknown".into())).execute(&st.pool).await?;
     Ok(json!({"provider": provider, "quote": number, "remote_invoice_id": remote_id, "engine_total": totals["total"], "currency": currency, "status": "draft"}))
 }
 
