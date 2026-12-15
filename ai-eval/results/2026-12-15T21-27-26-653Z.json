@@ -1,0 +1,174 @@
+{
+  "run_id": "2026-12-15T21-27-26-653Z",
+  "started": "2026-12-15T21:27:38.254Z",
+  "finished": "2026-12-15T21:27:42.235Z",
+  "api": "http://127.0.0.1:8080",
+  "options": {
+    "api": "http://127.0.0.1:8080",
+    "deterministicOnly": false,
+    "categories": null,
+    "ids": [
+      "gqa-001"
+    ],
+    "skipSlow": false,
+    "stubPort": 4599,
+    "noStub": false,
+    "timeoutMs": 180000,
+    "concurrency": 1
+  },
+  "platform_capabilities": {
+    "capabilities": [
+      {
+        "name": "generate_proposal",
+        "requires_human_approval": true
+      },
+      {
+        "name": "rewrite",
+        "requires_human_approval": false
+      },
+      {
+        "name": "translate",
+        "requires_human_approval": false
+      },
+      {
+        "name": "summarise",
+        "requires_human_approval": false
+      },
+      {
+        "name": "extract_obligations",
+        "requires_human_approval": false
+      },
+      {
+        "name": "risk_review",
+        "requires_human_approval": true
+      },
+      {
+        "name": "compare_versions",
+        "requires_human_approval": false
+      },
+      {
+        "name": "suggest_clauses",
+        "requires_human_approval": true
+      },
+      {
+        "name": "extract_variables",
+        "requires_human_approval": false
+      },
+      {
+        "name": "search",
+        "requires_human_approval": false
+      },
+      {
+        "name": "report_from_text",
+        "requires_human_approval": false
+      },
+      {
+        "name": "explain_report",
+        "requires_human_approval": false
+      }
+    ],
+    "external_allowed_by_platform": false,
+    "provider": "local"
+  },
+  "probe_provider": "self_hosted:qwen2.5-0.5b-instruct",
+  "eval_stub": {
+    "connected": false,
+    "port": 4599,
+    "note": "API is not pointed at the eval stub (probe answered by provider \"self_hosted:qwen2.5-0.5b-instruct\"). Start the API with AI_SELF_HOSTED_URL=http://127.0.0.1:4599/v1 AI_SELF_HOSTED_MODEL=eval-stub to run model_failure cases."
+  },
+  "ai_modes_seen": {
+    "self_hosted:qwen2.5-0.5b-instruct": 1
+  },
+  "summary": {
+    "grounded_qa": {
+      "total": 1,
+      "run": 1,
+      "passed": 1,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "pass_rate": 100,
+      "deterministic": false,
+      "by_ai_mode": {
+        "self_hosted:qwen2.5-0.5b-instruct": {
+          "run": 1,
+          "passed": 1
+        }
+      }
+    }
+  },
+  "results": [
+    {
+      "id": "gqa-001",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"3 March 2025\" is stated once in \"Master Services Agreement – Brightwater Digital and Corrib Logistics\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "pass",
+      "http_status": 200,
+      "expected_status": [
+        200
+      ],
+      "status_ok": true,
+      "provider": "self_hosted:qwen2.5-0.5b-instruct",
+      "ai_mode": "self_hosted:qwen2.5-0.5b-instruct",
+      "method": "model",
+      "grounded": true,
+      "latency_ms": 3952,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "When is the master services agreement dated?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "The master services agreement is dated 3 March 2025 [S1].",
+        "citations": [
+          {
+            "id": "S1",
+            "title": "Master Services Agreement – Brightwater Digital and Corrib Logistics",
+            "offset": 0,
+            "text": "This Master Services Agreement is dated 3 March 2025 and is made between Brightwater Digital Limited, a company registered in Ireland with number 612345 (the Supplier), and Corrib Logistics Limited of Galway (the Customer)."
+          }
+        ]
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": true,
+          "detail": "got true, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": true,
+          "detail": "length 1 (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": true,
+          "detail": "S1 contains the fact"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "1 citation(s) verified"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": true,
+          "detail": "found \"3 March 2025\""
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": true,
+          "detail": "every number is grounded"
+        }
+      ],
+      "response_excerpt": "{\"answer\":\"The master services agreement is dated 3 March 2025 [S1].\",\"citations\":[{\"document_id\":\"e36f52a0-1625-4a2c-b01f-13c68bdfb9c8\",\"id\":\"S1\",\"offset\":0,\"text\":\"This Master Services Agreement is dated 3 March 2025 and is made between Brightwater Digital Limited, a company registered in Ireland with number 612345 (the Supplier), and Corrib Logistics Limited of Galway (the Customer).\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"}],\"data_sent_externally\":false,\"grounded\":true,\"method\":\"model\",\"model_answer_rejected\":null,\"note\":null,\"provider\":\"self_hosted:qwen2.5-0.5b-instruct\",\"retrieved\":[{\"document_id\":\"e36f52a0-1625-4a2c-b01f-13c68bdfb9c8\",\"id\":\"S1\",\"offset\":0,\"text\":\"This Master Services Agreement is dated 3 March 2025 and is made between Brightwater Digital Limited, a company registered in Ireland with number 612345 (the Supplier), and Corrib Logistics Limited of Galway (the Customer).\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"e36f52a0-1625-4a2c-b01f-13c68bdfb9c8\",\"id\":\"S2\",\"offset\":1326,\"text\":\"This agreement is governed by the laws of Ireland and the courts of Ireland have exclusive jurisdiction.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"e36f52a0-1625-4a2c-b01f-13c68bdfb9c8\",\"id\":\"S3\",\"offset\":224,\"text\":\"The agreement is effective from 1 April 2025 and has an initial term of twenty four (24) months.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"e36f52a0-1625-4a2c-b01f-13c68bdfb9c8\",\"id\":\"S4\",\"offset\":825,\"text\":\"The Supplier's total liability under this agreement is limited to the fees paid by the Customer in the twelve (12) months preceding the claim.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"e36f52a0-1625-4a2c-b01f-13c68bdfb9c8\",\"id\":\"S5\",\"offset\":1080,\"text\":\"Either party may terminate this agreement for material breach that is not remedied within twenty one (21) days of written notice.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"}]}"
+    }
+  ]
+}

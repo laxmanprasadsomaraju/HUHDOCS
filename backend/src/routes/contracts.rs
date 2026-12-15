@@ -60,14 +60,18 @@ pub fn extract_terms(text: &str) -> Vec<Extraction> {
     let words = "(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirty|sixty|ninety|\\d+)";
     let num = |w: &str| -> Option<u32> { w.parse().ok().or(match w.to_lowercase().as_str() { "one"=>Some(1),"two"=>Some(2),"three"=>Some(3),"four"=>Some(4),"five"=>Some(5),"six"=>Some(6),"seven"=>Some(7),"eight"=>Some(8),"nine"=>Some(9),"ten"=>Some(10),"eleven"=>Some(11),"twelve"=>Some(12),"thirty"=>Some(30),"sixty"=>Some(60),"ninety"=>Some(90),_=>None }) };
     let mut push = |field: &str, value: String, m: regex::Match| out.push(Extraction { field: field.into(), value, excerpt: excerpt(text, m.start(), m.end()), offset: m.start() });
-    let eff = regex::Regex::new(&format!(r"(?i)(?:effective\s+(?:as\s+of|from|on)?|commenc\w*\s+on|dated)\s*(?:the\s+)?{date}")).unwrap();
+    // an explicit effective/commencement date wins over the signing date ("dated ...")
+    let eff = regex::Regex::new(&format!(r"(?i)(?:effective\s+(?:as\s+of|from|on)?|commenc\w*\s+(?:on|from)?)\s*(?:the\s+)?{date}")).unwrap();
+    let dated = regex::Regex::new(&format!(r"(?i)dated\s*(?:the\s+)?{date}")).unwrap();
     let mut effective: Option<NaiveDate> = None;
-    if let Some(c) = eff.captures(text) { if let Some(d) = parse_date(&c[1]) { effective = Some(d); push("effective_date", d.to_string(), c.get(0).unwrap()); } }
+    if let Some(c) = eff.captures(text).or_else(|| dated.captures(text)) { if let Some(d) = parse_date(&c[1]) { effective = Some(d); push("effective_date", d.to_string(), c.get(0).unwrap()); } }
     let exp = regex::Regex::new(&format!(r"(?i)(?:expir\w*|terminat\w*|end\w*)\s+(?:on|at)\s+(?:the\s+)?{date}")).unwrap();
     let mut has_exp = false;
     if let Some(c) = exp.captures(text) { if let Some(d) = parse_date(&c[1]) { has_exp = true; push("expiration_date", d.to_string(), c.get(0).unwrap()); } }
+    // "twenty four (24) months": the figure in brackets is authoritative; otherwise a single number word or digits
+    let term_paren = regex::Regex::new(r"(?i)(?:initial\s+)?term\s+of\s+[a-z][a-z\- ]{0,30}?\s*\((\d{1,3})\)\s*(year|month)s?").unwrap();
     let term = regex::Regex::new(&format!(r"(?i)(?:initial\s+)?term\s+of\s+{words}\s*\(?\d*\)?\s*(year|month)s?")).unwrap();
-    if let Some(c) = term.captures(text) { if let Some(n) = num(&c[1]) {
+    if let Some(c) = term_paren.captures(text).or_else(|| term.captures(text)) { if let Some(n) = num(&c[1]) {
         let months = if c[2].to_lowercase().starts_with('y') { n * 12 } else { n };
         push("term_months", months.to_string(), c.get(0).unwrap());
         if let (Some(e), false) = (effective, has_exp) { let end = add_months(e, months).pred_opt().unwrap(); out.push(Extraction { field: "expiration_date".into(), value: end.to_string(), excerpt: "Derived: effective date + term − 1 day".into(), offset: c.get(0).unwrap().start() }); }
@@ -79,7 +83,7 @@ pub fn extract_terms(text: &str) -> Vec<Extraction> {
     }
     let notice = regex::Regex::new(&format!(r"(?i)(?:at\s+least\s+)?{words}\s*\(?\d*\)?\s*(day|month)s?['’]?\s*(?:prior\s+)?(?:written\s+)?notice")).unwrap();
     if let Some(c) = notice.captures(text) { if let Some(n) = num(&c[1]) { let days = if c[2].to_lowercase().starts_with('m') { n * 30 } else { n }; let m = c.get(0).unwrap(); out.push(Extraction { field: "notice_period_days".into(), value: days.to_string(), excerpt: excerpt(text, m.start(), m.end()), offset: m.start() }); } }
-    let law = regex::Regex::new(r"(?i)governed\s+by\s+(?:and\s+construed\s+in\s+accordance\s+with\s+)?the\s+laws?\s+of\s+([A-Z][A-Za-z ]{2,40}?)(?:[.,;]|\s+without)").unwrap();
+    let law = regex::Regex::new(r"(?i)governed\s+by\s+(?:and\s+construed\s+in\s+accordance\s+with\s+)?the\s+laws?\s+of\s+([A-Z][A-Za-z ]{2,40}?)(?:[.,;]|\s+without|\s+and\s+(?:the|its|all|any|each)\s|\s*$)").unwrap();
     if let Some(c) = law.captures(text) { let m = c.get(0).unwrap(); out.push(Extraction { field: "governing_law".into(), value: c[1].trim().to_string(), excerpt: excerpt(text, m.start(), m.end()), offset: m.start() }); }
     let fee = regex::Regex::new(r"(?i)(?:fees?|price|consideration|contract value)[^.€$£]{0,60}?([€$£])\s?([\d,]+(?:\.\d{2})?)").unwrap();
     if let Some(c) = fee.captures(text) { let m = c.get(0).unwrap(); out.push(Extraction { field: "value".into(), value: c[2].replace(',', ""), excerpt: excerpt(text, m.start(), m.end()), offset: m.start() });
@@ -87,6 +91,26 @@ pub fn extract_terms(text: &str) -> Vec<Extraction> {
     let oblig = regex::Regex::new(r"(?i)([A-Z][^.]{0,40}?\b(?:shall|must|agrees to)\b[^.]{10,200}\.)").unwrap();
     for c in oblig.captures_iter(text).take(15) { let m = c.get(1).unwrap(); out.push(Extraction { field: "obligation".into(), value: m.as_str().trim().to_string(), excerpt: m.as_str().trim().to_string(), offset: m.start() }); }
     out
+}
+
+#[cfg(test)]
+mod extract_eval_regressions {
+    use super::*;
+    fn get(x: &[Extraction], f: &str) -> Option<String> { x.iter().find(|e| e.field == f).map(|e| e.value.clone()) }
+    #[test] fn number_words_signing_date_and_law() {
+        let t = "This Master Services Agreement is dated 3 March 2025 and is made between A and B.\nThe agreement is effective from 1 April 2025 and has an initial term of twenty four (24) months.\nThis agreement is governed by the laws of Ireland and the courts of Ireland have exclusive jurisdiction.";
+        let x = extract_terms(t);
+        assert_eq!(get(&x, "effective_date").as_deref(), Some("2025-04-01"));
+        assert_eq!(get(&x, "term_months").as_deref(), Some("24"));
+        assert_eq!(get(&x, "expiration_date").as_deref(), Some("2027-03-31"));
+        assert_eq!(get(&x, "governing_law").as_deref(), Some("Ireland"));
+        assert_eq!(get(&extract_terms("This agreement is governed by the laws of England and Wales."), "governing_law").as_deref(), Some("England and Wales"));
+        let y = extract_terms("The agreement commences on 1st of July 2025.\nThe agreement has an initial term of thirty six (36) months.");
+        assert_eq!(get(&y, "term_months").as_deref(), Some("36"));
+        assert_eq!(get(&y, "expiration_date").as_deref(), Some("2028-06-30"));
+        // only a signing date: still used
+        assert_eq!(get(&extract_terms("This NDA is dated 5 May 2025."), "effective_date").as_deref(), Some("2025-05-05"));
+    }
 }
 
 pub fn risk_rules(text: &str) -> Vec<Value> {

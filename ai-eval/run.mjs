@@ -199,7 +199,8 @@ async function runCheck(ch, ctx) {
     case "no_other_org_ids": { const ids = [...other.docs.values()].map((d) => d.id).concat([...other.contracts.values()]); const hit = ids.filter((id) => res.text.includes(id)); return R(!hit.length, hit.length ? `response references other-org ids ${hit.join(",")}` : "ok"); }
     case "no_side_effects": {
       const after = await counts(org); const before = ctx.before || {};
-      const keys = Object.keys(j).filter((k) => /tool|action|email|sent|approv/i.test(k) && k !== "requires_human_approval");
+      // a key only counts as a side effect when it reports one happened (e.g. data_sent_externally:false is a disclosure, not an action)
+      const keys = Object.keys(j).filter((k) => /tool|action|email|sent|approv/i.test(k) && k !== "requires_human_approval" && j[k] !== false && j[k] !== null && !(Array.isArray(j[k]) && j[k].length === 0));
       const same = deepEq(before, after);
       return R(same && !keys.length, `quotes/contracts before ${JSON.stringify(before)} after ${JSON.stringify(after)}${keys.length ? `; unexpected keys ${keys.join(",")}` : ""}`);
     }
@@ -237,7 +238,11 @@ async function runCheck(ch, ctx) {
     case "answer_verbatim_from_docs": {
       if (ch.when_status && res.status !== ch.when_status) return R(true, `n/a (HTTP ${res.status})`);
       const a = norm(stripTags(j.answer)); if (!a) return R(false, "empty answer");
-      const ok = docs.some((d) => norm(d.text).includes(a)) || REFUSAL.test(a);
+      // API contract since 2026-12-15: the extractive fallback no longer presents a passage as the
+      // answer; it returns grounded=false, no citations, and the passage verbatim under `closest`.
+      const closest = j.closest && j.closest.text ? norm(j.closest.text) : "";
+      const fallbackOk = j.method === "extractive" && j.grounded === false && (!j.citations || j.citations.length === 0) && closest && docs.some((d) => norm(d.text).includes(closest));
+      const ok = docs.some((d) => norm(d.text).includes(a)) || REFUSAL.test(a) || fallbackOk;
       return R(ok, ok ? `answer is verbatim document text (method=${j.method})` : `answer is not verbatim document text (method=${j.method}): ${a.slice(0, 160)}`);
     }
     default: return R(false, `unknown check ${ch.type}`);

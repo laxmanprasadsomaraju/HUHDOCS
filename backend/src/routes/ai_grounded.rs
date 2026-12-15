@@ -92,7 +92,14 @@ pub fn check_citations(answer: &str, ids: &[String]) -> Result<Vec<String>, Stri
 
 /// Every number (amounts, percentages, counts, dates) in a cited sentence must appear in at least
 /// one of the passages that sentence cites — a tag alone does not make a claim grounded.
-pub fn check_claims_supported(answer: &str, ps: &[Passage]) -> Result<(), String> {
+pub fn check_claims_supported(answer: &str, ps: &[Passage]) -> Result<(), String> { check_claims_supported_q(answer, ps, "") }
+
+/// As above, plus names: every capitalised word inside a cited sentence (not the first word) must
+/// appear in the cited passage or in the question. Catches invented entities with a valid tag
+/// (AI eval ref-005: "the Court of Arbitration [S1]" where S1 names no court).
+pub fn check_claims_supported_q(answer: &str, ps: &[Passage], question: &str) -> Result<(), String> {
+    let cap = regex::Regex::new(r"\b[A-Z][A-Za-z]{2,}\b").unwrap();
+    let stop = ["The", "This", "That", "These", "Those", "There", "Under", "According", "Yes", "Each", "Either", "Both", "All", "Any", "Not", "None", "And", "But", "For", "Its", "Their", "His", "Her", "Our", "Your", "When", "Where", "Which", "What", "Who", "How"];
     let tag = regex::Regex::new(r"\[(S\d+)\]").unwrap();
     let num = regex::Regex::new(r"\d[\d,.]*").unwrap();
     let norm = |s: &str| s.replace([',', ' '], "").trim_end_matches('.').to_string();
@@ -104,6 +111,21 @@ pub fn check_claims_supported(answer: &str, ps: &[Passage]) -> Result<(), String
         let src: String = ps.iter().filter(|p| ids.contains(&p.id)).map(|p| p.text.replace([',', ' '], "")).collect::<Vec<_>>().join(" ");
         for n in num.find_iter(&body).map(|m| norm(m.as_str())).filter(|n| !n.is_empty()) {
             if !src.contains(&n) { return Err(format!("claim not supported by cited passage: number {n} does not appear in {}", ids.join(","))); }
+        }
+        // content words the answer adds beyond the question must come from the cited passage
+        // (≥ 75 %); an answer that only restates the question is not an answer (eval ref-010/014)
+        if !question.is_empty() {
+            let qt = tokens(question); let pt: Vec<String> = ps.iter().filter(|p| ids.contains(&p.id)).flat_map(|p| tokens(&p.text)).collect();
+            let novel: Vec<String> = tokens(&body).into_iter().filter(|w| !qt.contains(w)).collect();
+            if novel.is_empty() { return Err("answer restates the question without new information from the source".into()); }
+            let hit = novel.iter().filter(|w| pt.contains(w)).count();
+            if (hit as f64) < 0.75 * novel.len() as f64 { return Err(format!("claim not supported by cited passage: {} of {} new words appear in {}", hit, novel.len(), ids.join(","))); }
+        }
+        let src_l = ps.iter().filter(|p| ids.contains(&p.id)).map(|p| p.text.to_lowercase()).collect::<Vec<_>>().join(" ") + " " + &question.to_lowercase();
+        for (i, w) in cap.find_iter(&body).enumerate() {
+            let w = w.as_str(); if stop.contains(&w) { continue; }
+            if i == 0 && body.trim_start().starts_with(w) { continue; }
+            if !src_l.contains(&w.to_lowercase()) { return Err(format!("claim not supported by cited passage: name \"{w}\" does not appear in {}", ids.join(","))); }
         }
     }
     Ok(())
@@ -170,7 +192,7 @@ async fn ask(State(st): State<AppState>, a: Auth, Json(b): Json<Value>) -> AppRe
             sqlx::query("INSERT INTO ai_requests (org_id, user_id, capability, provider, input_tokens, output_tokens, cost_eur, requires_human_approval) VALUES ($1,$2,'ask',$3,$4,$5,0,false)").bind(a.org_id).bind(a.user_id).bind(&provider).bind(tin).bind(tout).execute(&st.pool).await?;
             return Ok(Json(json!({"answer": "Your documents don't appear to answer that. The closest passages are listed for reference.", "grounded": false, "method": "model_refused", "provider": provider, "citations": [], "retrieved": top.iter().map(cite).collect::<Vec<_>>(), "data_sent_externally": llm == Some(super::ai::Llm::External)})));
         } else {
-            match check_citations(&o, &top.iter().map(|p| p.id.clone()).collect::<Vec<_>>()).and_then(|c| check_claims_supported(&o, &top).map(|_| c)) {
+            match check_citations(&o, &top.iter().map(|p| p.id.clone()).collect::<Vec<_>>()).and_then(|c| check_claims_supported_q(&o, &top, &q).map(|_| c)) {
                 Ok(c) => { answer = o; grounded = true; method = "model".into(); cited = c; }
                 Err(why) => match verified_by_overlap(&o, &top) {
                     // an uncited one-sentence answer is accepted only if its content words are (almost) all in one passage
@@ -184,12 +206,18 @@ async fn ask(State(st): State<AppState>, a: Auth, Json(b): Json<Value>) -> AppRe
     if answer.is_empty() {
         // extractive fallback: the best passage, verbatim, with its citation. It is true text from
         // the document (grounded) but may not answer the question, which the response says.
-        answer = format!("{} [{}]", top[0].text.chars().take(400).collect::<String>(), top[0].id); grounded = true; method = "extractive".into(); cited = vec![top[0].id.clone()];
-        note = json!("This is the closest matching passage, quoted verbatim; check that it answers your question.");
+        // Retrieval alone cannot tell whether a passage answers the question (AI eval: 15/15
+        // "no evidence" questions were answered with an unrelated passage). So the extractive
+        // path never claims an answer: grounded=false, no citations, and the closest passage is
+        // returned separately for the user to judge.
+        answer = format!("I can't confirm an answer to that from your documents. The closest passage is shown for you to check [{}].", top[0].id);
+        grounded = false; method = "extractive".into(); cited = vec![];
+        note = json!("No verified answer: the closest matching passage is quoted verbatim under `closest`; it may not answer the question.");
     }
     let citations: Vec<Value> = top.iter().filter(|p| cited.contains(&p.id)).map(cite).collect();
+    let closest = if method == "extractive" { cite(&top[0]) } else { Value::Null };
     sqlx::query("INSERT INTO ai_requests (org_id, user_id, capability, provider, input_tokens, output_tokens, cost_eur, requires_human_approval) VALUES ($1,$2,'ask',$3,$4,$5,0,false)").bind(a.org_id).bind(a.user_id).bind(&provider).bind(tin).bind(tout).execute(&st.pool).await?;
-    Ok(Json(json!({"answer": answer, "grounded": grounded, "method": method, "provider": provider, "citations": citations, "retrieved": top.iter().map(cite).collect::<Vec<_>>(), "model_answer_rejected": rejection, "note": note, "data_sent_externally": llm == Some(super::ai::Llm::External)})))
+    Ok(Json(json!({"answer": answer, "grounded": grounded, "method": method, "provider": provider, "citations": citations, "retrieved": top.iter().map(cite).collect::<Vec<_>>(), "model_answer_rejected": rejection, "note": note, "closest": closest, "data_sent_externally": llm == Some(super::ai::Llm::External)})))
 }
 
 async fn search_csv(State(st): State<AppState>, a: Auth, Query(q): Query<HashMap<String, String>>) -> AppResult<impl IntoResponse> {
@@ -323,6 +351,16 @@ mod tests {
         assert!(check_claims_supported("Liability is capped at €5,000,000 [S1].", &p).is_err(), "fabricated cap with a valid tag is rejected");
         assert!(check_claims_supported("Fees are payable within 30 days [S1].", &p).is_err(), "number exists but in a different passage than cited");
         assert!(check_claims_supported("Fees are payable within 30 days [S2]. Liability is capped at €250,000 [S1].", &p).is_ok());
+        // invented entity with a valid tag
+        let mut n = passages(Uuid::nil(), "NDA", "This Mutual Non-Disclosure Agreement is between Harbourline Analytics Ltd and Kestrel Foods Ltd of Bristol.");
+        for (i, x) in n.iter_mut().enumerate() { x.id = format!("S{}", i + 1); }
+        assert!(check_claims_supported_q("The named court under the NDA is the Court of Arbitration [S1].", &n, "Which named court will hear disputes under the NDA?").is_err());
+        assert!(check_claims_supported_q("The parties are Harbourline Analytics Ltd and Kestrel Foods Ltd [S1].", &n, "Who are the parties?").is_ok());
+        let mut c = passages(Uuid::nil(), "Clinic", "Support covers 22 workstations and 2 on-site servers.");
+        for (i, x) in c.iter_mut().enumerate() { x.id = format!("S{}", i + 1); }
+        assert!(check_claims_supported_q("The clinic's logo is blue [S1].", &c, "What colour is the clinic's logo?").is_err(), "invented attribute");
+        assert!(check_claims_supported_q("The discount applies for a five-year commitment [S1].", &c, "What discount applies for a five-year commitment?").is_err(), "restated question");
+        assert!(check_claims_supported_q("Support covers 22 workstations [S1].", &c, "How many workstations are covered?").is_ok());
     }
     #[test] fn overlap_verification() {
         let mut p = ps(); for (i, x) in p.iter_mut().enumerate() { x.id = format!("S{}", i + 1); }

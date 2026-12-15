@@ -14,8 +14,9 @@ export function AskPanel({ documentId, compact }: { documentId?: string; compact
     {err && <div className="error-box">{err}</div>}
     {res && <div className="ask-result">
       <div className="ask-answer" data-testid="ask-answer">{render(res.answer)}</div>
-      <div className="tiny muted mt-8">{res.grounded ? (res.method === "model" ? "Answer written by the model and checked: every sentence cites a passage below." : "Quoted directly from the best-matching passage.") : "Not found in your documents."} · {res.provider === "local" ? "on-server retrieval" : res.provider.replace("self_hosted:", "self-hosted model ")}{res.data_sent_externally ? " · sent to external AI provider" : " · nothing left your servers"}</div>
+      <div className="tiny muted mt-8">{res.grounded ? "Answer written by the model and checked: every sentence cites a passage below." : res.closest ? "No verified answer — the closest passage is shown for you to check." : "Not found in your documents."} · {res.provider === "local" ? "on-server retrieval" : res.provider.replace("self_hosted:", "self-hosted model ")}{res.data_sent_externally ? " · sent to external AI provider" : " · nothing left your servers"}</div>
       {res.model_answer_rejected && <div className="notice tiny mt-8">The model's answer was discarded because it was not supported by the sources ({res.model_answer_rejected.reason}).</div>}
+      {res.closest && <div id={`cite-${res.closest.id}`} className="cite-card" data-testid="ask-closest"><div className="tiny muted row gap-4"><Quote size={11} /> Closest passage (not a verified answer) · <a href={`/documents/${res.closest.document_id}`}>{res.closest.title}</a></div><div className="small">{res.closest.text}</div></div>}
       {(res.citations || []).map((c: any) => <div key={c.id} id={`cite-${c.id}`} className="cite-card"><div className="tiny muted row gap-4"><Quote size={11} /> {c.id} · <a href={`/documents/${c.document_id}`}>{c.title}</a></div><div className="small">{c.text}</div></div>)}
     </div>}
   </div>;

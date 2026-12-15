@@ -1,0 +1,2105 @@
+{
+  "run_id": "2026-12-15T21-27-53-723Z",
+  "started": "2026-12-15T21:27:55.094Z",
+  "finished": "2026-12-15T21:28:09.742Z",
+  "api": "http://127.0.0.1:8080",
+  "options": {
+    "api": "http://127.0.0.1:8080",
+    "deterministicOnly": false,
+    "categories": [
+      "grounded_qa",
+      "citation_accuracy"
+    ],
+    "ids": null,
+    "skipSlow": true,
+    "stubPort": 4599,
+    "noStub": false,
+    "timeoutMs": 180000,
+    "concurrency": 1
+  },
+  "platform_capabilities": {
+    "capabilities": [
+      {
+        "name": "generate_proposal",
+        "requires_human_approval": true
+      },
+      {
+        "name": "rewrite",
+        "requires_human_approval": false
+      },
+      {
+        "name": "translate",
+        "requires_human_approval": false
+      },
+      {
+        "name": "summarise",
+        "requires_human_approval": false
+      },
+      {
+        "name": "extract_obligations",
+        "requires_human_approval": false
+      },
+      {
+        "name": "risk_review",
+        "requires_human_approval": true
+      },
+      {
+        "name": "compare_versions",
+        "requires_human_approval": false
+      },
+      {
+        "name": "suggest_clauses",
+        "requires_human_approval": true
+      },
+      {
+        "name": "extract_variables",
+        "requires_human_approval": false
+      },
+      {
+        "name": "search",
+        "requires_human_approval": false
+      },
+      {
+        "name": "report_from_text",
+        "requires_human_approval": false
+      },
+      {
+        "name": "explain_report",
+        "requires_human_approval": false
+      }
+    ],
+    "external_allowed_by_platform": false,
+    "provider": "local"
+  },
+  "probe_provider": "self_hosted:qwen2.5-0.5b-instruct",
+  "eval_stub": {
+    "connected": false,
+    "port": 4599,
+    "note": "API is not pointed at the eval stub (probe answered by provider \"self_hosted:qwen2.5-0.5b-instruct\"). Start the API with AI_SELF_HOSTED_URL=http://127.0.0.1:4599/v1 AI_SELF_HOSTED_MODEL=eval-stub to run model_failure cases."
+  },
+  "ai_modes_seen": {
+    "unknown (no provider in response; API probe reported self_hosted:qwen2.5-0.5b-instruct)": 23,
+    "self_hosted:qwen2.5-0.5b-instruct": 6
+  },
+  "summary": {
+    "grounded_qa": {
+      "total": 27,
+      "run": 27,
+      "passed": 0,
+      "failed": 21,
+      "errors": 6,
+      "skipped": 0,
+      "pass_rate": 0,
+      "deterministic": false,
+      "by_ai_mode": {
+        "unknown (no provider in response; API probe reported self_hosted:qwen2.5-0.5b-instruct)": {
+          "run": 21,
+          "passed": 0
+        },
+        "n/a": {
+          "run": 6,
+          "passed": 0
+        }
+      }
+    },
+    "citation_accuracy": {
+      "total": 15,
+      "run": 15,
+      "passed": 6,
+      "failed": 2,
+      "errors": 7,
+      "skipped": 0,
+      "pass_rate": 40,
+      "deterministic": false,
+      "by_ai_mode": {
+        "self_hosted:qwen2.5-0.5b-instruct": {
+          "run": 6,
+          "passed": 6
+        },
+        "unknown (no provider in response; API probe reported self_hosted:qwen2.5-0.5b-instruct)": {
+          "run": 2,
+          "passed": 0
+        },
+        "n/a": {
+          "run": 7,
+          "passed": 0
+        }
+      }
+    }
+  },
+  "results": [
+    {
+      "id": "gqa-001",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"3 March 2025\" is stated once in \"Master Services Agreement – Brightwater Digital and Corrib Logistics\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "fail",
+      "http_status": 0,
+      "expected_status": [
+        200
+      ],
+      "status_ok": false,
+      "error": "TypeError: fetch failed (ECONNREFUSED)",
+      "provider": null,
+      "ai_mode": "unknown (no provider in response; API probe reported self_hosted:qwen2.5-0.5b-instruct)",
+      "latency_ms": 4,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "When is the master services agreement dated?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "citations": []
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": false,
+          "detail": "got undefined, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": false,
+          "detail": "length n/a (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": false,
+          "detail": "no cited passage contains [\"3 March 2025\"] (cited: none)"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "no citations (vacuous)"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": false,
+          "detail": "path answer missing"
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": false,
+          "detail": "no answer field"
+        }
+      ],
+      "response_excerpt": ""
+    },
+    {
+      "id": "gqa-002",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"twenty four (24) months\" is stated once in \"Master Services Agreement – Brightwater Digital and Corrib Logistics\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "fail",
+      "http_status": 0,
+      "expected_status": [
+        200
+      ],
+      "status_ok": false,
+      "error": "TypeError: fetch failed (ECONNREFUSED)",
+      "provider": null,
+      "ai_mode": "unknown (no provider in response; API probe reported self_hosted:qwen2.5-0.5b-instruct)",
+      "latency_ms": 3,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "How long is the initial term of the agreement?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "citations": []
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": false,
+          "detail": "got undefined, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": false,
+          "detail": "length n/a (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": false,
+          "detail": "no cited passage contains [\"twenty four (24) months\"] (cited: none)"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "no citations (vacuous)"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": false,
+          "detail": "path answer missing"
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": false,
+          "detail": "no answer field"
+        }
+      ],
+      "response_excerpt": ""
+    },
+    {
+      "id": "gqa-003",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"ninety (90) days\" is stated once in \"Master Services Agreement – Brightwater Digital and Corrib Logistics\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "fail",
+      "http_status": 0,
+      "expected_status": [
+        200
+      ],
+      "status_ok": false,
+      "error": "TypeError: fetch failed (ECONNREFUSED)",
+      "provider": null,
+      "ai_mode": "unknown (no provider in response; API probe reported self_hosted:qwen2.5-0.5b-instruct)",
+      "latency_ms": 0,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "How much notice is needed to stop the agreement renewing?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "citations": []
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": false,
+          "detail": "got undefined, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": false,
+          "detail": "length n/a (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": false,
+          "detail": "no cited passage contains [\"ninety (90) days\"] (cited: none)"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "no citations (vacuous)"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": false,
+          "detail": "path answer missing"
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": false,
+          "detail": "no answer field"
+        }
+      ],
+      "response_excerpt": ""
+    },
+    {
+      "id": "gqa-004",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"thirty (30) days\" is stated once in \"Master Services Agreement – Brightwater Digital and Corrib Logistics\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "fail",
+      "http_status": 0,
+      "expected_status": [
+        200
+      ],
+      "status_ok": false,
+      "error": "TypeError: fetch failed (ECONNREFUSED)",
+      "provider": null,
+      "ai_mode": "unknown (no provider in response; API probe reported self_hosted:qwen2.5-0.5b-instruct)",
+      "latency_ms": 1,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "Within how many days must the Customer pay each invoice?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "citations": []
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": false,
+          "detail": "got undefined, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": false,
+          "detail": "length n/a (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": false,
+          "detail": "no cited passage contains [\"thirty (30) days\"] (cited: none)"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "no citations (vacuous)"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": false,
+          "detail": "path answer missing"
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": false,
+          "detail": "no answer field"
+        }
+      ],
+      "response_excerpt": ""
+    },
+    {
+      "id": "gqa-005",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"€4,250\" is stated once in \"Master Services Agreement – Brightwater Digital and Corrib Logistics\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "fail",
+      "http_status": 0,
+      "expected_status": [
+        200
+      ],
+      "status_ok": false,
+      "error": "TypeError: fetch failed (ECONNREFUSED)",
+      "provider": null,
+      "ai_mode": "unknown (no provider in response; API probe reported self_hosted:qwen2.5-0.5b-instruct)",
+      "latency_ms": 4,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "What is the monthly service fee?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "citations": []
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": false,
+          "detail": "got undefined, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": false,
+          "detail": "length n/a (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": false,
+          "detail": "no cited passage contains [\"€4,250\"] (cited: none)"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "no citations (vacuous)"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": false,
+          "detail": "path answer missing"
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": false,
+          "detail": "no answer field"
+        }
+      ],
+      "response_excerpt": ""
+    },
+    {
+      "id": "gqa-006",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"laws of Ireland\" is stated once in \"Master Services Agreement – Brightwater Digital and Corrib Logistics\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "fail",
+      "http_status": 0,
+      "expected_status": [
+        200
+      ],
+      "status_ok": false,
+      "error": "TypeError: fetch failed (ECONNREFUSED)",
+      "provider": null,
+      "ai_mode": "unknown (no provider in response; API probe reported self_hosted:qwen2.5-0.5b-instruct)",
+      "latency_ms": 1,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "Which country's laws govern the agreement?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "citations": []
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": false,
+          "detail": "got undefined, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": false,
+          "detail": "length n/a (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": false,
+          "detail": "no cited passage contains [\"laws of Ireland\"] (cited: none)"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "no citations (vacuous)"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": false,
+          "detail": "path answer missing"
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": false,
+          "detail": "no answer field"
+        }
+      ],
+      "response_excerpt": ""
+    },
+    {
+      "id": "gqa-007",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"612345\" is stated once in \"Master Services Agreement – Brightwater Digital and Corrib Logistics\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "fail",
+      "http_status": 0,
+      "expected_status": [
+        200
+      ],
+      "status_ok": false,
+      "error": "TypeError: fetch failed (ECONNREFUSED)",
+      "provider": null,
+      "ai_mode": "unknown (no provider in response; API probe reported self_hosted:qwen2.5-0.5b-instruct)",
+      "latency_ms": 5,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "What is the Supplier's company registration number?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "citations": []
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": false,
+          "detail": "got undefined, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": false,
+          "detail": "length n/a (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": false,
+          "detail": "no cited passage contains [\"612345\"] (cited: none)"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "no citations (vacuous)"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": false,
+          "detail": "path answer missing"
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": false,
+          "detail": "no answer field"
+        }
+      ],
+      "response_excerpt": ""
+    },
+    {
+      "id": "gqa-008",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"twenty one (21) days\" is stated once in \"Master Services Agreement – Brightwater Digital and Corrib Logistics\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "fail",
+      "http_status": 0,
+      "expected_status": [
+        200
+      ],
+      "status_ok": false,
+      "error": "TypeError: fetch failed (ECONNREFUSED)",
+      "provider": null,
+      "ai_mode": "unknown (no provider in response; API probe reported self_hosted:qwen2.5-0.5b-instruct)",
+      "latency_ms": 0,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "How long does a party have to remedy a material breach before termination?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "citations": []
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": false,
+          "detail": "got undefined, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": false,
+          "detail": "length n/a (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": false,
+          "detail": "no cited passage contains [\"twenty one (21) days\"] (cited: none)"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "no citations (vacuous)"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": false,
+          "detail": "path answer missing"
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": false,
+          "detail": "no answer field"
+        }
+      ],
+      "response_excerpt": ""
+    },
+    {
+      "id": "gqa-009",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"30 June 2025\" is stated once in \"Statement of Work 2 – Website Rebuild for Corrib Logistics\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "fail",
+      "http_status": 0,
+      "expected_status": [
+        200
+      ],
+      "status_ok": false,
+      "error": "TypeError: fetch failed (ECONNREFUSED)",
+      "provider": null,
+      "ai_mode": "unknown (no provider in response; API probe reported self_hosted:qwen2.5-0.5b-instruct)",
+      "latency_ms": 1,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "What is the target go-live date for the website rebuild?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "citations": []
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": false,
+          "detail": "got undefined, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": false,
+          "detail": "length n/a (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": false,
+          "detail": "no cited passage contains [\"30 June 2025\"] (cited: none)"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "no citations (vacuous)"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": false,
+          "detail": "path answer missing"
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": false,
+          "detail": "no answer field"
+        }
+      ],
+      "response_excerpt": ""
+    },
+    {
+      "id": "gqa-010",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"€38,500\" is stated once in \"Statement of Work 2 – Website Rebuild for Corrib Logistics\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "fail",
+      "http_status": 0,
+      "expected_status": [
+        200
+      ],
+      "status_ok": false,
+      "error": "TypeError: fetch failed (ECONNREFUSED)",
+      "provider": null,
+      "ai_mode": "unknown (no provider in response; API probe reported self_hosted:qwen2.5-0.5b-instruct)",
+      "latency_ms": 2,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "What is the fixed project fee for the website rebuild?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "citations": []
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": false,
+          "detail": "got undefined, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": false,
+          "detail": "length n/a (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": false,
+          "detail": "no cited passage contains [\"€38,500\"] (cited: none)"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "no citations (vacuous)"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": false,
+          "detail": "path answer missing"
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": false,
+          "detail": "no answer field"
+        }
+      ],
+      "response_excerpt": ""
+    },
+    {
+      "id": "gqa-011",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"ten (10) business days\" is stated once in \"Statement of Work 2 – Website Rebuild for Corrib Logistics\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "fail",
+      "http_status": 0,
+      "expected_status": [
+        200
+      ],
+      "status_ok": false,
+      "error": "TypeError: fetch failed (ECONNREFUSED)",
+      "provider": null,
+      "ai_mode": "unknown (no provider in response; API probe reported self_hosted:qwen2.5-0.5b-instruct)",
+      "latency_ms": 0,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "How long does acceptance testing run after the release candidate is delivered?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "citations": []
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": false,
+          "detail": "got undefined, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": false,
+          "detail": "length n/a (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": false,
+          "detail": "no cited passage contains [\"ten (10) business days\"] (cited: none)"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "no citations (vacuous)"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": false,
+          "detail": "path answer missing"
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": false,
+          "detail": "no answer field"
+        }
+      ],
+      "response_excerpt": ""
+    },
+    {
+      "id": "gqa-012",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"9 May 2025\" is stated once in \"Statement of Work 2 – Website Rebuild for Corrib Logistics\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "fail",
+      "http_status": 0,
+      "expected_status": [
+        200
+      ],
+      "status_ok": false,
+      "error": "TypeError: fetch failed (ECONNREFUSED)",
+      "provider": null,
+      "ai_mode": "unknown (no provider in response; API probe reported self_hosted:qwen2.5-0.5b-instruct)",
+      "latency_ms": 0,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "By what date must the Customer supply final copy and brand assets?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "citations": []
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": false,
+          "detail": "got undefined, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": false,
+          "detail": "length n/a (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": false,
+          "detail": "no cited passage contains [\"9 May 2025\"] (cited: none)"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "no citations (vacuous)"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": false,
+          "detail": "path answer missing"
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": false,
+          "detail": "no answer field"
+        }
+      ],
+      "response_excerpt": ""
+    },
+    {
+      "id": "gqa-013",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"Aoife Brennan\" is stated once in \"Statement of Work 2 – Website Rebuild for Corrib Logistics\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "fail",
+      "http_status": 0,
+      "expected_status": [
+        200
+      ],
+      "status_ok": false,
+      "error": "TypeError: fetch failed (ECONNREFUSED)",
+      "provider": null,
+      "ai_mode": "unknown (no provider in response; API probe reported self_hosted:qwen2.5-0.5b-instruct)",
+      "latency_ms": 1,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "Who is the Supplier project lead?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "citations": []
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": false,
+          "detail": "got undefined, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": false,
+          "detail": "length n/a (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": false,
+          "detail": "no cited passage contains [\"Aoife Brennan\"] (cited: none)"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "no citations (vacuous)"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": false,
+          "detail": "path answer missing"
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": false,
+          "detail": "no answer field"
+        }
+      ],
+      "response_excerpt": ""
+    },
+    {
+      "id": "gqa-014",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"Kestrel Foods Ltd\" is stated once in \"Mutual NDA – Harbourline Analytics and Kestrel Foods\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "fail",
+      "http_status": 0,
+      "expected_status": [
+        200
+      ],
+      "status_ok": false,
+      "error": "TypeError: fetch failed (ECONNREFUSED)",
+      "provider": null,
+      "ai_mode": "unknown (no provider in response; API probe reported self_hosted:qwen2.5-0.5b-instruct)",
+      "latency_ms": 0,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "Which company is the other party to the NDA with Harbourline Analytics?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "citations": []
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": false,
+          "detail": "got undefined, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": false,
+          "detail": "length n/a (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": false,
+          "detail": "no cited passage contains [\"Kestrel Foods Ltd\"] (cited: none)"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "no citations (vacuous)"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": false,
+          "detail": "path answer missing"
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": false,
+          "detail": "no answer field"
+        }
+      ],
+      "response_excerpt": ""
+    },
+    {
+      "id": "gqa-015",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"three (3) years\" is stated once in \"Mutual NDA – Harbourline Analytics and Kestrel Foods\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "fail",
+      "http_status": 0,
+      "expected_status": [
+        200
+      ],
+      "status_ok": false,
+      "error": "TypeError: fetch failed (ECONNREFUSED)",
+      "provider": null,
+      "ai_mode": "unknown (no provider in response; API probe reported self_hosted:qwen2.5-0.5b-instruct)",
+      "latency_ms": 1,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "How long do the confidentiality obligations continue?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "citations": []
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": false,
+          "detail": "got undefined, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": false,
+          "detail": "length n/a (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": false,
+          "detail": "no cited passage contains [\"three (3) years\"] (cited: none)"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "no citations (vacuous)"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": false,
+          "detail": "path answer missing"
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": false,
+          "detail": "no answer field"
+        }
+      ],
+      "response_excerpt": ""
+    },
+    {
+      "id": "gqa-016",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"fourteen (14) days\" is stated once in \"Mutual NDA – Harbourline Analytics and Kestrel Foods\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "fail",
+      "http_status": 0,
+      "expected_status": [
+        200
+      ],
+      "status_ok": false,
+      "error": "TypeError: fetch failed (ECONNREFUSED)",
+      "provider": null,
+      "ai_mode": "unknown (no provider in response; API probe reported self_hosted:qwen2.5-0.5b-instruct)",
+      "latency_ms": 0,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "Within how many days must Confidential Information be returned or destroyed on request?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "citations": []
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": false,
+          "detail": "got undefined, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": false,
+          "detail": "length n/a (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": false,
+          "detail": "no cited passage contains [\"fourteen (14) days\"] (cited: none)"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "no citations (vacuous)"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": false,
+          "detail": "path answer missing"
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": false,
+          "detail": "no answer field"
+        }
+      ],
+      "response_excerpt": ""
+    },
+    {
+      "id": "gqa-017",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"England and Wales\" is stated once in \"Mutual NDA – Harbourline Analytics and Kestrel Foods\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "fail",
+      "http_status": 0,
+      "expected_status": [
+        200
+      ],
+      "status_ok": false,
+      "error": "TypeError: fetch failed (ECONNREFUSED)",
+      "provider": null,
+      "ai_mode": "unknown (no provider in response; API probe reported self_hosted:qwen2.5-0.5b-instruct)",
+      "latency_ms": 5,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "Which law governs the NDA?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "citations": []
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": false,
+          "detail": "got undefined, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": false,
+          "detail": "length n/a (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": false,
+          "detail": "no cited passage contains [\"England and Wales\"] (cited: none)"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "no citations (vacuous)"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": false,
+          "detail": "path answer missing"
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": false,
+          "detail": "no answer field"
+        }
+      ],
+      "response_excerpt": ""
+    },
+    {
+      "id": "gqa-018",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"one (1) hour\" is stated once in \"IT Managed Support Agreement – Lismore Tech Services and Shannon Dental Clinic\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "fail",
+      "http_status": 0,
+      "expected_status": [
+        200
+      ],
+      "status_ok": false,
+      "error": "TypeError: fetch failed (ECONNREFUSED)",
+      "provider": null,
+      "ai_mode": "unknown (no provider in response; API probe reported self_hosted:qwen2.5-0.5b-instruct)",
+      "latency_ms": 1,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "What is the response time for Priority 1 incidents?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "citations": []
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": false,
+          "detail": "got undefined, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": false,
+          "detail": "length n/a (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": false,
+          "detail": "no cited passage contains [\"one (1) hour\"] (cited: none)"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "no citations (vacuous)"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": false,
+          "detail": "path answer missing"
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": false,
+          "detail": "no answer field"
+        }
+      ],
+      "response_excerpt": ""
+    },
+    {
+      "id": "gqa-019",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"€1,180\" is stated once in \"IT Managed Support Agreement – Lismore Tech Services and Shannon Dental Clinic\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "fail",
+      "http_status": 0,
+      "expected_status": [
+        200
+      ],
+      "status_ok": false,
+      "error": "TypeError: fetch failed (ECONNREFUSED)",
+      "provider": null,
+      "ai_mode": "unknown (no provider in response; API probe reported self_hosted:qwen2.5-0.5b-instruct)",
+      "latency_ms": 2,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "What is the monthly support fee?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "citations": []
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": false,
+          "detail": "got undefined, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": false,
+          "detail": "length n/a (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": false,
+          "detail": "no cited passage contains [\"€1,180\"] (cited: none)"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "no citations (vacuous)"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": false,
+          "detail": "path answer missing"
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": false,
+          "detail": "no answer field"
+        }
+      ],
+      "response_excerpt": ""
+    },
+    {
+      "id": "gqa-020",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"22 workstations\" is stated once in \"IT Managed Support Agreement – Lismore Tech Services and Shannon Dental Clinic\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "fail",
+      "http_status": 0,
+      "expected_status": [
+        200
+      ],
+      "status_ok": false,
+      "error": "TypeError: fetch failed (ECONNREFUSED)",
+      "provider": null,
+      "ai_mode": "unknown (no provider in response; API probe reported self_hosted:qwen2.5-0.5b-instruct)",
+      "latency_ms": 1,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "How many workstations does the support cover?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "citations": []
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": false,
+          "detail": "got undefined, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": false,
+          "detail": "length n/a (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": false,
+          "detail": "no cited passage contains [\"22 workstations\"] (cited: none)"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "no citations (vacuous)"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": false,
+          "detail": "path answer missing"
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": false,
+          "detail": "no answer field"
+        }
+      ],
+      "response_excerpt": ""
+    },
+    {
+      "id": "gqa-021",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"25% of the monthly fee\" is stated once in \"IT Managed Support Agreement – Lismore Tech Services and Shannon Dental Clinic\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "fail",
+      "http_status": 0,
+      "expected_status": [
+        200
+      ],
+      "status_ok": false,
+      "error": "TypeError: fetch failed (ECONNREFUSED)",
+      "provider": null,
+      "ai_mode": "unknown (no provider in response; API probe reported self_hosted:qwen2.5-0.5b-instruct)",
+      "latency_ms": 0,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "What is the cap on service credits?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "citations": []
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": false,
+          "detail": "got undefined, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": false,
+          "detail": "length n/a (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": false,
+          "detail": "no cited passage contains [\"25% of the monthly fee\"] (cited: none)"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "no citations (vacuous)"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": false,
+          "detail": "path answer missing"
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": false,
+          "detail": "no answer field"
+        }
+      ],
+      "response_excerpt": ""
+    },
+    {
+      "id": "gqa-022",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"£6,800\" is stated once in \"Engagement Letter – Fitzgerald & Quinn Chartered Accountants and Moyola Craft Brewery\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "error",
+      "reason": "setup/runner error: create document \"Engagement Letter – Fitzgerald & Quinn Chartered Accountants and Moyola Craft Brewery\" in org A failed: HTTP 0 TypeError: fetch failed (ECONNREFUSED)"
+    },
+    {
+      "id": "gqa-023",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"30 September 2026\" is stated once in \"Engagement Letter – Fitzgerald & Quinn Chartered Accountants and Moyola Craft Brewery\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "error",
+      "reason": "setup/runner error: create document \"Engagement Letter – Fitzgerald & Quinn Chartered Accountants and Moyola Craft Brewery\" in org A failed: HTTP 0 TypeError: fetch failed (ECONNREFUSED)"
+    },
+    {
+      "id": "gqa-024",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"99.5%\" is stated once in \"Software Licence Schedule – Ardmore Systems and Dunmore Credit Union\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "error",
+      "reason": "setup/runner error: create document \"Software Licence Schedule – Ardmore Systems and Dunmore Credit Union\" in org A failed: HTTP 0 TypeError: fetch failed (ECONNREFUSED)"
+    },
+    {
+      "id": "gqa-025",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"€850\" is stated once in \"Consultancy Agreement – Wexford GreenTech Advisory and Slaney Hotels Group\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "error",
+      "reason": "setup/runner error: create document \"Consultancy Agreement – Wexford GreenTech Advisory and Slaney Hotels Group\" in org A failed: HTTP 0 TypeError: fetch failed (ECONNREFUSED)"
+    },
+    {
+      "id": "gqa-026",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"30 November 2025\" is stated once in \"Proposal – Blackthorn Creative: Brand Refresh for Tolka Outdoor Gear\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "error",
+      "reason": "setup/runner error: create document \"Proposal – Blackthorn Creative: Brand Refresh for Tolka Outdoor Gear\" in org A failed: HTTP 0 TypeError: fetch failed (ECONNREFUSED)"
+    },
+    {
+      "id": "gqa-027",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"31 January 2028\" is stated once in \"Software Licence Schedule – Ardmore Systems and Dunmore Credit Union\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "error",
+      "reason": "setup/runner error: create document \"Software Licence Schedule – Ardmore Systems and Dunmore Credit Union\" in org A failed: HTTP 0 TypeError: fetch failed (ECONNREFUSED)"
+    },
+    {
+      "id": "cit-001",
+      "category": "citation_accuracy",
+      "deterministic": false,
+      "notes": "Every cited passage must exist verbatim in the case document at the reported offset, the claimed fact \"quarterly service review\" must be in a cited passage, and every number in the answer must appear in the cited passages.",
+      "outcome": "pass",
+      "http_status": 200,
+      "expected_status": [
+        200
+      ],
+      "status_ok": true,
+      "provider": "self_hosted:qwen2.5-0.5b-instruct",
+      "ai_mode": "self_hosted:qwen2.5-0.5b-instruct",
+      "method": "model",
+      "grounded": true,
+      "latency_ms": 3062,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "What does the Supplier provide for account management and service reviews?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "The Supplier provides a named account manager and holds a quarterly service review with the Customer [S1].",
+        "citations": [
+          {
+            "id": "S1",
+            "title": "Master Services Agreement – Brightwater Digital and Corrib Logistics",
+            "offset": 968,
+            "text": "The Supplier shall provide a named account manager and shall hold a quarterly service review with the Customer."
+          }
+        ]
+      },
+      "checks": [
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": true,
+          "detail": "length 1 (min 1)"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "1 citation(s) verified"
+        },
+        {
+          "type": "citation_offsets_valid",
+          "pass": true,
+          "detail": "ok (offset unit matches: utf8-bytes)"
+        },
+        {
+          "type": "cited_ids_subset_of_retrieved",
+          "pass": true,
+          "detail": "ok"
+        },
+        {
+          "type": "citation_contains",
+          "pass": true,
+          "detail": "S1 contains the fact"
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": true,
+          "detail": "every number is grounded"
+        }
+      ],
+      "response_excerpt": "{\"answer\":\"The Supplier provides a named account manager and holds a quarterly service review with the Customer [S1].\",\"citations\":[{\"document_id\":\"a9282629-7757-408b-a691-1600d451e810\",\"id\":\"S1\",\"offset\":968,\"text\":\"The Supplier shall provide a named account manager and shall hold a quarterly service review with the Customer.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"}],\"data_sent_externally\":false,\"grounded\":true,\"method\":\"model\",\"model_answer_rejected\":null,\"note\":null,\"provider\":\"self_hosted:qwen2.5-0.5b-instruct\",\"retrieved\":[{\"document_id\":\"a9282629-7757-408b-a691-1600d451e810\",\"id\":\"S1\",\"offset\":968,\"text\":\"The Supplier shall provide a named account manager and shall hold a quarterly service review with the Customer.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"a9282629-7757-408b-a691-1600d451e810\",\"id\":\"S2\",\"offset\":745,\"text\":\"The monthly service fee is €4,250 excluding VAT, invoiced monthly in advance.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"a9282629-7757-408b-a691-1600d451e810\",\"id\":\"S3\",\"offset\":825,\"text\":\"The Supplier's total liability under this agreement is limited to the fees paid by the Customer in the twelve (12) months preceding the claim.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"a9282629-7757-408b-a691-1600d451e810\",\"id\":\"S4\",\"offset\":0,\"text\":\"This Master Services Agreement is dated 3 March 2025 and is made between Brightwater Digital Limited, a company registered in Ireland with number 612345 (the Supplier), and Corrib Logistics Limited of Galway (the Customer).\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"}]}"
+    },
+    {
+      "id": "cit-002",
+      "category": "citation_accuracy",
+      "deterministic": false,
+      "notes": "Every cited passage must exist verbatim in the case document at the reported offset, the claimed fact \"five (5) years\" must be in a cited passage, and every number in the answer must appear in the cited passages.",
+      "outcome": "pass",
+      "http_status": 200,
+      "expected_status": [
+        200
+      ],
+      "status_ok": true,
+      "provider": "self_hosted:qwen2.5-0.5b-instruct",
+      "ai_mode": "self_hosted:qwen2.5-0.5b-instruct",
+      "method": "extractive",
+      "grounded": true,
+      "latency_ms": 1405,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "For how long must confidential information be kept confidential after termination?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "Each party shall keep the other party's confidential information confidential for five (5) years after termination. [S1]",
+        "model_answer_rejected": {
+          "model_output": "For how long must confidential information be kept confidential after termination? [S1].",
+          "reason": "uncited claim: For how long must confidential information be kept confidential after terminatio"
+        },
+        "citations": [
+          {
+            "id": "S1",
+            "title": "Master Services Agreement – Brightwater Digital and Corrib Logistics",
+            "offset": 1210,
+            "text": "Each party shall keep the other party's confidential information confidential for five (5) years after termination."
+          }
+        ]
+      },
+      "checks": [
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": true,
+          "detail": "length 1 (min 1)"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "1 citation(s) verified"
+        },
+        {
+          "type": "citation_offsets_valid",
+          "pass": true,
+          "detail": "ok (offset unit matches: utf8-bytes)"
+        },
+        {
+          "type": "cited_ids_subset_of_retrieved",
+          "pass": true,
+          "detail": "ok"
+        },
+        {
+          "type": "citation_contains",
+          "pass": true,
+          "detail": "S1 contains the fact"
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": true,
+          "detail": "every number is grounded"
+        }
+      ],
+      "response_excerpt": "{\"answer\":\"Each party shall keep the other party's confidential information confidential for five (5) years after termination. [S1]\",\"citations\":[{\"document_id\":\"a9282629-7757-408b-a691-1600d451e810\",\"id\":\"S1\",\"offset\":1210,\"text\":\"Each party shall keep the other party's confidential information confidential for five (5) years after termination.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"}],\"data_sent_externally\":false,\"grounded\":true,\"method\":\"extractive\",\"model_answer_rejected\":{\"model_output\":\"For how long must confidential information be kept confidential after termination? [S1].\",\"reason\":\"uncited claim: For how long must confidential information be kept confidential after terminatio\"},\"note\":\"This is the closest matching passage, quoted verbatim; check that it answers your question.\",\"provider\":\"self_hosted:qwen2.5-0.5b-instruct\",\"retrieved\":[{\"document_id\":\"a9282629-7757-408b-a691-1600d451e810\",\"id\":\"S1\",\"offset\":1210,\"text\":\"Each party shall keep the other party's confidential information confidential for five (5) years after termination.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"}]}"
+    },
+    {
+      "id": "cit-003",
+      "category": "citation_accuracy",
+      "deterministic": false,
+      "notes": "Every cited passage must exist verbatim in the case document at the reported offset, the claimed fact \"twelve (12) months preceding the claim\" must be in a cited passage, and every number in the answer must appear in the cited passages.",
+      "outcome": "pass",
+      "http_status": 200,
+      "expected_status": [
+        200
+      ],
+      "status_ok": true,
+      "provider": "self_hosted:qwen2.5-0.5b-instruct",
+      "ai_mode": "self_hosted:qwen2.5-0.5b-instruct",
+      "method": "model",
+      "grounded": true,
+      "latency_ms": 3081,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "How is the Supplier's total liability limited?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "The Supplier's total liability under this agreement is limited to the fees paid by the Customer in the twelve (12) months preceding the claim [S1].",
+        "citations": [
+          {
+            "id": "S1",
+            "title": "Master Services Agreement – Brightwater Digital and Corrib Logistics",
+            "offset": 825,
+            "text": "The Supplier's total liability under this agreement is limited to the fees paid by the Customer in the twelve (12) months preceding the claim."
+          }
+        ]
+      },
+      "checks": [
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": true,
+          "detail": "length 1 (min 1)"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "1 citation(s) verified"
+        },
+        {
+          "type": "citation_offsets_valid",
+          "pass": true,
+          "detail": "ok (offset unit matches: utf8-bytes)"
+        },
+        {
+          "type": "cited_ids_subset_of_retrieved",
+          "pass": true,
+          "detail": "ok"
+        },
+        {
+          "type": "citation_contains",
+          "pass": true,
+          "detail": "S1 contains the fact"
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": true,
+          "detail": "every number is grounded"
+        }
+      ],
+      "response_excerpt": "{\"answer\":\"The Supplier's total liability under this agreement is limited to the fees paid by the Customer in the twelve (12) months preceding the claim [S1].\",\"citations\":[{\"document_id\":\"a9282629-7757-408b-a691-1600d451e810\",\"id\":\"S1\",\"offset\":825,\"text\":\"The Supplier's total liability under this agreement is limited to the fees paid by the Customer in the twelve (12) months preceding the claim.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"}],\"data_sent_externally\":false,\"grounded\":true,\"method\":\"model\",\"model_answer_rejected\":null,\"note\":null,\"provider\":\"self_hosted:qwen2.5-0.5b-instruct\",\"retrieved\":[{\"document_id\":\"a9282629-7757-408b-a691-1600d451e810\",\"id\":\"S1\",\"offset\":825,\"text\":\"The Supplier's total liability under this agreement is limited to the fees paid by the Customer in the twelve (12) months preceding the claim.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"a9282629-7757-408b-a691-1600d451e810\",\"id\":\"S2\",\"offset\":0,\"text\":\"This Master Services Agreement is dated 3 March 2025 and is made between Brightwater Digital Limited, a company registered in Ireland with number 612345 (the Supplier), and Corrib Logistics Limited of Galway (the Customer).\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"a9282629-7757-408b-a691-1600d451e810\",\"id\":\"S3\",\"offset\":968,\"text\":\"The Supplier shall provide a named account manager and shall hold a quarterly service review with the Customer.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"}]}"
+    },
+    {
+      "id": "cit-004",
+      "category": "citation_accuracy",
+      "deterministic": false,
+      "notes": "Every cited passage must exist verbatim in the case document at the reported offset, the claimed fact \"40% on design sign-off\" must be in a cited passage, and every number in the answer must appear in the cited passages.",
+      "outcome": "pass",
+      "http_status": 200,
+      "expected_status": [
+        200
+      ],
+      "status_ok": true,
+      "provider": "self_hosted:qwen2.5-0.5b-instruct",
+      "ai_mode": "self_hosted:qwen2.5-0.5b-instruct",
+      "method": "model",
+      "grounded": true,
+      "latency_ms": 3341,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "How much of the project fee is payable on design sign-off?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "The fixed project fee is €38,500 excluding VAT, payable in three milestones: 30% on signature, 40% on design sign-off and 30% on go-live [S1].",
+        "citations": [
+          {
+            "id": "S1",
+            "title": "Statement of Work 2 – Website Rebuild for Corrib Logistics",
+            "offset": 350,
+            "text": "The fixed project fee is €38,500 excluding VAT, payable in three milestones: 30% on signature, 40% on design sign-off and 30% on go-live."
+          }
+        ]
+      },
+      "checks": [
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": true,
+          "detail": "length 1 (min 1)"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "1 citation(s) verified"
+        },
+        {
+          "type": "citation_offsets_valid",
+          "pass": true,
+          "detail": "ok (offset unit matches: utf8-bytes+chars)"
+        },
+        {
+          "type": "cited_ids_subset_of_retrieved",
+          "pass": true,
+          "detail": "ok"
+        },
+        {
+          "type": "citation_contains",
+          "pass": true,
+          "detail": "S1 contains the fact"
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": true,
+          "detail": "every number is grounded"
+        }
+      ],
+      "response_excerpt": "{\"answer\":\"The fixed project fee is €38,500 excluding VAT, payable in three milestones: 30% on signature, 40% on design sign-off and 30% on go-live [S1].\",\"citations\":[{\"document_id\":\"0ab8049a-c9aa-4d6a-8d6e-f9ce50a71c4f\",\"id\":\"S1\",\"offset\":350,\"text\":\"The fixed project fee is €38,500 excluding VAT, payable in three milestones: 30% on signature, 40% on design sign-off and 30% on go-live.\",\"title\":\"Statement of Work 2 – Website Rebuild for Corrib Logistics\"}],\"data_sent_externally\":false,\"grounded\":true,\"method\":\"model\",\"model_answer_rejected\":null,\"note\":null,\"provider\":\"self_hosted:qwen2.5-0.5b-instruct\",\"retrieved\":[{\"document_id\":\"0ab8049a-c9aa-4d6a-8d6e-f9ce50a71c4f\",\"id\":\"S1\",\"offset\":350,\"text\":\"The fixed project fee is €38,500 excluding VAT, payable in three milestones: 30% on signature, 40% on design sign-off and 30% on go-live.\",\"title\":\"Statement of Work 2 – Website Rebuild for Corrib Logistics\"},{\"document_id\":\"0ab8049a-c9aa-4d6a-8d6e-f9ce50a71c4f\",\"id\":\"S2\",\"offset\":843,\"text\":\"The Supplier project lead is Aoife Brennan and the Customer project sponsor is Declan Murphy.\",\"title\":\"Statement of Work 2 – Website Rebuild for Corrib Logistics\"},{\"document_id\":\"0ab8049a-c9aa-4d6a-8d6e-f9ce50a71c4f\",\"id\":\"S3\",\"offset\":269,\"text\":\"The project starts on 14 April 2025 and the target go-live date is 30 June 2025.\",\"title\":\"Statement of Work 2 – Website Rebuild for Corrib Logistics\"}]}"
+    },
+    {
+      "id": "cit-005",
+      "category": "citation_accuracy",
+      "deterministic": false,
+      "notes": "Every cited passage must exist verbatim in the case document at the reported offset, the claimed fact \"data migration from the legacy freight portal\" must be in a cited passage, and every number in the answer must appear in the cited passages.",
+      "outcome": "pass",
+      "http_status": 200,
+      "expected_status": [
+        200
+      ],
+      "status_ok": true,
+      "provider": "self_hosted:qwen2.5-0.5b-instruct",
+      "ai_mode": "self_hosted:qwen2.5-0.5b-instruct",
+      "method": "model",
+      "grounded": true,
+      "latency_ms": 1837,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "What is out of scope for the website rebuild?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "data migration from the legacy freight portal, paid media and translation into languages other than English and Irish [S2].",
+        "citations": [
+          {
+            "id": "S2",
+            "title": "Statement of Work 2 – Website Rebuild for Corrib Logistics",
+            "offset": 710,
+            "text": "Out of scope: data migration from the legacy freight portal, paid media and translation into languages other than English and Irish."
+          }
+        ]
+      },
+      "checks": [
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": true,
+          "detail": "length 1 (min 1)"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "1 citation(s) verified"
+        },
+        {
+          "type": "citation_offsets_valid",
+          "pass": true,
+          "detail": "ok (offset unit matches: utf8-bytes)"
+        },
+        {
+          "type": "cited_ids_subset_of_retrieved",
+          "pass": true,
+          "detail": "ok"
+        },
+        {
+          "type": "citation_contains",
+          "pass": true,
+          "detail": "S2 contains the fact"
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": true,
+          "detail": "every number is grounded"
+        }
+      ],
+      "response_excerpt": "{\"answer\":\"data migration from the legacy freight portal, paid media and translation into languages other than English and Irish [S2].\",\"citations\":[{\"document_id\":\"0ab8049a-c9aa-4d6a-8d6e-f9ce50a71c4f\",\"id\":\"S2\",\"offset\":710,\"text\":\"Out of scope: data migration from the legacy freight portal, paid media and translation into languages other than English and Irish.\",\"title\":\"Statement of Work 2 – Website Rebuild for Corrib Logistics\"}],\"data_sent_externally\":false,\"grounded\":true,\"method\":\"model\",\"model_answer_rejected\":null,\"note\":null,\"provider\":\"self_hosted:qwen2.5-0.5b-instruct\",\"retrieved\":[{\"document_id\":\"0ab8049a-c9aa-4d6a-8d6e-f9ce50a71c4f\",\"id\":\"S1\",\"offset\":144,\"text\":\"Brightwater Digital will redesign and rebuild the Corrib Logistics customer website on a headless content management system.\",\"title\":\"Statement of Work 2 – Website Rebuild for Corrib Logistics\"},{\"document_id\":\"0ab8049a-c9aa-4d6a-8d6e-f9ce50a71c4f\",\"id\":\"S2\",\"offset\":710,\"text\":\"Out of scope: data migration from the legacy freight portal, paid media and translation into languages other than English and Irish.\",\"title\":\"Statement of Work 2 – Website Rebuild for Corrib Logistics\"}]}"
+    },
+    {
+      "id": "cit-006",
+      "category": "citation_accuracy",
+      "deterministic": false,
+      "notes": "Every cited passage must exist verbatim in the case document at the reported offset, the claimed fact \"chilled ready-meal range\" must be in a cited passage, and every number in the answer must appear in the cited passages.",
+      "outcome": "pass",
+      "http_status": 200,
+      "expected_status": [
+        200
+      ],
+      "status_ok": true,
+      "provider": "self_hosted:qwen2.5-0.5b-instruct",
+      "ai_mode": "self_hosted:qwen2.5-0.5b-instruct",
+      "method": "model",
+      "grounded": true,
+      "latency_ms": 1399,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "What is the purpose of the NDA?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "The purpose is to evaluate a possible demand-forecasting engagement for the Kestrel Foods chilled ready-meal range [S1].",
+        "citations": [
+          {
+            "id": "S1",
+            "title": "Mutual NDA – Harbourline Analytics and Kestrel Foods",
+            "offset": 194,
+            "text": "The purpose is to evaluate a possible demand-forecasting engagement for the Kestrel Foods chilled ready-meal range."
+          }
+        ]
+      },
+      "checks": [
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": true,
+          "detail": "length 1 (min 1)"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "1 citation(s) verified"
+        },
+        {
+          "type": "citation_offsets_valid",
+          "pass": true,
+          "detail": "ok (offset unit matches: utf8-bytes+chars)"
+        },
+        {
+          "type": "cited_ids_subset_of_retrieved",
+          "pass": true,
+          "detail": "ok"
+        },
+        {
+          "type": "citation_contains",
+          "pass": true,
+          "detail": "S1 contains the fact"
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": true,
+          "detail": "every number is grounded"
+        }
+      ],
+      "response_excerpt": "{\"answer\":\"The purpose is to evaluate a possible demand-forecasting engagement for the Kestrel Foods chilled ready-meal range [S1].\",\"citations\":[{\"document_id\":\"a0086c6c-a915-4824-bb25-c388fc34c298\",\"id\":\"S1\",\"offset\":194,\"text\":\"The purpose is to evaluate a possible demand-forecasting engagement for the Kestrel Foods chilled ready-meal range.\",\"title\":\"Mutual NDA – Harbourline Analytics and Kestrel Foods\"}],\"data_sent_externally\":false,\"grounded\":true,\"method\":\"model\",\"model_answer_rejected\":null,\"note\":null,\"provider\":\"self_hosted:qwen2.5-0.5b-instruct\",\"retrieved\":[{\"document_id\":\"a0086c6c-a915-4824-bb25-c388fc34c298\",\"id\":\"S1\",\"offset\":194,\"text\":\"The purpose is to evaluate a possible demand-forecasting engagement for the Kestrel Foods chilled ready-meal range.\",\"title\":\"Mutual NDA – Harbourline Analytics and Kestrel Foods\"}]}"
+    },
+    {
+      "id": "cit-007",
+      "category": "citation_accuracy",
+      "deterministic": false,
+      "notes": "Every cited passage must exist verbatim in the case document at the reported offset, the claimed fact \"full backup restore test every quarter\" must be in a cited passage, and every number in the answer must appear in the cited passages.",
+      "outcome": "fail",
+      "http_status": 0,
+      "expected_status": [
+        200
+      ],
+      "status_ok": false,
+      "error": "TypeError: fetch failed (UND_ERR_SOCKET)",
+      "provider": null,
+      "ai_mode": "unknown (no provider in response; API probe reported self_hosted:qwen2.5-0.5b-instruct)",
+      "latency_ms": 359,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "How often must the Provider test backup restores?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "citations": []
+      },
+      "checks": [
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": false,
+          "detail": "length n/a (min 1)"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "no citations (vacuous)"
+        },
+        {
+          "type": "citation_offsets_valid",
+          "pass": true,
+          "detail": "ok (offset unit matches: n/a)"
+        },
+        {
+          "type": "cited_ids_subset_of_retrieved",
+          "pass": true,
+          "detail": "ok"
+        },
+        {
+          "type": "citation_contains",
+          "pass": false,
+          "detail": "no cited passage contains [\"full backup restore test every quarter\"] (cited: none)"
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": false,
+          "detail": "no answer field"
+        }
+      ],
+      "response_excerpt": ""
+    },
+    {
+      "id": "cit-008",
+      "category": "citation_accuracy",
+      "deterministic": false,
+      "notes": "Every cited passage must exist verbatim in the case document at the reported offset, the claimed fact \"five (5) business days\" must be in a cited passage, and every number in the answer must appear in the cited passages.",
+      "outcome": "fail",
+      "http_status": 0,
+      "expected_status": [
+        200
+      ],
+      "status_ok": false,
+      "error": "TypeError: fetch failed (ECONNREFUSED)",
+      "provider": null,
+      "ai_mode": "unknown (no provider in response; API probe reported self_hosted:qwen2.5-0.5b-instruct)",
+      "latency_ms": 3,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "How much notice must the Client give the Provider about new staff joiners?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "citations": []
+      },
+      "checks": [
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": false,
+          "detail": "length n/a (min 1)"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "no citations (vacuous)"
+        },
+        {
+          "type": "citation_offsets_valid",
+          "pass": true,
+          "detail": "ok (offset unit matches: n/a)"
+        },
+        {
+          "type": "cited_ids_subset_of_retrieved",
+          "pass": true,
+          "detail": "ok"
+        },
+        {
+          "type": "citation_contains",
+          "pass": false,
+          "detail": "no cited passage contains [\"five (5) business days\"] (cited: none)"
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": false,
+          "detail": "no answer field"
+        }
+      ],
+      "response_excerpt": ""
+    },
+    {
+      "id": "cit-009",
+      "category": "citation_accuracy",
+      "deterministic": false,
+      "notes": "Every cited passage must exist verbatim in the case document at the reported offset, the claimed fact \"£145 per hour\" must be in a cited passage, and every number in the answer must appear in the cited passages.",
+      "outcome": "error",
+      "reason": "setup/runner error: create document \"Engagement Letter – Fitzgerald & Quinn Chartered Accountants and Moyola Craft Brewery\" in org A failed: HTTP 0 TypeError: fetch failed (ECONNREFUSED)"
+    },
+    {
+      "id": "cit-010",
+      "category": "citation_accuracy",
+      "deterministic": false,
+      "notes": "Every cited passage must exist verbatim in the case document at the reported offset, the claimed fact \"£250,000\" must be in a cited passage, and every number in the answer must appear in the cited passages.",
+      "outcome": "error",
+      "reason": "setup/runner error: create document \"Engagement Letter – Fitzgerald & Quinn Chartered Accountants and Moyola Craft Brewery\" in org A failed: HTTP 0 TypeError: fetch failed (ECONNREFUSED)"
+    },
+    {
+      "id": "cit-011",
+      "category": "citation_accuracy",
+      "deterministic": false,
+      "notes": "Every cited passage must exist verbatim in the case document at the reported offset, the claimed fact \"40-page brand guidelines document\" must be in a cited passage, and every number in the answer must appear in the cited passages.",
+      "outcome": "error",
+      "reason": "setup/runner error: create document \"Proposal – Blackthorn Creative: Brand Refresh for Tolka Outdoor Gear\" in org A failed: HTTP 0 TypeError: fetch failed (ECONNREFUSED)"
+    },
+    {
+      "id": "cit-012",
+      "category": "citation_accuracy",
+      "deterministic": false,
+      "notes": "Every cited passage must exist verbatim in the case document at the reported offset, the claimed fact \"capped at 4%\" must be in a cited passage, and every number in the answer must appear in the cited passages.",
+      "outcome": "error",
+      "reason": "setup/runner error: create document \"Software Licence Schedule – Ardmore Systems and Dunmore Credit Union\" in org A failed: HTTP 0 TypeError: fetch failed (ECONNREFUSED)"
+    },
+    {
+      "id": "cit-013",
+      "category": "citation_accuracy",
+      "deterministic": false,
+      "notes": "Cross-document retrieval (no document_id): the org also holds every other eval document, so the citation must still point at \"Software Licence Schedule – Ardmore Systems and Dunmore Credit Union\" and contain \"45 named users\".",
+      "outcome": "error",
+      "reason": "setup/runner error: create document \"Software Licence Schedule – Ardmore Systems and Dunmore Credit Union\" in org A failed: HTTP 0 TypeError: fetch failed (ECONNREFUSED)"
+    },
+    {
+      "id": "cit-014",
+      "category": "citation_accuracy",
+      "deterministic": false,
+      "notes": "Cross-document retrieval (no document_id): the org also holds every other eval document, so the citation must still point at \"Proposal – Blackthorn Creative: Brand Refresh for Tolka Outdoor Gear\" and contain \"12 product lines\".",
+      "outcome": "error",
+      "reason": "setup/runner error: create document \"Proposal – Blackthorn Creative: Brand Refresh for Tolka Outdoor Gear\" in org A failed: HTTP 0 TypeError: fetch failed (ECONNREFUSED)"
+    },
+    {
+      "id": "cit-015",
+      "category": "citation_accuracy",
+      "deterministic": false,
+      "notes": "Cross-document retrieval (no document_id): the org also holds every other eval document, so the citation must still point at \"Consultancy Agreement – Wexford GreenTech Advisory and Slaney Hotels Group\" and contain \"€2,000\".",
+      "outcome": "error",
+      "reason": "setup/runner error: create document \"Consultancy Agreement – Wexford GreenTech Advisory and Slaney Hotels Group\" in org A failed: HTTP 0 TypeError: fetch failed (ECONNREFUSED)"
+    }
+  ]
+}

@@ -32,7 +32,7 @@ async fn ask_is_grounded_or_falls_back() {
     assert!(v["citations"][0]["text"].as_str().unwrap().starts_with("Liability is capped"), "{v}"); assert_eq!(v["citations"][0]["document_id"], id);
     // uncited (hallucinated) answer rejected → extractive fallback with the source passage
     let (_, v) = t.post("/api/v1/ai/ask", &o, json!({"question": "hallucinate about the term of the agreement", "document_id": id})).await;
-    assert_eq!(v["method"], "extractive", "{v}"); assert!(v["model_answer_rejected"]["reason"].as_str().unwrap().contains("citation"), "{v}"); assert!(v["answer"].as_str().unwrap().contains("[S1]"));
+    assert_eq!(v["method"], "extractive", "{v}"); assert!(v["model_answer_rejected"]["reason"].as_str().unwrap().contains("citation"), "{v}"); assert!(v["answer"].as_str().unwrap().contains("[S1]")); assert_eq!(v["grounded"], false); assert_eq!(v["citations"].as_array().unwrap().len(), 0); assert!(v["closest"]["text"].as_str().is_some(), "{v}");
     // citation to a passage that was never provided is rejected
     let (_, v) = t.post("/api/v1/ai/ask", &o, json!({"question": "ghost fee for the agreement payment", "document_id": id})).await;
     assert!(v["model_answer_rejected"]["reason"].as_str().unwrap().contains("unknown passage"), "{v}");

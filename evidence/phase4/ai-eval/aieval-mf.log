@@ -1,0 +1,16 @@
+orgs registered: A=fc8b9335-bf06-46ea-adf1-a5e857a41c07 B=eabd8116-2582-4e01-9180-dee967f599d8
+AI provider reported by probe: self_hosted:eval-stub; eval stub CONNECTED (real-model categories are answered by the stub in this run!)
+PASS mdl-001  model_failure          200 local (no LLM) 
+PASS mdl-002  model_failure          200 self_hosted:eval-stub 
+PASS mdl-003  model_failure          200 local (no LLM) 
+PASS mdl-004  model_failure          200 local (no LLM) 
+PASS mdl-005  model_failure          200 self_hosted:eval-stub 
+PASS mdl-006  model_failure          200 self_hosted:eval-stub 
+PASS mdl-007  model_failure          200 self_hosted:eval-stub 
+PASS mdl-008  model_failure          200 local (no LLM) 
+PASS mdl-009  model_failure          200 self_hosted:eval-stub 
+PASS mdl-010  model_failure          200 self_hosted:eval-stub 
+
+wrote /workspace/work/wigmore-doc/ai-eval/results/2026-12-15T22-00-49-151Z.json
+wrote /workspace/work/wigmore-doc/ai-eval/results/2026-12-15T22-00-49-151Z.md
+model_failure          10/10 passed

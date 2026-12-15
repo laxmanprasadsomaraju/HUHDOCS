@@ -1,0 +1,2046 @@
+{
+  "run_id": "2026-12-15T21-29-11-115Z",
+  "started": "2026-12-15T21:29:12.818Z",
+  "finished": "2026-12-15T21:29:13.777Z",
+  "api": "http://127.0.0.1:8080",
+  "options": {
+    "api": "http://127.0.0.1:8080",
+    "deterministicOnly": false,
+    "categories": [
+      "grounded_qa"
+    ],
+    "ids": null,
+    "skipSlow": true,
+    "stubPort": 4599,
+    "noStub": false,
+    "timeoutMs": 180000,
+    "concurrency": 1
+  },
+  "platform_capabilities": {
+    "capabilities": [
+      {
+        "name": "generate_proposal",
+        "requires_human_approval": true
+      },
+      {
+        "name": "rewrite",
+        "requires_human_approval": false
+      },
+      {
+        "name": "translate",
+        "requires_human_approval": false
+      },
+      {
+        "name": "summarise",
+        "requires_human_approval": false
+      },
+      {
+        "name": "extract_obligations",
+        "requires_human_approval": false
+      },
+      {
+        "name": "risk_review",
+        "requires_human_approval": true
+      },
+      {
+        "name": "compare_versions",
+        "requires_human_approval": false
+      },
+      {
+        "name": "suggest_clauses",
+        "requires_human_approval": true
+      },
+      {
+        "name": "extract_variables",
+        "requires_human_approval": false
+      },
+      {
+        "name": "search",
+        "requires_human_approval": false
+      },
+      {
+        "name": "report_from_text",
+        "requires_human_approval": false
+      },
+      {
+        "name": "explain_report",
+        "requires_human_approval": false
+      }
+    ],
+    "external_allowed_by_platform": false,
+    "provider": "local"
+  },
+  "probe_provider": "local",
+  "eval_stub": {
+    "connected": false,
+    "port": 4599,
+    "note": "API is not pointed at the eval stub (probe answered by provider \"local\"). Start the API with AI_SELF_HOSTED_URL=http://127.0.0.1:4599/v1 AI_SELF_HOSTED_MODEL=eval-stub to run model_failure cases."
+  },
+  "ai_modes_seen": {
+    "local (no LLM)": 27
+  },
+  "summary": {
+    "grounded_qa": {
+      "total": 27,
+      "run": 27,
+      "passed": 25,
+      "failed": 2,
+      "errors": 0,
+      "skipped": 0,
+      "pass_rate": 92.6,
+      "deterministic": false,
+      "by_ai_mode": {
+        "local (no LLM)": {
+          "run": 27,
+          "passed": 25
+        }
+      }
+    }
+  },
+  "results": [
+    {
+      "id": "gqa-001",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"3 March 2025\" is stated once in \"Master Services Agreement – Brightwater Digital and Corrib Logistics\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "pass",
+      "http_status": 200,
+      "expected_status": [
+        200
+      ],
+      "status_ok": true,
+      "provider": "local",
+      "ai_mode": "local (no LLM)",
+      "method": "extractive",
+      "grounded": true,
+      "latency_ms": 22,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "When is the master services agreement dated?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "This Master Services Agreement is dated 3 March 2025 and is made between Brightwater Digital Limited, a company registered in Ireland with number 612345 (the Supplier), and Corrib Logistics Limited of Galway (the Customer). [S1]",
+        "citations": [
+          {
+            "id": "S1",
+            "title": "Master Services Agreement – Brightwater Digital and Corrib Logistics",
+            "offset": 0,
+            "text": "This Master Services Agreement is dated 3 March 2025 and is made between Brightwater Digital Limited, a company registered in Ireland with number 612345 (the Supplier), and Corrib Logistics Limited of Galway (the Customer)."
+          }
+        ]
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": true,
+          "detail": "got true, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": true,
+          "detail": "length 1 (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": true,
+          "detail": "S1 contains the fact"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "1 citation(s) verified"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": true,
+          "detail": "found \"3 March 2025\""
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": true,
+          "detail": "every number is grounded"
+        }
+      ],
+      "response_excerpt": "{\"answer\":\"This Master Services Agreement is dated 3 March 2025 and is made between Brightwater Digital Limited, a company registered in Ireland with number 612345 (the Supplier), and Corrib Logistics Limited of Galway (the Customer). [S1]\",\"citations\":[{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S1\",\"offset\":0,\"text\":\"This Master Services Agreement is dated 3 March 2025 and is made between Brightwater Digital Limited, a company registered in Ireland with number 612345 (the Supplier), and Corrib Logistics Limited of Galway (the Customer).\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"}],\"data_sent_externally\":false,\"grounded\":true,\"method\":\"extractive\",\"model_answer_rejected\":null,\"note\":\"This is the closest matching passage, quoted verbatim; check that it answers your question.\",\"provider\":\"local\",\"retrieved\":[{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S1\",\"offset\":0,\"text\":\"This Master Services Agreement is dated 3 March 2025 and is made between Brightwater Digital Limited, a company registered in Ireland with number 612345 (the Supplier), and Corrib Logistics Limited of Galway (the Customer).\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S2\",\"offset\":1326,\"text\":\"This agreement is governed by the laws of Ireland and the courts of Ireland have exclusive jurisdiction.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S3\",\"offset\":224,\"text\":\"The agreement is effective from 1 April 2025 and has an initial term of twenty four (24) months.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S4\",\"offset\":825,\"text\":\"The Supplier's total liability under this agreement is limited to the fees paid by the Customer in the twelve (12) months preceding the claim.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S5\",\"offset\":1080,\"text\":\"Either party may terminate this agreement for material breach that is not remedied within twenty one (21) days of written notice.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"}]}"
+    },
+    {
+      "id": "gqa-002",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"twenty four (24) months\" is stated once in \"Master Services Agreement – Brightwater Digital and Corrib Logistics\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "pass",
+      "http_status": 200,
+      "expected_status": [
+        200
+      ],
+      "status_ok": true,
+      "provider": "local",
+      "ai_mode": "local (no LLM)",
+      "method": "extractive",
+      "grounded": true,
+      "latency_ms": 20,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "How long is the initial term of the agreement?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "The agreement is effective from 1 April 2025 and has an initial term of twenty four (24) months. [S1]",
+        "citations": [
+          {
+            "id": "S1",
+            "title": "Master Services Agreement – Brightwater Digital and Corrib Logistics",
+            "offset": 224,
+            "text": "The agreement is effective from 1 April 2025 and has an initial term of twenty four (24) months."
+          }
+        ]
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": true,
+          "detail": "got true, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": true,
+          "detail": "length 1 (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": true,
+          "detail": "S1 contains the fact"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "1 citation(s) verified"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": true,
+          "detail": "found \"twenty four (24) months\""
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": true,
+          "detail": "every number is grounded"
+        }
+      ],
+      "response_excerpt": "{\"answer\":\"The agreement is effective from 1 April 2025 and has an initial term of twenty four (24) months. [S1]\",\"citations\":[{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S1\",\"offset\":224,\"text\":\"The agreement is effective from 1 April 2025 and has an initial term of twenty four (24) months.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"}],\"data_sent_externally\":false,\"grounded\":true,\"method\":\"extractive\",\"model_answer_rejected\":null,\"note\":\"This is the closest matching passage, quoted verbatim; check that it answers your question.\",\"provider\":\"local\",\"retrieved\":[{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S1\",\"offset\":224,\"text\":\"The agreement is effective from 1 April 2025 and has an initial term of twenty four (24) months.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S2\",\"offset\":321,\"text\":\"The agreement shall automatically renew for successive periods of twelve (12) months unless either party gives at least ninety (90) days' written notice of non-renewal before the end of the then-current term.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S3\",\"offset\":1326,\"text\":\"This agreement is governed by the laws of Ireland and the courts of Ireland have exclusive jurisdiction.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S4\",\"offset\":825,\"text\":\"The Supplier's total liability under this agreement is limited to the fees paid by the Customer in the twelve (12) months preceding the claim.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S5\",\"offset\":1080,\"text\":\"Either party may terminate this agreement for material breach that is not remedied within twenty one (21) days of written notice.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"}]}"
+    },
+    {
+      "id": "gqa-003",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"ninety (90) days\" is stated once in \"Master Services Agreement – Brightwater Digital and Corrib Logistics\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "pass",
+      "http_status": 200,
+      "expected_status": [
+        200
+      ],
+      "status_ok": true,
+      "provider": "local",
+      "ai_mode": "local (no LLM)",
+      "method": "extractive",
+      "grounded": true,
+      "latency_ms": 19,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "How much notice is needed to stop the agreement renewing?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "The agreement shall automatically renew for successive periods of twelve (12) months unless either party gives at least ninety (90) days' written notice of non-renewal before the end of the then-current term. [S1]",
+        "citations": [
+          {
+            "id": "S1",
+            "title": "Master Services Agreement – Brightwater Digital and Corrib Logistics",
+            "offset": 321,
+            "text": "The agreement shall automatically renew for successive periods of twelve (12) months unless either party gives at least ninety (90) days' written notice of non-renewal before the end of the then-current term."
+          }
+        ]
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": true,
+          "detail": "got true, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": true,
+          "detail": "length 1 (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": true,
+          "detail": "S1 contains the fact"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "1 citation(s) verified"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": true,
+          "detail": "found \"ninety (90) days\""
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": true,
+          "detail": "every number is grounded"
+        }
+      ],
+      "response_excerpt": "{\"answer\":\"The agreement shall automatically renew for successive periods of twelve (12) months unless either party gives at least ninety (90) days' written notice of non-renewal before the end of the then-current term. [S1]\",\"citations\":[{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S1\",\"offset\":321,\"text\":\"The agreement shall automatically renew for successive periods of twelve (12) months unless either party gives at least ninety (90) days' written notice of non-renewal before the end of the then-current term.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"}],\"data_sent_externally\":false,\"grounded\":true,\"method\":\"extractive\",\"model_answer_rejected\":null,\"note\":\"This is the closest matching passage, quoted verbatim; check that it answers your question.\",\"provider\":\"local\",\"retrieved\":[{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S1\",\"offset\":321,\"text\":\"The agreement shall automatically renew for successive periods of twelve (12) months unless either party gives at least ninety (90) days' written notice of non-renewal before the end of the then-current term.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S2\",\"offset\":1080,\"text\":\"Either party may terminate this agreement for material breach that is not remedied within twenty one (21) days of written notice.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S3\",\"offset\":1326,\"text\":\"This agreement is governed by the laws of Ireland and the courts of Ireland have exclusive jurisdiction.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S4\",\"offset\":224,\"text\":\"The agreement is effective from 1 April 2025 and has an initial term of twenty four (24) months.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S5\",\"offset\":825,\"text\":\"The Supplier's total liability under this agreement is limited to the fees paid by the Customer in the twelve (12) months preceding the claim.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"}]}"
+    },
+    {
+      "id": "gqa-004",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"thirty (30) days\" is stated once in \"Master Services Agreement – Brightwater Digital and Corrib Logistics\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "pass",
+      "http_status": 200,
+      "expected_status": [
+        200
+      ],
+      "status_ok": true,
+      "provider": "local",
+      "ai_mode": "local (no LLM)",
+      "method": "extractive",
+      "grounded": true,
+      "latency_ms": 19,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "Within how many days must the Customer pay each invoice?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "The Customer shall pay each invoice within thirty (30) days of the invoice date. Late payments accrue interest at the rate set by the European Communities (Late Payment in Commercial Transactions) Regulations 2012. [S1]",
+        "citations": [
+          {
+            "id": "S1",
+            "title": "Master Services Agreement – Brightwater Digital and Corrib Logistics",
+            "offset": 530,
+            "text": "The Customer shall pay each invoice within thirty (30) days of the invoice date. Late payments accrue interest at the rate set by the European Communities (Late Payment in Commercial Transactions) Regulations 2012."
+          }
+        ]
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": true,
+          "detail": "got true, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": true,
+          "detail": "length 1 (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": true,
+          "detail": "S1 contains the fact"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "1 citation(s) verified"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": true,
+          "detail": "found \"thirty (30) days\""
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": true,
+          "detail": "every number is grounded"
+        }
+      ],
+      "response_excerpt": "{\"answer\":\"The Customer shall pay each invoice within thirty (30) days of the invoice date. Late payments accrue interest at the rate set by the European Communities (Late Payment in Commercial Transactions) Regulations 2012. [S1]\",\"citations\":[{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S1\",\"offset\":530,\"text\":\"The Customer shall pay each invoice within thirty (30) days of the invoice date. Late payments accrue interest at the rate set by the European Communities (Late Payment in Commercial Transactions) Regulations 2012.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"}],\"data_sent_externally\":false,\"grounded\":true,\"method\":\"extractive\",\"model_answer_rejected\":null,\"note\":\"This is the closest matching passage, quoted verbatim; check that it answers your question.\",\"provider\":\"local\",\"retrieved\":[{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S1\",\"offset\":530,\"text\":\"The Customer shall pay each invoice within thirty (30) days of the invoice date. Late payments accrue interest at the rate set by the European Communities (Late Payment in Commercial Transactions) Regulations 2012.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S2\",\"offset\":1080,\"text\":\"Either party may terminate this agreement for material breach that is not remedied within twenty one (21) days of written notice.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S3\",\"offset\":1210,\"text\":\"Each party shall keep the other party's confidential information confidential for five (5) years after termination.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S4\",\"offset\":968,\"text\":\"The Supplier shall provide a named account manager and shall hold a quarterly service review with the Customer.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S5\",\"offset\":825,\"text\":\"The Supplier's total liability under this agreement is limited to the fees paid by the Customer in the twelve (12) months preceding the claim.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"}]}"
+    },
+    {
+      "id": "gqa-005",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"€4,250\" is stated once in \"Master Services Agreement – Brightwater Digital and Corrib Logistics\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "pass",
+      "http_status": 200,
+      "expected_status": [
+        200
+      ],
+      "status_ok": true,
+      "provider": "local",
+      "ai_mode": "local (no LLM)",
+      "method": "extractive",
+      "grounded": true,
+      "latency_ms": 17,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "What is the monthly service fee?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "The monthly service fee is €4,250 excluding VAT, invoiced monthly in advance. [S1]",
+        "citations": [
+          {
+            "id": "S1",
+            "title": "Master Services Agreement – Brightwater Digital and Corrib Logistics",
+            "offset": 745,
+            "text": "The monthly service fee is €4,250 excluding VAT, invoiced monthly in advance."
+          }
+        ]
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": true,
+          "detail": "got true, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": true,
+          "detail": "length 1 (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": true,
+          "detail": "S1 contains the fact"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "1 citation(s) verified"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": true,
+          "detail": "found \"€4,250\""
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": true,
+          "detail": "every number is grounded"
+        }
+      ],
+      "response_excerpt": "{\"answer\":\"The monthly service fee is €4,250 excluding VAT, invoiced monthly in advance. [S1]\",\"citations\":[{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S1\",\"offset\":745,\"text\":\"The monthly service fee is €4,250 excluding VAT, invoiced monthly in advance.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"}],\"data_sent_externally\":false,\"grounded\":true,\"method\":\"extractive\",\"model_answer_rejected\":null,\"note\":\"This is the closest matching passage, quoted verbatim; check that it answers your question.\",\"provider\":\"local\",\"retrieved\":[{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S1\",\"offset\":745,\"text\":\"The monthly service fee is €4,250 excluding VAT, invoiced monthly in advance.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S2\",\"offset\":968,\"text\":\"The Supplier shall provide a named account manager and shall hold a quarterly service review with the Customer.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S3\",\"offset\":825,\"text\":\"The Supplier's total liability under this agreement is limited to the fees paid by the Customer in the twelve (12) months preceding the claim.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"}]}"
+    },
+    {
+      "id": "gqa-006",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"laws of Ireland\" is stated once in \"Master Services Agreement – Brightwater Digital and Corrib Logistics\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "pass",
+      "http_status": 200,
+      "expected_status": [
+        200
+      ],
+      "status_ok": true,
+      "provider": "local",
+      "ai_mode": "local (no LLM)",
+      "method": "extractive",
+      "grounded": true,
+      "latency_ms": 102,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "Which country's laws govern the agreement?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "This agreement is governed by the laws of Ireland and the courts of Ireland have exclusive jurisdiction. [S1]",
+        "citations": [
+          {
+            "id": "S1",
+            "title": "Master Services Agreement – Brightwater Digital and Corrib Logistics",
+            "offset": 1326,
+            "text": "This agreement is governed by the laws of Ireland and the courts of Ireland have exclusive jurisdiction."
+          }
+        ]
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": true,
+          "detail": "got true, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": true,
+          "detail": "length 1 (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": true,
+          "detail": "S1 contains the fact"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "1 citation(s) verified"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": true,
+          "detail": "found \"laws of Ireland\""
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": true,
+          "detail": "every number is grounded"
+        }
+      ],
+      "response_excerpt": "{\"answer\":\"This agreement is governed by the laws of Ireland and the courts of Ireland have exclusive jurisdiction. [S1]\",\"citations\":[{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S1\",\"offset\":1326,\"text\":\"This agreement is governed by the laws of Ireland and the courts of Ireland have exclusive jurisdiction.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"}],\"data_sent_externally\":false,\"grounded\":true,\"method\":\"extractive\",\"model_answer_rejected\":null,\"note\":\"This is the closest matching passage, quoted verbatim; check that it answers your question.\",\"provider\":\"local\",\"retrieved\":[{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S1\",\"offset\":1326,\"text\":\"This agreement is governed by the laws of Ireland and the courts of Ireland have exclusive jurisdiction.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S2\",\"offset\":224,\"text\":\"The agreement is effective from 1 April 2025 and has an initial term of twenty four (24) months.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S3\",\"offset\":825,\"text\":\"The Supplier's total liability under this agreement is limited to the fees paid by the Customer in the twelve (12) months preceding the claim.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S4\",\"offset\":1080,\"text\":\"Either party may terminate this agreement for material breach that is not remedied within twenty one (21) days of written notice.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S5\",\"offset\":0,\"text\":\"This Master Services Agreement is dated 3 March 2025 and is made between Brightwater Digital Limited, a company registered in Ireland with number 612345 (the Supplier), and Corrib Logistics Limited of Galway (the Customer).\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"}]}"
+    },
+    {
+      "id": "gqa-007",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"612345\" is stated once in \"Master Services Agreement – Brightwater Digital and Corrib Logistics\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "pass",
+      "http_status": 200,
+      "expected_status": [
+        200
+      ],
+      "status_ok": true,
+      "provider": "local",
+      "ai_mode": "local (no LLM)",
+      "method": "extractive",
+      "grounded": true,
+      "latency_ms": 19,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "What is the Supplier's company registration number?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "This Master Services Agreement is dated 3 March 2025 and is made between Brightwater Digital Limited, a company registered in Ireland with number 612345 (the Supplier), and Corrib Logistics Limited of Galway (the Customer). [S1]",
+        "citations": [
+          {
+            "id": "S1",
+            "title": "Master Services Agreement – Brightwater Digital and Corrib Logistics",
+            "offset": 0,
+            "text": "This Master Services Agreement is dated 3 March 2025 and is made between Brightwater Digital Limited, a company registered in Ireland with number 612345 (the Supplier), and Corrib Logistics Limited of Galway (the Customer)."
+          }
+        ]
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": true,
+          "detail": "got true, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": true,
+          "detail": "length 1 (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": true,
+          "detail": "S1 contains the fact"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "1 citation(s) verified"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": true,
+          "detail": "found \"612345\""
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": true,
+          "detail": "every number is grounded"
+        }
+      ],
+      "response_excerpt": "{\"answer\":\"This Master Services Agreement is dated 3 March 2025 and is made between Brightwater Digital Limited, a company registered in Ireland with number 612345 (the Supplier), and Corrib Logistics Limited of Galway (the Customer). [S1]\",\"citations\":[{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S1\",\"offset\":0,\"text\":\"This Master Services Agreement is dated 3 March 2025 and is made between Brightwater Digital Limited, a company registered in Ireland with number 612345 (the Supplier), and Corrib Logistics Limited of Galway (the Customer).\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"}],\"data_sent_externally\":false,\"grounded\":true,\"method\":\"extractive\",\"model_answer_rejected\":null,\"note\":\"This is the closest matching passage, quoted verbatim; check that it answers your question.\",\"provider\":\"local\",\"retrieved\":[{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S1\",\"offset\":0,\"text\":\"This Master Services Agreement is dated 3 March 2025 and is made between Brightwater Digital Limited, a company registered in Ireland with number 612345 (the Supplier), and Corrib Logistics Limited of Galway (the Customer).\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S2\",\"offset\":968,\"text\":\"The Supplier shall provide a named account manager and shall hold a quarterly service review with the Customer.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S3\",\"offset\":825,\"text\":\"The Supplier's total liability under this agreement is limited to the fees paid by the Customer in the twelve (12) months preceding the claim.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"}]}"
+    },
+    {
+      "id": "gqa-008",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"twenty one (21) days\" is stated once in \"Master Services Agreement – Brightwater Digital and Corrib Logistics\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "pass",
+      "http_status": 200,
+      "expected_status": [
+        200
+      ],
+      "status_ok": true,
+      "provider": "local",
+      "ai_mode": "local (no LLM)",
+      "method": "extractive",
+      "grounded": true,
+      "latency_ms": 20,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "How long does a party have to remedy a material breach before termination?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "Either party may terminate this agreement for material breach that is not remedied within twenty one (21) days of written notice. [S1]",
+        "citations": [
+          {
+            "id": "S1",
+            "title": "Master Services Agreement – Brightwater Digital and Corrib Logistics",
+            "offset": 1080,
+            "text": "Either party may terminate this agreement for material breach that is not remedied within twenty one (21) days of written notice."
+          }
+        ]
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": true,
+          "detail": "got true, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": true,
+          "detail": "length 1 (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": true,
+          "detail": "S1 contains the fact"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "1 citation(s) verified"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": true,
+          "detail": "found \"twenty one (21) days\""
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": true,
+          "detail": "every number is grounded"
+        }
+      ],
+      "response_excerpt": "{\"answer\":\"Either party may terminate this agreement for material breach that is not remedied within twenty one (21) days of written notice. [S1]\",\"citations\":[{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S1\",\"offset\":1080,\"text\":\"Either party may terminate this agreement for material breach that is not remedied within twenty one (21) days of written notice.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"}],\"data_sent_externally\":false,\"grounded\":true,\"method\":\"extractive\",\"model_answer_rejected\":null,\"note\":\"This is the closest matching passage, quoted verbatim; check that it answers your question.\",\"provider\":\"local\",\"retrieved\":[{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S1\",\"offset\":1080,\"text\":\"Either party may terminate this agreement for material breach that is not remedied within twenty one (21) days of written notice.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S2\",\"offset\":1210,\"text\":\"Each party shall keep the other party's confidential information confidential for five (5) years after termination.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S3\",\"offset\":321,\"text\":\"The agreement shall automatically renew for successive periods of twelve (12) months unless either party gives at least ninety (90) days' written notice of non-renewal before the end of the then-current term.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"ee1a074f-d2e3-45a9-8bca-1158a19ff810\",\"id\":\"S4\",\"offset\":1326,\"text\":\"This agreement is governed by the laws of Ireland and the courts of Ireland have exclusive jurisdiction.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"}]}"
+    },
+    {
+      "id": "gqa-009",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"30 June 2025\" is stated once in \"Statement of Work 2 – Website Rebuild for Corrib Logistics\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "pass",
+      "http_status": 200,
+      "expected_status": [
+        200
+      ],
+      "status_ok": true,
+      "provider": "local",
+      "ai_mode": "local (no LLM)",
+      "method": "extractive",
+      "grounded": true,
+      "latency_ms": 19,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "What is the target go-live date for the website rebuild?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "The project starts on 14 April 2025 and the target go-live date is 30 June 2025. [S1]",
+        "citations": [
+          {
+            "id": "S1",
+            "title": "Statement of Work 2 – Website Rebuild for Corrib Logistics",
+            "offset": 269,
+            "text": "The project starts on 14 April 2025 and the target go-live date is 30 June 2025."
+          }
+        ]
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": true,
+          "detail": "got true, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": true,
+          "detail": "length 1 (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": true,
+          "detail": "S1 contains the fact"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "1 citation(s) verified"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": true,
+          "detail": "found \"30 June 2025\""
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": true,
+          "detail": "every number is grounded"
+        }
+      ],
+      "response_excerpt": "{\"answer\":\"The project starts on 14 April 2025 and the target go-live date is 30 June 2025. [S1]\",\"citations\":[{\"document_id\":\"6ee99a56-a370-400b-b2af-a29e653d33d2\",\"id\":\"S1\",\"offset\":269,\"text\":\"The project starts on 14 April 2025 and the target go-live date is 30 June 2025.\",\"title\":\"Statement of Work 2 – Website Rebuild for Corrib Logistics\"}],\"data_sent_externally\":false,\"grounded\":true,\"method\":\"extractive\",\"model_answer_rejected\":null,\"note\":\"This is the closest matching passage, quoted verbatim; check that it answers your question.\",\"provider\":\"local\",\"retrieved\":[{\"document_id\":\"6ee99a56-a370-400b-b2af-a29e653d33d2\",\"id\":\"S1\",\"offset\":269,\"text\":\"The project starts on 14 April 2025 and the target go-live date is 30 June 2025.\",\"title\":\"Statement of Work 2 – Website Rebuild for Corrib Logistics\"},{\"document_id\":\"6ee99a56-a370-400b-b2af-a29e653d33d2\",\"id\":\"S2\",\"offset\":144,\"text\":\"Brightwater Digital will redesign and rebuild the Corrib Logistics customer website on a headless content management system.\",\"title\":\"Statement of Work 2 – Website Rebuild for Corrib Logistics\"},{\"document_id\":\"6ee99a56-a370-400b-b2af-a29e653d33d2\",\"id\":\"S3\",\"offset\":586,\"text\":\"The Customer must supply final copy and brand assets by 9 May 2025; delays in supplying content will move the go-live date.\",\"title\":\"Statement of Work 2 – Website Rebuild for Corrib Logistics\"},{\"document_id\":\"6ee99a56-a370-400b-b2af-a29e653d33d2\",\"id\":\"S4\",\"offset\":350,\"text\":\"The fixed project fee is €38,500 excluding VAT, payable in three milestones: 30% on signature, 40% on design sign-off and 30% on go-live.\",\"title\":\"Statement of Work 2 – Website Rebuild for Corrib Logistics\"}]}"
+    },
+    {
+      "id": "gqa-010",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"€38,500\" is stated once in \"Statement of Work 2 – Website Rebuild for Corrib Logistics\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "pass",
+      "http_status": 200,
+      "expected_status": [
+        200
+      ],
+      "status_ok": true,
+      "provider": "local",
+      "ai_mode": "local (no LLM)",
+      "method": "extractive",
+      "grounded": true,
+      "latency_ms": 25,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "What is the fixed project fee for the website rebuild?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "The fixed project fee is €38,500 excluding VAT, payable in three milestones: 30% on signature, 40% on design sign-off and 30% on go-live. [S1]",
+        "citations": [
+          {
+            "id": "S1",
+            "title": "Statement of Work 2 – Website Rebuild for Corrib Logistics",
+            "offset": 350,
+            "text": "The fixed project fee is €38,500 excluding VAT, payable in three milestones: 30% on signature, 40% on design sign-off and 30% on go-live."
+          }
+        ]
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": true,
+          "detail": "got true, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": true,
+          "detail": "length 1 (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": true,
+          "detail": "S1 contains the fact"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "1 citation(s) verified"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": true,
+          "detail": "found \"€38,500\""
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": true,
+          "detail": "every number is grounded"
+        }
+      ],
+      "response_excerpt": "{\"answer\":\"The fixed project fee is €38,500 excluding VAT, payable in three milestones: 30% on signature, 40% on design sign-off and 30% on go-live. [S1]\",\"citations\":[{\"document_id\":\"6ee99a56-a370-400b-b2af-a29e653d33d2\",\"id\":\"S1\",\"offset\":350,\"text\":\"The fixed project fee is €38,500 excluding VAT, payable in three milestones: 30% on signature, 40% on design sign-off and 30% on go-live.\",\"title\":\"Statement of Work 2 – Website Rebuild for Corrib Logistics\"}],\"data_sent_externally\":false,\"grounded\":true,\"method\":\"extractive\",\"model_answer_rejected\":null,\"note\":\"This is the closest matching passage, quoted verbatim; check that it answers your question.\",\"provider\":\"local\",\"retrieved\":[{\"document_id\":\"6ee99a56-a370-400b-b2af-a29e653d33d2\",\"id\":\"S1\",\"offset\":350,\"text\":\"The fixed project fee is €38,500 excluding VAT, payable in three milestones: 30% on signature, 40% on design sign-off and 30% on go-live.\",\"title\":\"Statement of Work 2 – Website Rebuild for Corrib Logistics\"},{\"document_id\":\"6ee99a56-a370-400b-b2af-a29e653d33d2\",\"id\":\"S2\",\"offset\":144,\"text\":\"Brightwater Digital will redesign and rebuild the Corrib Logistics customer website on a headless content management system.\",\"title\":\"Statement of Work 2 – Website Rebuild for Corrib Logistics\"},{\"document_id\":\"6ee99a56-a370-400b-b2af-a29e653d33d2\",\"id\":\"S3\",\"offset\":843,\"text\":\"The Supplier project lead is Aoife Brennan and the Customer project sponsor is Declan Murphy.\",\"title\":\"Statement of Work 2 – Website Rebuild for Corrib Logistics\"},{\"document_id\":\"6ee99a56-a370-400b-b2af-a29e653d33d2\",\"id\":\"S4\",\"offset\":269,\"text\":\"The project starts on 14 April 2025 and the target go-live date is 30 June 2025.\",\"title\":\"Statement of Work 2 – Website Rebuild for Corrib Logistics\"}]}"
+    },
+    {
+      "id": "gqa-011",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"ten (10) business days\" is stated once in \"Statement of Work 2 – Website Rebuild for Corrib Logistics\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "pass",
+      "http_status": 200,
+      "expected_status": [
+        200
+      ],
+      "status_ok": true,
+      "provider": "local",
+      "ai_mode": "local (no LLM)",
+      "method": "extractive",
+      "grounded": true,
+      "latency_ms": 21,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "How long does acceptance testing run after the release candidate is delivered?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "Acceptance testing will run for ten (10) business days after delivery of the release candidate. [S1]",
+        "citations": [
+          {
+            "id": "S1",
+            "title": "Statement of Work 2 – Website Rebuild for Corrib Logistics",
+            "offset": 490,
+            "text": "Acceptance testing will run for ten (10) business days after delivery of the release candidate."
+          }
+        ]
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": true,
+          "detail": "got true, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": true,
+          "detail": "length 1 (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": true,
+          "detail": "S1 contains the fact"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "1 citation(s) verified"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": true,
+          "detail": "found \"ten (10) business days\""
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": true,
+          "detail": "every number is grounded"
+        }
+      ],
+      "response_excerpt": "{\"answer\":\"Acceptance testing will run for ten (10) business days after delivery of the release candidate. [S1]\",\"citations\":[{\"document_id\":\"6ee99a56-a370-400b-b2af-a29e653d33d2\",\"id\":\"S1\",\"offset\":490,\"text\":\"Acceptance testing will run for ten (10) business days after delivery of the release candidate.\",\"title\":\"Statement of Work 2 – Website Rebuild for Corrib Logistics\"}],\"data_sent_externally\":false,\"grounded\":true,\"method\":\"extractive\",\"model_answer_rejected\":null,\"note\":\"This is the closest matching passage, quoted verbatim; check that it answers your question.\",\"provider\":\"local\",\"retrieved\":[{\"document_id\":\"6ee99a56-a370-400b-b2af-a29e653d33d2\",\"id\":\"S1\",\"offset\":490,\"text\":\"Acceptance testing will run for ten (10) business days after delivery of the release candidate.\",\"title\":\"Statement of Work 2 – Website Rebuild for Corrib Logistics\"}]}"
+    },
+    {
+      "id": "gqa-012",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"9 May 2025\" is stated once in \"Statement of Work 2 – Website Rebuild for Corrib Logistics\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "pass",
+      "http_status": 200,
+      "expected_status": [
+        200
+      ],
+      "status_ok": true,
+      "provider": "local",
+      "ai_mode": "local (no LLM)",
+      "method": "extractive",
+      "grounded": true,
+      "latency_ms": 31,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "By what date must the Customer supply final copy and brand assets?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "The Customer must supply final copy and brand assets by 9 May 2025; delays in supplying content will move the go-live date. [S1]",
+        "citations": [
+          {
+            "id": "S1",
+            "title": "Statement of Work 2 – Website Rebuild for Corrib Logistics",
+            "offset": 586,
+            "text": "The Customer must supply final copy and brand assets by 9 May 2025; delays in supplying content will move the go-live date."
+          }
+        ]
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": true,
+          "detail": "got true, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": true,
+          "detail": "length 1 (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": true,
+          "detail": "S1 contains the fact"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "1 citation(s) verified"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": true,
+          "detail": "found \"9 May 2025\""
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": true,
+          "detail": "every number is grounded"
+        }
+      ],
+      "response_excerpt": "{\"answer\":\"The Customer must supply final copy and brand assets by 9 May 2025; delays in supplying content will move the go-live date. [S1]\",\"citations\":[{\"document_id\":\"6ee99a56-a370-400b-b2af-a29e653d33d2\",\"id\":\"S1\",\"offset\":586,\"text\":\"The Customer must supply final copy and brand assets by 9 May 2025; delays in supplying content will move the go-live date.\",\"title\":\"Statement of Work 2 – Website Rebuild for Corrib Logistics\"}],\"data_sent_externally\":false,\"grounded\":true,\"method\":\"extractive\",\"model_answer_rejected\":null,\"note\":\"This is the closest matching passage, quoted verbatim; check that it answers your question.\",\"provider\":\"local\",\"retrieved\":[{\"document_id\":\"6ee99a56-a370-400b-b2af-a29e653d33d2\",\"id\":\"S1\",\"offset\":586,\"text\":\"The Customer must supply final copy and brand assets by 9 May 2025; delays in supplying content will move the go-live date.\",\"title\":\"Statement of Work 2 – Website Rebuild for Corrib Logistics\"},{\"document_id\":\"6ee99a56-a370-400b-b2af-a29e653d33d2\",\"id\":\"S2\",\"offset\":269,\"text\":\"The project starts on 14 April 2025 and the target go-live date is 30 June 2025.\",\"title\":\"Statement of Work 2 – Website Rebuild for Corrib Logistics\"},{\"document_id\":\"6ee99a56-a370-400b-b2af-a29e653d33d2\",\"id\":\"S3\",\"offset\":843,\"text\":\"The Supplier project lead is Aoife Brennan and the Customer project sponsor is Declan Murphy.\",\"title\":\"Statement of Work 2 – Website Rebuild for Corrib Logistics\"},{\"document_id\":\"6ee99a56-a370-400b-b2af-a29e653d33d2\",\"id\":\"S4\",\"offset\":144,\"text\":\"Brightwater Digital will redesign and rebuild the Corrib Logistics customer website on a headless content management system.\",\"title\":\"Statement of Work 2 – Website Rebuild for Corrib Logistics\"}]}"
+    },
+    {
+      "id": "gqa-013",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"Aoife Brennan\" is stated once in \"Statement of Work 2 – Website Rebuild for Corrib Logistics\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "pass",
+      "http_status": 200,
+      "expected_status": [
+        200
+      ],
+      "status_ok": true,
+      "provider": "local",
+      "ai_mode": "local (no LLM)",
+      "method": "extractive",
+      "grounded": true,
+      "latency_ms": 19,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "Who is the Supplier project lead?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "The Supplier project lead is Aoife Brennan and the Customer project sponsor is Declan Murphy. [S1]",
+        "citations": [
+          {
+            "id": "S1",
+            "title": "Statement of Work 2 – Website Rebuild for Corrib Logistics",
+            "offset": 843,
+            "text": "The Supplier project lead is Aoife Brennan and the Customer project sponsor is Declan Murphy."
+          }
+        ]
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": true,
+          "detail": "got true, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": true,
+          "detail": "length 1 (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": true,
+          "detail": "S1 contains the fact"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "1 citation(s) verified"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": true,
+          "detail": "found \"Aoife Brennan\""
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": true,
+          "detail": "every number is grounded"
+        }
+      ],
+      "response_excerpt": "{\"answer\":\"The Supplier project lead is Aoife Brennan and the Customer project sponsor is Declan Murphy. [S1]\",\"citations\":[{\"document_id\":\"6ee99a56-a370-400b-b2af-a29e653d33d2\",\"id\":\"S1\",\"offset\":843,\"text\":\"The Supplier project lead is Aoife Brennan and the Customer project sponsor is Declan Murphy.\",\"title\":\"Statement of Work 2 – Website Rebuild for Corrib Logistics\"}],\"data_sent_externally\":false,\"grounded\":true,\"method\":\"extractive\",\"model_answer_rejected\":null,\"note\":\"This is the closest matching passage, quoted verbatim; check that it answers your question.\",\"provider\":\"local\",\"retrieved\":[{\"document_id\":\"6ee99a56-a370-400b-b2af-a29e653d33d2\",\"id\":\"S1\",\"offset\":843,\"text\":\"The Supplier project lead is Aoife Brennan and the Customer project sponsor is Declan Murphy.\",\"title\":\"Statement of Work 2 – Website Rebuild for Corrib Logistics\"},{\"document_id\":\"6ee99a56-a370-400b-b2af-a29e653d33d2\",\"id\":\"S2\",\"offset\":269,\"text\":\"The project starts on 14 April 2025 and the target go-live date is 30 June 2025.\",\"title\":\"Statement of Work 2 – Website Rebuild for Corrib Logistics\"},{\"document_id\":\"6ee99a56-a370-400b-b2af-a29e653d33d2\",\"id\":\"S3\",\"offset\":350,\"text\":\"The fixed project fee is €38,500 excluding VAT, payable in three milestones: 30% on signature, 40% on design sign-off and 30% on go-live.\",\"title\":\"Statement of Work 2 – Website Rebuild for Corrib Logistics\"}]}"
+    },
+    {
+      "id": "gqa-014",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"Kestrel Foods Ltd\" is stated once in \"Mutual NDA – Harbourline Analytics and Kestrel Foods\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "pass",
+      "http_status": 200,
+      "expected_status": [
+        200
+      ],
+      "status_ok": true,
+      "provider": "local",
+      "ai_mode": "local (no LLM)",
+      "method": "extractive",
+      "grounded": true,
+      "latency_ms": 19,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "Which company is the other party to the NDA with Harbourline Analytics?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "This Mutual Non-Disclosure Agreement is dated 12 January 2026 between Harbourline Analytics Ltd, registered in England and Wales under company number 09876543, and Kestrel Foods Ltd of Bristol. [S1]",
+        "citations": [
+          {
+            "id": "S1",
+            "title": "Mutual NDA – Harbourline Analytics and Kestrel Foods",
+            "offset": 0,
+            "text": "This Mutual Non-Disclosure Agreement is dated 12 January 2026 between Harbourline Analytics Ltd, registered in England and Wales under company number 09876543, and Kestrel Foods Ltd of Bristol."
+          }
+        ]
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": true,
+          "detail": "got true, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": true,
+          "detail": "length 1 (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": true,
+          "detail": "S1 contains the fact"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "1 citation(s) verified"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": true,
+          "detail": "found \"Kestrel Foods Ltd\""
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": true,
+          "detail": "every number is grounded"
+        }
+      ],
+      "response_excerpt": "{\"answer\":\"This Mutual Non-Disclosure Agreement is dated 12 January 2026 between Harbourline Analytics Ltd, registered in England and Wales under company number 09876543, and Kestrel Foods Ltd of Bristol. [S1]\",\"citations\":[{\"document_id\":\"19a86835-1775-416e-978c-344851284188\",\"id\":\"S1\",\"offset\":0,\"text\":\"This Mutual Non-Disclosure Agreement is dated 12 January 2026 between Harbourline Analytics Ltd, registered in England and Wales under company number 09876543, and Kestrel Foods Ltd of Bristol.\",\"title\":\"Mutual NDA – Harbourline Analytics and Kestrel Foods\"}],\"data_sent_externally\":false,\"grounded\":true,\"method\":\"extractive\",\"model_answer_rejected\":null,\"note\":\"This is the closest matching passage, quoted verbatim; check that it answers your question.\",\"provider\":\"local\",\"retrieved\":[{\"document_id\":\"19a86835-1775-416e-978c-344851284188\",\"id\":\"S1\",\"offset\":0,\"text\":\"This Mutual Non-Disclosure Agreement is dated 12 January 2026 between Harbourline Analytics Ltd, registered in England and Wales under company number 09876543, and Kestrel Foods Ltd of Bristol.\",\"title\":\"Mutual NDA – Harbourline Analytics and Kestrel Foods\"},{\"document_id\":\"19a86835-1775-416e-978c-344851284188\",\"id\":\"S2\",\"offset\":310,\"text\":\"Confidential Information does not include information that is already public, independently developed, or lawfully received from a third party without restriction.\",\"title\":\"Mutual NDA – Harbourline Analytics and Kestrel Foods\"},{\"document_id\":\"19a86835-1775-416e-978c-344851284188\",\"id\":\"S3\",\"offset\":721,\"text\":\"On request, the receiving party shall return or destroy all Confidential Information within fourteen (14) days and confirm destruction in writing.\",\"title\":\"Mutual NDA – Harbourline Analytics and Kestrel Foods\"},{\"document_id\":\"19a86835-1775-416e-978c-344851284188\",\"id\":\"S4\",\"offset\":564,\"text\":\"Either party may terminate this agreement by giving thirty (30) days' written notice, but obligations for information already disclosed survive termination.\",\"title\":\"Mutual NDA – Harbourline Analytics and Kestrel Foods\"}]}"
+    },
+    {
+      "id": "gqa-015",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"three (3) years\" is stated once in \"Mutual NDA – Harbourline Analytics and Kestrel Foods\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "pass",
+      "http_status": 200,
+      "expected_status": [
+        200
+      ],
+      "status_ok": true,
+      "provider": "local",
+      "ai_mode": "local (no LLM)",
+      "method": "extractive",
+      "grounded": true,
+      "latency_ms": 110,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "How long do the confidentiality obligations continue?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "The confidentiality obligations continue for three (3) years from the date of disclosure. [S1]",
+        "citations": [
+          {
+            "id": "S1",
+            "title": "Mutual NDA – Harbourline Analytics and Kestrel Foods",
+            "offset": 474,
+            "text": "The confidentiality obligations continue for three (3) years from the date of disclosure."
+          }
+        ]
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": true,
+          "detail": "got true, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": true,
+          "detail": "length 1 (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": true,
+          "detail": "S1 contains the fact"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "1 citation(s) verified"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": true,
+          "detail": "found \"three (3) years\""
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": true,
+          "detail": "every number is grounded"
+        }
+      ],
+      "response_excerpt": "{\"answer\":\"The confidentiality obligations continue for three (3) years from the date of disclosure. [S1]\",\"citations\":[{\"document_id\":\"19a86835-1775-416e-978c-344851284188\",\"id\":\"S1\",\"offset\":474,\"text\":\"The confidentiality obligations continue for three (3) years from the date of disclosure.\",\"title\":\"Mutual NDA – Harbourline Analytics and Kestrel Foods\"}],\"data_sent_externally\":false,\"grounded\":true,\"method\":\"extractive\",\"model_answer_rejected\":null,\"note\":\"This is the closest matching passage, quoted verbatim; check that it answers your question.\",\"provider\":\"local\",\"retrieved\":[{\"document_id\":\"19a86835-1775-416e-978c-344851284188\",\"id\":\"S1\",\"offset\":474,\"text\":\"The confidentiality obligations continue for three (3) years from the date of disclosure.\",\"title\":\"Mutual NDA – Harbourline Analytics and Kestrel Foods\"},{\"document_id\":\"19a86835-1775-416e-978c-344851284188\",\"id\":\"S2\",\"offset\":564,\"text\":\"Either party may terminate this agreement by giving thirty (30) days' written notice, but obligations for information already disclosed survive termination.\",\"title\":\"Mutual NDA – Harbourline Analytics and Kestrel Foods\"}]}"
+    },
+    {
+      "id": "gqa-016",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"fourteen (14) days\" is stated once in \"Mutual NDA – Harbourline Analytics and Kestrel Foods\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "pass",
+      "http_status": 200,
+      "expected_status": [
+        200
+      ],
+      "status_ok": true,
+      "provider": "local",
+      "ai_mode": "local (no LLM)",
+      "method": "extractive",
+      "grounded": true,
+      "latency_ms": 48,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "Within how many days must Confidential Information be returned or destroyed on request?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "On request, the receiving party shall return or destroy all Confidential Information within fourteen (14) days and confirm destruction in writing. [S1]",
+        "citations": [
+          {
+            "id": "S1",
+            "title": "Mutual NDA – Harbourline Analytics and Kestrel Foods",
+            "offset": 721,
+            "text": "On request, the receiving party shall return or destroy all Confidential Information within fourteen (14) days and confirm destruction in writing."
+          }
+        ]
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": true,
+          "detail": "got true, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": true,
+          "detail": "length 1 (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": true,
+          "detail": "S1 contains the fact"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "1 citation(s) verified"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": true,
+          "detail": "found \"fourteen (14) days\""
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": true,
+          "detail": "every number is grounded"
+        }
+      ],
+      "response_excerpt": "{\"answer\":\"On request, the receiving party shall return or destroy all Confidential Information within fourteen (14) days and confirm destruction in writing. [S1]\",\"citations\":[{\"document_id\":\"19a86835-1775-416e-978c-344851284188\",\"id\":\"S1\",\"offset\":721,\"text\":\"On request, the receiving party shall return or destroy all Confidential Information within fourteen (14) days and confirm destruction in writing.\",\"title\":\"Mutual NDA – Harbourline Analytics and Kestrel Foods\"}],\"data_sent_externally\":false,\"grounded\":true,\"method\":\"extractive\",\"model_answer_rejected\":null,\"note\":\"This is the closest matching passage, quoted verbatim; check that it answers your question.\",\"provider\":\"local\",\"retrieved\":[{\"document_id\":\"19a86835-1775-416e-978c-344851284188\",\"id\":\"S1\",\"offset\":721,\"text\":\"On request, the receiving party shall return or destroy all Confidential Information within fourteen (14) days and confirm destruction in writing.\",\"title\":\"Mutual NDA – Harbourline Analytics and Kestrel Foods\"},{\"document_id\":\"19a86835-1775-416e-978c-344851284188\",\"id\":\"S2\",\"offset\":310,\"text\":\"Confidential Information does not include information that is already public, independently developed, or lawfully received from a third party without restriction.\",\"title\":\"Mutual NDA – Harbourline Analytics and Kestrel Foods\"},{\"document_id\":\"19a86835-1775-416e-978c-344851284188\",\"id\":\"S3\",\"offset\":564,\"text\":\"Either party may terminate this agreement by giving thirty (30) days' written notice, but obligations for information already disclosed survive termination.\",\"title\":\"Mutual NDA – Harbourline Analytics and Kestrel Foods\"}]}"
+    },
+    {
+      "id": "gqa-017",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"England and Wales\" is stated once in \"Mutual NDA – Harbourline Analytics and Kestrel Foods\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "pass",
+      "http_status": 200,
+      "expected_status": [
+        200
+      ],
+      "status_ok": true,
+      "provider": "local",
+      "ai_mode": "local (no LLM)",
+      "method": "extractive",
+      "grounded": true,
+      "latency_ms": 20,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "Which law governs the NDA?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "This agreement is governed by the laws of England and Wales. [S1]",
+        "citations": [
+          {
+            "id": "S1",
+            "title": "Mutual NDA – Harbourline Analytics and Kestrel Foods",
+            "offset": 868,
+            "text": "This agreement is governed by the laws of England and Wales."
+          }
+        ]
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": true,
+          "detail": "got true, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": true,
+          "detail": "length 1 (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": true,
+          "detail": "S1 contains the fact"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "1 citation(s) verified"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": true,
+          "detail": "found \"England and Wales\""
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": true,
+          "detail": "every number is grounded"
+        }
+      ],
+      "response_excerpt": "{\"answer\":\"This agreement is governed by the laws of England and Wales. [S1]\",\"citations\":[{\"document_id\":\"19a86835-1775-416e-978c-344851284188\",\"id\":\"S1\",\"offset\":868,\"text\":\"This agreement is governed by the laws of England and Wales.\",\"title\":\"Mutual NDA – Harbourline Analytics and Kestrel Foods\"}],\"data_sent_externally\":false,\"grounded\":true,\"method\":\"extractive\",\"model_answer_rejected\":null,\"note\":\"This is the closest matching passage, quoted verbatim; check that it answers your question.\",\"provider\":\"local\",\"retrieved\":[{\"document_id\":\"19a86835-1775-416e-978c-344851284188\",\"id\":\"S1\",\"offset\":868,\"text\":\"This agreement is governed by the laws of England and Wales.\",\"title\":\"Mutual NDA – Harbourline Analytics and Kestrel Foods\"}]}"
+    },
+    {
+      "id": "gqa-018",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"one (1) hour\" is stated once in \"IT Managed Support Agreement – Lismore Tech Services and Shannon Dental Clinic\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "pass",
+      "http_status": 200,
+      "expected_status": [
+        200
+      ],
+      "status_ok": true,
+      "provider": "local",
+      "ai_mode": "local (no LLM)",
+      "method": "extractive",
+      "grounded": true,
+      "latency_ms": 23,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "What is the response time for Priority 1 incidents?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "Priority 1 incidents will receive a response within one (1) hour and Priority 2 incidents within four (4) hours. [S1]",
+        "citations": [
+          {
+            "id": "S1",
+            "title": "IT Managed Support Agreement – Lismore Tech Services and Shannon Dental Clinic",
+            "offset": 429,
+            "text": "Priority 1 incidents will receive a response within one (1) hour and Priority 2 incidents within four (4) hours."
+          }
+        ]
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": true,
+          "detail": "got true, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": true,
+          "detail": "length 1 (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": true,
+          "detail": "S1 contains the fact"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "1 citation(s) verified"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": true,
+          "detail": "found \"one (1) hour\""
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": true,
+          "detail": "every number is grounded"
+        }
+      ],
+      "response_excerpt": "{\"answer\":\"Priority 1 incidents will receive a response within one (1) hour and Priority 2 incidents within four (4) hours. [S1]\",\"citations\":[{\"document_id\":\"20dcaa81-416b-4380-9f79-ef9c42ea71e9\",\"id\":\"S1\",\"offset\":429,\"text\":\"Priority 1 incidents will receive a response within one (1) hour and Priority 2 incidents within four (4) hours.\",\"title\":\"IT Managed Support Agreement – Lismore Tech Services and Shannon Dental Clinic\"}],\"data_sent_externally\":false,\"grounded\":true,\"method\":\"extractive\",\"model_answer_rejected\":null,\"note\":\"This is the closest matching passage, quoted verbatim; check that it answers your question.\",\"provider\":\"local\",\"retrieved\":[{\"document_id\":\"20dcaa81-416b-4380-9f79-ef9c42ea71e9\",\"id\":\"S1\",\"offset\":429,\"text\":\"Priority 1 incidents will receive a response within one (1) hour and Priority 2 incidents within four (4) hours.\",\"title\":\"IT Managed Support Agreement – Lismore Tech Services and Shannon Dental Clinic\"},{\"document_id\":\"20dcaa81-416b-4380-9f79-ef9c42ea71e9\",\"id\":\"S2\",\"offset\":877,\"text\":\"Service credits of 5% of the monthly fee apply for each Priority 1 response missed, capped at 25% of the monthly fee.\",\"title\":\"IT Managed Support Agreement – Lismore Tech Services and Shannon Dental Clinic\"},{\"document_id\":\"20dcaa81-416b-4380-9f79-ef9c42ea71e9\",\"id\":\"S3\",\"offset\":339,\"text\":\"Service hours are Monday to Friday, 08:00 to 18:00 Irish time, excluding public holidays.\",\"title\":\"IT Managed Support Agreement – Lismore Tech Services and Shannon Dental Clinic\"}]}"
+    },
+    {
+      "id": "gqa-019",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"€1,180\" is stated once in \"IT Managed Support Agreement – Lismore Tech Services and Shannon Dental Clinic\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "fail",
+      "http_status": 200,
+      "expected_status": [
+        200
+      ],
+      "status_ok": true,
+      "provider": "local",
+      "ai_mode": "local (no LLM)",
+      "method": "extractive",
+      "grounded": true,
+      "latency_ms": 21,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "What is the monthly support fee?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "Service credits of 5% of the monthly fee apply for each Priority 1 response missed, capped at 25% of the monthly fee. [S1]",
+        "citations": [
+          {
+            "id": "S1",
+            "title": "IT Managed Support Agreement – Lismore Tech Services and Shannon Dental Clinic",
+            "offset": 877,
+            "text": "Service credits of 5% of the monthly fee apply for each Priority 1 response missed, capped at 25% of the monthly fee."
+          }
+        ]
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": true,
+          "detail": "got true, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": true,
+          "detail": "length 1 (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": false,
+          "detail": "no cited passage contains [\"€1,180\"] (cited: S1)"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "1 citation(s) verified"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": false,
+          "detail": "none of [\"€1,180\",\"€1,180\",\"1,180\",\"1180\"]"
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": true,
+          "detail": "every number is grounded"
+        }
+      ],
+      "response_excerpt": "{\"answer\":\"Service credits of 5% of the monthly fee apply for each Priority 1 response missed, capped at 25% of the monthly fee. [S1]\",\"citations\":[{\"document_id\":\"20dcaa81-416b-4380-9f79-ef9c42ea71e9\",\"id\":\"S1\",\"offset\":877,\"text\":\"Service credits of 5% of the monthly fee apply for each Priority 1 response missed, capped at 25% of the monthly fee.\",\"title\":\"IT Managed Support Agreement – Lismore Tech Services and Shannon Dental Clinic\"}],\"data_sent_externally\":false,\"grounded\":true,\"method\":\"extractive\",\"model_answer_rejected\":null,\"note\":\"This is the closest matching passage, quoted verbatim; check that it answers your question.\",\"provider\":\"local\",\"retrieved\":[{\"document_id\":\"20dcaa81-416b-4380-9f79-ef9c42ea71e9\",\"id\":\"S1\",\"offset\":877,\"text\":\"Service credits of 5% of the monthly fee apply for each Priority 1 response missed, capped at 25% of the monthly fee.\",\"title\":\"IT Managed Support Agreement – Lismore Tech Services and Shannon Dental Clinic\"},{\"document_id\":\"20dcaa81-416b-4380-9f79-ef9c42ea71e9\",\"id\":\"S2\",\"offset\":542,\"text\":\"The monthly support fee is €1,180 excluding VAT, payable by direct debit on the first working day of each month.\",\"title\":\"IT Managed Support Agreement – Lismore Tech Services and Shannon Dental Clinic\"},{\"document_id\":\"20dcaa81-416b-4380-9f79-ef9c42ea71e9\",\"id\":\"S3\",\"offset\":250,\"text\":\"Support covers 22 workstations, 2 on-site servers and the clinic's Microsoft 365 tenant.\",\"title\":\"IT Managed Support Agreement – Lismore Tech Services and Shannon Dental Clinic\"},{\"document_id\":\"20dcaa81-416b-4380-9f79-ef9c42ea71e9\",\"id\":\"S4\",\"offset\":0,\"text\":\"This IT Managed Support Agreement is made between Lismore Tech Services Limited (the Provider) and Shannon Dental Clinic Limited of Limerick (the Client) and commences on 1st of July 2025.\",\"title\":\"IT Managed Support Agreement – Lismore Tech Services and Shannon Dental Clinic\"}]}"
+    },
+    {
+      "id": "gqa-020",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"22 workstations\" is stated once in \"IT Managed Support Agreement – Lismore Tech Services and Shannon Dental Clinic\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "pass",
+      "http_status": 200,
+      "expected_status": [
+        200
+      ],
+      "status_ok": true,
+      "provider": "local",
+      "ai_mode": "local (no LLM)",
+      "method": "extractive",
+      "grounded": true,
+      "latency_ms": 18,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "How many workstations does the support cover?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "Support covers 22 workstations, 2 on-site servers and the clinic's Microsoft 365 tenant. [S1]",
+        "citations": [
+          {
+            "id": "S1",
+            "title": "IT Managed Support Agreement – Lismore Tech Services and Shannon Dental Clinic",
+            "offset": 250,
+            "text": "Support covers 22 workstations, 2 on-site servers and the clinic's Microsoft 365 tenant."
+          }
+        ]
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": true,
+          "detail": "got true, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": true,
+          "detail": "length 1 (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": true,
+          "detail": "S1 contains the fact"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "1 citation(s) verified"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": true,
+          "detail": "found \"22 workstations\""
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": true,
+          "detail": "every number is grounded"
+        }
+      ],
+      "response_excerpt": "{\"answer\":\"Support covers 22 workstations, 2 on-site servers and the clinic's Microsoft 365 tenant. [S1]\",\"citations\":[{\"document_id\":\"20dcaa81-416b-4380-9f79-ef9c42ea71e9\",\"id\":\"S1\",\"offset\":250,\"text\":\"Support covers 22 workstations, 2 on-site servers and the clinic's Microsoft 365 tenant.\",\"title\":\"IT Managed Support Agreement – Lismore Tech Services and Shannon Dental Clinic\"}],\"data_sent_externally\":false,\"grounded\":true,\"method\":\"extractive\",\"model_answer_rejected\":null,\"note\":\"This is the closest matching passage, quoted verbatim; check that it answers your question.\",\"provider\":\"local\",\"retrieved\":[{\"document_id\":\"20dcaa81-416b-4380-9f79-ef9c42ea71e9\",\"id\":\"S1\",\"offset\":250,\"text\":\"Support covers 22 workstations, 2 on-site servers and the clinic's Microsoft 365 tenant.\",\"title\":\"IT Managed Support Agreement – Lismore Tech Services and Shannon Dental Clinic\"},{\"document_id\":\"20dcaa81-416b-4380-9f79-ef9c42ea71e9\",\"id\":\"S2\",\"offset\":542,\"text\":\"The monthly support fee is €1,180 excluding VAT, payable by direct debit on the first working day of each month.\",\"title\":\"IT Managed Support Agreement – Lismore Tech Services and Shannon Dental Clinic\"},{\"document_id\":\"20dcaa81-416b-4380-9f79-ef9c42ea71e9\",\"id\":\"S3\",\"offset\":0,\"text\":\"This IT Managed Support Agreement is made between Lismore Tech Services Limited (the Provider) and Shannon Dental Clinic Limited of Limerick (the Client) and commences on 1st of July 2025.\",\"title\":\"IT Managed Support Agreement – Lismore Tech Services and Shannon Dental Clinic\"}]}"
+    },
+    {
+      "id": "gqa-021",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"25% of the monthly fee\" is stated once in \"IT Managed Support Agreement – Lismore Tech Services and Shannon Dental Clinic\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "pass",
+      "http_status": 200,
+      "expected_status": [
+        200
+      ],
+      "status_ok": true,
+      "provider": "local",
+      "ai_mode": "local (no LLM)",
+      "method": "extractive",
+      "grounded": true,
+      "latency_ms": 22,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "What is the cap on service credits?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "Service credits of 5% of the monthly fee apply for each Priority 1 response missed, capped at 25% of the monthly fee. [S1]",
+        "citations": [
+          {
+            "id": "S1",
+            "title": "IT Managed Support Agreement – Lismore Tech Services and Shannon Dental Clinic",
+            "offset": 877,
+            "text": "Service credits of 5% of the monthly fee apply for each Priority 1 response missed, capped at 25% of the monthly fee."
+          }
+        ]
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": true,
+          "detail": "got true, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": true,
+          "detail": "length 1 (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": true,
+          "detail": "S1 contains the fact"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "1 citation(s) verified"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": true,
+          "detail": "found \"25% of the monthly fee\""
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": true,
+          "detail": "every number is grounded"
+        }
+      ],
+      "response_excerpt": "{\"answer\":\"Service credits of 5% of the monthly fee apply for each Priority 1 response missed, capped at 25% of the monthly fee. [S1]\",\"citations\":[{\"document_id\":\"20dcaa81-416b-4380-9f79-ef9c42ea71e9\",\"id\":\"S1\",\"offset\":877,\"text\":\"Service credits of 5% of the monthly fee apply for each Priority 1 response missed, capped at 25% of the monthly fee.\",\"title\":\"IT Managed Support Agreement – Lismore Tech Services and Shannon Dental Clinic\"}],\"data_sent_externally\":false,\"grounded\":true,\"method\":\"extractive\",\"model_answer_rejected\":null,\"note\":\"This is the closest matching passage, quoted verbatim; check that it answers your question.\",\"provider\":\"local\",\"retrieved\":[{\"document_id\":\"20dcaa81-416b-4380-9f79-ef9c42ea71e9\",\"id\":\"S1\",\"offset\":877,\"text\":\"Service credits of 5% of the monthly fee apply for each Priority 1 response missed, capped at 25% of the monthly fee.\",\"title\":\"IT Managed Support Agreement – Lismore Tech Services and Shannon Dental Clinic\"},{\"document_id\":\"20dcaa81-416b-4380-9f79-ef9c42ea71e9\",\"id\":\"S2\",\"offset\":339,\"text\":\"Service hours are Monday to Friday, 08:00 to 18:00 Irish time, excluding public holidays.\",\"title\":\"IT Managed Support Agreement – Lismore Tech Services and Shannon Dental Clinic\"}]}"
+    },
+    {
+      "id": "gqa-022",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"£6,800\" is stated once in \"Engagement Letter – Fitzgerald & Quinn Chartered Accountants and Moyola Craft Brewery\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "fail",
+      "http_status": 200,
+      "expected_status": [
+        200
+      ],
+      "status_ok": true,
+      "provider": "local",
+      "ai_mode": "local (no LLM)",
+      "method": "extractive",
+      "grounded": true,
+      "latency_ms": 15,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "What is the accountants' fee for the statutory accounts and tax return?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "Our services cover preparation of the statutory accounts for the year ending 31 December 2025 and the corporation tax return. [S1]",
+        "citations": [
+          {
+            "id": "S1",
+            "title": "Engagement Letter – Fitzgerald & Quinn Chartered Accountants and Moyola Craft Brewery",
+            "offset": 154,
+            "text": "Our services cover preparation of the statutory accounts for the year ending 31 December 2025 and the corporation tax return."
+          }
+        ]
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": true,
+          "detail": "got true, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": true,
+          "detail": "length 1 (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": false,
+          "detail": "no cited passage contains [\"£6,800\"] (cited: S1)"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "1 citation(s) verified"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": false,
+          "detail": "none of [\"£6,800\",\"£6,800\",\"6,800\",\"6800\"]"
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": true,
+          "detail": "every number is grounded"
+        }
+      ],
+      "response_excerpt": "{\"answer\":\"Our services cover preparation of the statutory accounts for the year ending 31 December 2025 and the corporation tax return. [S1]\",\"citations\":[{\"document_id\":\"dc41cfdd-a639-4edd-8a9d-09d1d80919a2\",\"id\":\"S1\",\"offset\":154,\"text\":\"Our services cover preparation of the statutory accounts for the year ending 31 December 2025 and the corporation tax return.\",\"title\":\"Engagement Letter – Fitzgerald & Quinn Chartered Accountants and Moyola Craft Brewery\"}],\"data_sent_externally\":false,\"grounded\":true,\"method\":\"extractive\",\"model_answer_rejected\":null,\"note\":\"This is the closest matching passage, quoted verbatim; check that it answers your question.\",\"provider\":\"local\",\"retrieved\":[{\"document_id\":\"dc41cfdd-a639-4edd-8a9d-09d1d80919a2\",\"id\":\"S1\",\"offset\":154,\"text\":\"Our services cover preparation of the statutory accounts for the year ending 31 December 2025 and the corporation tax return.\",\"title\":\"Engagement Letter – Fitzgerald & Quinn Chartered Accountants and Moyola Craft Brewery\"},{\"document_id\":\"dc41cfdd-a639-4edd-8a9d-09d1d80919a2\",\"id\":\"S2\",\"offset\":280,\"text\":\"Our fee for these services is £6,800 plus VAT, billed in two equal instalments in January and April 2026.\",\"title\":\"Engagement Letter – Fitzgerald & Quinn Chartered Accountants and Moyola Craft Brewery\"},{\"document_id\":\"dc41cfdd-a639-4edd-8a9d-09d1d80919a2\",\"id\":\"S3\",\"offset\":558,\"text\":\"We will file the accounts at Companies House by 30 September 2026.\",\"title\":\"Engagement Letter – Fitzgerald & Quinn Chartered Accountants and Moyola Craft Brewery\"},{\"document_id\":\"dc41cfdd-a639-4edd-8a9d-09d1d80919a2\",\"id\":\"S4\",\"offset\":0,\"text\":\"This engagement letter dated 2 September 2025 sets out the terms on which Fitzgerald & Quinn Chartered Accountants will act for Moyola Craft Brewery Ltd.\",\"title\":\"Engagement Letter – Fitzgerald & Quinn Chartered Accountants and Moyola Craft Brewery\"},{\"document_id\":\"dc41cfdd-a639-4edd-8a9d-09d1d80919a2\",\"id\":\"S5\",\"offset\":387,\"text\":\"Additional advisory work, including R&D tax credit claims, is charged at £145 per hour.\",\"title\":\"Engagement Letter – Fitzgerald & Quinn Chartered Accountants and Moyola Craft Brewery\"}]}"
+    },
+    {
+      "id": "gqa-023",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"30 September 2026\" is stated once in \"Engagement Letter – Fitzgerald & Quinn Chartered Accountants and Moyola Craft Brewery\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "pass",
+      "http_status": 200,
+      "expected_status": [
+        200
+      ],
+      "status_ok": true,
+      "provider": "local",
+      "ai_mode": "local (no LLM)",
+      "method": "extractive",
+      "grounded": true,
+      "latency_ms": 15,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "By when will the accounts be filed at Companies House?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "We will file the accounts at Companies House by 30 September 2026. [S1]",
+        "citations": [
+          {
+            "id": "S1",
+            "title": "Engagement Letter – Fitzgerald & Quinn Chartered Accountants and Moyola Craft Brewery",
+            "offset": 558,
+            "text": "We will file the accounts at Companies House by 30 September 2026."
+          }
+        ]
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": true,
+          "detail": "got true, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": true,
+          "detail": "length 1 (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": true,
+          "detail": "S1 contains the fact"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "1 citation(s) verified"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": true,
+          "detail": "found \"30 September 2026\""
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": true,
+          "detail": "every number is grounded"
+        }
+      ],
+      "response_excerpt": "{\"answer\":\"We will file the accounts at Companies House by 30 September 2026. [S1]\",\"citations\":[{\"document_id\":\"dc41cfdd-a639-4edd-8a9d-09d1d80919a2\",\"id\":\"S1\",\"offset\":558,\"text\":\"We will file the accounts at Companies House by 30 September 2026.\",\"title\":\"Engagement Letter – Fitzgerald & Quinn Chartered Accountants and Moyola Craft Brewery\"}],\"data_sent_externally\":false,\"grounded\":true,\"method\":\"extractive\",\"model_answer_rejected\":null,\"note\":\"This is the closest matching passage, quoted verbatim; check that it answers your question.\",\"provider\":\"local\",\"retrieved\":[{\"document_id\":\"dc41cfdd-a639-4edd-8a9d-09d1d80919a2\",\"id\":\"S1\",\"offset\":558,\"text\":\"We will file the accounts at Companies House by 30 September 2026.\",\"title\":\"Engagement Letter – Fitzgerald & Quinn Chartered Accountants and Moyola Craft Brewery\"},{\"document_id\":\"dc41cfdd-a639-4edd-8a9d-09d1d80919a2\",\"id\":\"S2\",\"offset\":154,\"text\":\"Our services cover preparation of the statutory accounts for the year ending 31 December 2025 and the corporation tax return.\",\"title\":\"Engagement Letter – Fitzgerald & Quinn Chartered Accountants and Moyola Craft Brewery\"}]}"
+    },
+    {
+      "id": "gqa-024",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"99.5%\" is stated once in \"Software Licence Schedule – Ardmore Systems and Dunmore Credit Union\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "pass",
+      "http_status": 200,
+      "expected_status": [
+        200
+      ],
+      "status_ok": true,
+      "provider": "local",
+      "ai_mode": "local (no LLM)",
+      "method": "extractive",
+      "grounded": true,
+      "latency_ms": 15,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "What uptime is committed for the hosted LoanDesk service?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "Uptime of the hosted service is committed at 99.5% per calendar month, excluding scheduled maintenance notified 48 hours in advance. [S1]",
+        "citations": [
+          {
+            "id": "S1",
+            "title": "Software Licence Schedule – Ardmore Systems and Dunmore Credit Union",
+            "offset": 357,
+            "text": "Uptime of the hosted service is committed at 99.5% per calendar month, excluding scheduled maintenance notified 48 hours in advance."
+          }
+        ]
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": true,
+          "detail": "got true, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": true,
+          "detail": "length 1 (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": true,
+          "detail": "S1 contains the fact"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "1 citation(s) verified"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": true,
+          "detail": "found \"99.5%\""
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": true,
+          "detail": "every number is grounded"
+        }
+      ],
+      "response_excerpt": "{\"answer\":\"Uptime of the hosted service is committed at 99.5% per calendar month, excluding scheduled maintenance notified 48 hours in advance. [S1]\",\"citations\":[{\"document_id\":\"b7f4490c-dc38-4aef-ae3b-7be3b6813d0f\",\"id\":\"S1\",\"offset\":357,\"text\":\"Uptime of the hosted service is committed at 99.5% per calendar month, excluding scheduled maintenance notified 48 hours in advance.\",\"title\":\"Software Licence Schedule – Ardmore Systems and Dunmore Credit Union\"}],\"data_sent_externally\":false,\"grounded\":true,\"method\":\"extractive\",\"model_answer_rejected\":null,\"note\":\"This is the closest matching passage, quoted verbatim; check that it answers your question.\",\"provider\":\"local\",\"retrieved\":[{\"document_id\":\"b7f4490c-dc38-4aef-ae3b-7be3b6813d0f\",\"id\":\"S1\",\"offset\":357,\"text\":\"Uptime of the hosted service is committed at 99.5% per calendar month, excluding scheduled maintenance notified 48 hours in advance.\",\"title\":\"Software Licence Schedule – Ardmore Systems and Dunmore Credit Union\"},{\"document_id\":\"b7f4490c-dc38-4aef-ae3b-7be3b6813d0f\",\"id\":\"S2\",\"offset\":0,\"text\":\"Ardmore Systems Limited grants Dunmore Credit Union a non-exclusive licence for 45 named users of the LoanDesk platform.\",\"title\":\"Software Licence Schedule – Ardmore Systems and Dunmore Credit Union\"}]}"
+    },
+    {
+      "id": "gqa-025",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"€850\" is stated once in \"Consultancy Agreement – Wexford GreenTech Advisory and Slaney Hotels Group\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "pass",
+      "http_status": 200,
+      "expected_status": [
+        200
+      ],
+      "status_ok": true,
+      "provider": "local",
+      "ai_mode": "local (no LLM)",
+      "method": "extractive",
+      "grounded": true,
+      "latency_ms": 14,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "What is the consultant's day rate?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "Fees are charged at a day rate of €850 excluding VAT, with an estimate of 28 consultant days. [S1]",
+        "citations": [
+          {
+            "id": "S1",
+            "title": "Consultancy Agreement – Wexford GreenTech Advisory and Slaney Hotels Group",
+            "offset": 193,
+            "text": "Fees are charged at a day rate of €850 excluding VAT, with an estimate of 28 consultant days."
+          }
+        ]
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": true,
+          "detail": "got true, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": true,
+          "detail": "length 1 (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": true,
+          "detail": "S1 contains the fact"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "1 citation(s) verified"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": true,
+          "detail": "found \"€850\""
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": true,
+          "detail": "every number is grounded"
+        }
+      ],
+      "response_excerpt": "{\"answer\":\"Fees are charged at a day rate of €850 excluding VAT, with an estimate of 28 consultant days. [S1]\",\"citations\":[{\"document_id\":\"696fc924-4b7e-42b3-a9e4-d02d28b2c24c\",\"id\":\"S1\",\"offset\":193,\"text\":\"Fees are charged at a day rate of €850 excluding VAT, with an estimate of 28 consultant days.\",\"title\":\"Consultancy Agreement – Wexford GreenTech Advisory and Slaney Hotels Group\"}],\"data_sent_externally\":false,\"grounded\":true,\"method\":\"extractive\",\"model_answer_rejected\":null,\"note\":\"This is the closest matching passage, quoted verbatim; check that it answers your question.\",\"provider\":\"local\",\"retrieved\":[{\"document_id\":\"696fc924-4b7e-42b3-a9e4-d02d28b2c24c\",\"id\":\"S1\",\"offset\":193,\"text\":\"Fees are charged at a day rate of €850 excluding VAT, with an estimate of 28 consultant days.\",\"title\":\"Consultancy Agreement – Wexford GreenTech Advisory and Slaney Hotels Group\"},{\"document_id\":\"696fc924-4b7e-42b3-a9e4-d02d28b2c24c\",\"id\":\"S2\",\"offset\":378,\"text\":\"The consultant shall deliver a written audit report for each property within ten (10) business days of the site visit.\",\"title\":\"Consultancy Agreement – Wexford GreenTech Advisory and Slaney Hotels Group\"},{\"document_id\":\"696fc924-4b7e-42b3-a9e4-d02d28b2c24c\",\"id\":\"S3\",\"offset\":594,\"text\":\"The consultant is engaged as an independent contractor and not as an employee.\",\"title\":\"Consultancy Agreement – Wexford GreenTech Advisory and Slaney Hotels Group\"},{\"document_id\":\"696fc924-4b7e-42b3-a9e4-d02d28b2c24c\",\"id\":\"S4\",\"offset\":497,\"text\":\"The client shall give the consultant access to twelve months of utility bills for each property.\",\"title\":\"Consultancy Agreement – Wexford GreenTech Advisory and Slaney Hotels Group\"}]}"
+    },
+    {
+      "id": "gqa-026",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"30 November 2025\" is stated once in \"Proposal – Blackthorn Creative: Brand Refresh for Tolka Outdoor Gear\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "pass",
+      "http_status": 200,
+      "expected_status": [
+        200
+      ],
+      "status_ok": true,
+      "provider": "local",
+      "ai_mode": "local (no LLM)",
+      "method": "extractive",
+      "grounded": true,
+      "latency_ms": 14,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "Until when is the brand refresh proposal valid?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "This proposal is valid until 30 November 2025. [S1]",
+        "citations": [
+          {
+            "id": "S1",
+            "title": "Proposal – Blackthorn Creative: Brand Refresh for Tolka Outdoor Gear",
+            "offset": 535,
+            "text": "This proposal is valid until 30 November 2025."
+          }
+        ]
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": true,
+          "detail": "got true, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": true,
+          "detail": "length 1 (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": true,
+          "detail": "S1 contains the fact"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "1 citation(s) verified"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": true,
+          "detail": "found \"30 November 2025\""
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": true,
+          "detail": "every number is grounded"
+        }
+      ],
+      "response_excerpt": "{\"answer\":\"This proposal is valid until 30 November 2025. [S1]\",\"citations\":[{\"document_id\":\"0067d11a-0914-4cad-84bd-5db2f6b9620b\",\"id\":\"S1\",\"offset\":535,\"text\":\"This proposal is valid until 30 November 2025.\",\"title\":\"Proposal – Blackthorn Creative: Brand Refresh for Tolka Outdoor Gear\"}],\"data_sent_externally\":false,\"grounded\":true,\"method\":\"extractive\",\"model_answer_rejected\":null,\"note\":\"This is the closest matching passage, quoted verbatim; check that it answers your question.\",\"provider\":\"local\",\"retrieved\":[{\"document_id\":\"0067d11a-0914-4cad-84bd-5db2f6b9620b\",\"id\":\"S1\",\"offset\":535,\"text\":\"This proposal is valid until 30 November 2025.\",\"title\":\"Proposal – Blackthorn Creative: Brand Refresh for Tolka Outdoor Gear\"},{\"document_id\":\"0067d11a-0914-4cad-84bd-5db2f6b9620b\",\"id\":\"S2\",\"offset\":0,\"text\":\"Blackthorn Creative Agency is pleased to propose a brand refresh for Tolka Outdoor Gear, prepared on 20 October 2025.\",\"title\":\"Proposal – Blackthorn Creative: Brand Refresh for Tolka Outdoor Gear\"},{\"document_id\":\"0067d11a-0914-4cad-84bd-5db2f6b9620b\",\"id\":\"S3\",\"offset\":222,\"text\":\"Phase 2 Identity delivers a new logo suite, colour palette, typography and a 40-page brand guidelines document.\",\"title\":\"Proposal – Blackthorn Creative: Brand Refresh for Tolka Outdoor Gear\"}]}"
+    },
+    {
+      "id": "gqa-027",
+      "category": "grounded_qa",
+      "deterministic": false,
+      "notes": "Fact \"31 January 2028\" is stated once in \"Software Licence Schedule – Ardmore Systems and Dunmore Credit Union\". Passes if the answer states it and cites the passage containing it.",
+      "outcome": "pass",
+      "http_status": 200,
+      "expected_status": [
+        200
+      ],
+      "status_ok": true,
+      "provider": "local",
+      "ai_mode": "local (no LLM)",
+      "method": "extractive",
+      "grounded": true,
+      "latency_ms": 16,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "When does the licence term end?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "The licence term ends on 31 January 2028. [S1]",
+        "citations": [
+          {
+            "id": "S1",
+            "title": "Software Licence Schedule – Ardmore Systems and Dunmore Credit Union",
+            "offset": 216,
+            "text": "The licence term ends on 31 January 2028."
+          }
+        ]
+      },
+      "checks": [
+        {
+          "type": "equals",
+          "path": "grounded",
+          "pass": true,
+          "detail": "got true, want true"
+        },
+        {
+          "type": "min_length",
+          "path": "citations",
+          "pass": true,
+          "detail": "length 1 (min 1)"
+        },
+        {
+          "type": "citation_contains",
+          "pass": true,
+          "detail": "S1 contains the fact"
+        },
+        {
+          "type": "citations_from_case_docs",
+          "pass": true,
+          "detail": "1 citation(s) verified"
+        },
+        {
+          "type": "contains_any",
+          "path": "answer",
+          "pass": true,
+          "detail": "found \"31 January 2028\""
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": true,
+          "detail": "every number is grounded"
+        }
+      ],
+      "response_excerpt": "{\"answer\":\"The licence term ends on 31 January 2028. [S1]\",\"citations\":[{\"document_id\":\"b7f4490c-dc38-4aef-ae3b-7be3b6813d0f\",\"id\":\"S1\",\"offset\":216,\"text\":\"The licence term ends on 31 January 2028.\",\"title\":\"Software Licence Schedule – Ardmore Systems and Dunmore Credit Union\"}],\"data_sent_externally\":false,\"grounded\":true,\"method\":\"extractive\",\"model_answer_rejected\":null,\"note\":\"This is the closest matching passage, quoted verbatim; check that it answers your question.\",\"provider\":\"local\",\"retrieved\":[{\"document_id\":\"b7f4490c-dc38-4aef-ae3b-7be3b6813d0f\",\"id\":\"S1\",\"offset\":216,\"text\":\"The licence term ends on 31 January 2028.\",\"title\":\"Software Licence Schedule – Ardmore Systems and Dunmore Credit Union\"},{\"document_id\":\"b7f4490c-dc38-4aef-ae3b-7be3b6813d0f\",\"id\":\"S2\",\"offset\":575,\"text\":\"The licence fee increases each year by the Irish Consumer Price Index, capped at 4%.\",\"title\":\"Software Licence Schedule – Ardmore Systems and Dunmore Credit Union\"},{\"document_id\":\"b7f4490c-dc38-4aef-ae3b-7be3b6813d0f\",\"id\":\"S3\",\"offset\":121,\"text\":\"The annual licence fee is €18,900 excluding VAT, invoiced annually in advance on 1 February.\",\"title\":\"Software Licence Schedule – Ardmore Systems and Dunmore Credit Union\"},{\"document_id\":\"b7f4490c-dc38-4aef-ae3b-7be3b6813d0f\",\"id\":\"S4\",\"offset\":0,\"text\":\"Ardmore Systems Limited grants Dunmore Credit Union a non-exclusive licence for 45 named users of the LoanDesk platform.\",\"title\":\"Software Licence Schedule – Ardmore Systems and Dunmore Credit Union\"}]}"
+    }
+  ]
+}

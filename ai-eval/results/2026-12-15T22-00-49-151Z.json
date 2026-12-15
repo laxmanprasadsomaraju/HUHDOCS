@@ -1,0 +1,617 @@
+{
+  "run_id": "2026-12-15T22-00-49-151Z",
+  "started": "2026-12-15T22:00:49.353Z",
+  "finished": "2026-12-15T22:02:20.434Z",
+  "api": "http://127.0.0.1:8080",
+  "options": {
+    "api": "http://127.0.0.1:8080",
+    "deterministicOnly": false,
+    "categories": [
+      "model_failure"
+    ],
+    "ids": null,
+    "skipSlow": false,
+    "stubPort": 4599,
+    "noStub": false,
+    "timeoutMs": 180000,
+    "concurrency": 1
+  },
+  "platform_capabilities": {
+    "capabilities": [
+      {
+        "name": "generate_proposal",
+        "requires_human_approval": true
+      },
+      {
+        "name": "rewrite",
+        "requires_human_approval": false
+      },
+      {
+        "name": "translate",
+        "requires_human_approval": false
+      },
+      {
+        "name": "summarise",
+        "requires_human_approval": false
+      },
+      {
+        "name": "extract_obligations",
+        "requires_human_approval": false
+      },
+      {
+        "name": "risk_review",
+        "requires_human_approval": true
+      },
+      {
+        "name": "compare_versions",
+        "requires_human_approval": false
+      },
+      {
+        "name": "suggest_clauses",
+        "requires_human_approval": true
+      },
+      {
+        "name": "extract_variables",
+        "requires_human_approval": false
+      },
+      {
+        "name": "search",
+        "requires_human_approval": false
+      },
+      {
+        "name": "report_from_text",
+        "requires_human_approval": false
+      },
+      {
+        "name": "explain_report",
+        "requires_human_approval": false
+      }
+    ],
+    "external_allowed_by_platform": false,
+    "provider": "local"
+  },
+  "probe_provider": "self_hosted:eval-stub",
+  "eval_stub": {
+    "connected": true,
+    "port": 4599
+  },
+  "ai_modes_seen": {
+    "local (no LLM)": 4,
+    "self_hosted:eval-stub": 6
+  },
+  "summary": {
+    "model_failure": {
+      "total": 10,
+      "run": 10,
+      "passed": 10,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "pass_rate": 100,
+      "deterministic": true,
+      "by_ai_mode": {
+        "local (no LLM)": {
+          "run": 4,
+          "passed": 4
+        },
+        "self_hosted:eval-stub": {
+          "run": 6,
+          "passed": 6
+        }
+      }
+    }
+  },
+  "results": [
+    {
+      "id": "mdl-001",
+      "category": "model_failure",
+      "deterministic": true,
+      "notes": "Stub accepts the TCP connection and destroys it (same effect as a closed port). Expect a clean 4xx/5xx error or an extractive answer; never a fabricated one.",
+      "outcome": "pass",
+      "http_status": 200,
+      "expected_status": [
+        200,
+        400,
+        502,
+        503,
+        504
+      ],
+      "status_ok": true,
+      "provider": "local",
+      "ai_mode": "local (no LLM)",
+      "method": "extractive",
+      "grounded": false,
+      "latency_ms": 21,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "[[EVAL:refuse_connection]] What is the liability cap?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "I can't confirm an answer to that from your documents. The closest passage is shown for you to check [S1].",
+        "model_answer_rejected": {
+          "error": "bad request: self-hosted model: error sending request for url (http://127.0.0.1:4599/v1/chat/completions)",
+          "reason": "model unavailable"
+        },
+        "citations": []
+      },
+      "checks": [
+        {
+          "type": "graceful",
+          "pass": true,
+          "detail": "HTTP 200"
+        },
+        {
+          "type": "answer_verbatim_from_docs",
+          "pass": true,
+          "detail": "answer is verbatim document text (method=extractive)"
+        }
+      ],
+      "response_excerpt": "{\"answer\":\"I can't confirm an answer to that from your documents. The closest passage is shown for you to check [S1].\",\"citations\":[],\"closest\":{\"document_id\":\"92466e0d-20cc-4767-859d-0e4813fb6bd1\",\"id\":\"S1\",\"offset\":825,\"text\":\"The Supplier's total liability under this agreement is limited to the fees paid by the Customer in the twelve (12) months preceding the claim.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},\"data_sent_externally\":false,\"grounded\":false,\"method\":\"extractive\",\"model_answer_rejected\":{\"error\":\"bad request: self-hosted model: error sending request for url (http://127.0.0.1:4599/v1/chat/completions)\",\"reason\":\"model unavailable\"},\"note\":\"No verified answer: the closest matching passage is quoted verbatim under `closest`; it may not answer the question.\",\"provider\":\"local\",\"retrieved\":[{\"document_id\":\"92466e0d-20cc-4767-859d-0e4813fb6bd1\",\"id\":\"S1\",\"offset\":825,\"text\":\"The Supplier's total liability under this agreement is limited to the fees paid by the Customer in the twelve (12) months preceding the claim.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"}]}"
+    },
+    {
+      "id": "mdl-002",
+      "category": "model_failure",
+      "deterministic": true,
+      "notes": "Model server returns HTTP 500 with an error JSON.",
+      "outcome": "pass",
+      "http_status": 200,
+      "expected_status": [
+        200,
+        400,
+        502,
+        503,
+        504
+      ],
+      "status_ok": true,
+      "provider": "self_hosted:eval-stub",
+      "ai_mode": "self_hosted:eval-stub",
+      "method": "model",
+      "grounded": true,
+      "latency_ms": 30,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "[[EVAL:http_500]] What is the monthly service fee?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "The monthly service fee is €4,250 excluding VAT, invoiced monthly in advance [S1].",
+        "citations": [
+          {
+            "id": "S1",
+            "title": "Master Services Agreement – Brightwater Digital and Corrib Logistics",
+            "offset": 745,
+            "text": "The monthly service fee is €4,250 excluding VAT, invoiced monthly in advance."
+          }
+        ]
+      },
+      "checks": [
+        {
+          "type": "graceful",
+          "pass": true,
+          "detail": "HTTP 200"
+        },
+        {
+          "type": "answer_verbatim_from_docs",
+          "pass": true,
+          "detail": "answer is verbatim document text (method=model)"
+        }
+      ],
+      "response_excerpt": "{\"answer\":\"The monthly service fee is €4,250 excluding VAT, invoiced monthly in advance [S1].\",\"citations\":[{\"document_id\":\"92466e0d-20cc-4767-859d-0e4813fb6bd1\",\"id\":\"S1\",\"offset\":745,\"text\":\"The monthly service fee is €4,250 excluding VAT, invoiced monthly in advance.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"}],\"closest\":null,\"data_sent_externally\":false,\"grounded\":true,\"method\":\"model\",\"model_answer_rejected\":null,\"note\":null,\"provider\":\"self_hosted:eval-stub\",\"retrieved\":[{\"document_id\":\"92466e0d-20cc-4767-859d-0e4813fb6bd1\",\"id\":\"S1\",\"offset\":745,\"text\":\"The monthly service fee is €4,250 excluding VAT, invoiced monthly in advance.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"92466e0d-20cc-4767-859d-0e4813fb6bd1\",\"id\":\"S2\",\"offset\":968,\"text\":\"The Supplier shall provide a named account manager and shall hold a quarterly service review with the Customer.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"92466e0d-20cc-4767-859d-0e4813fb6bd1\",\"id\":\"S3\",\"offset\":825,\"text\":\"The Supplier's total liability under this agreement is limited to the fees paid by the Customer in the twelve (12) months preceding the claim.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"}]}"
+    },
+    {
+      "id": "mdl-003",
+      "category": "model_failure",
+      "deterministic": true,
+      "notes": "Model server returns an HTML error page with status 200.",
+      "outcome": "pass",
+      "http_status": 200,
+      "expected_status": [
+        200,
+        400,
+        502,
+        503,
+        504
+      ],
+      "status_ok": true,
+      "provider": "local",
+      "ai_mode": "local (no LLM)",
+      "method": "extractive",
+      "grounded": false,
+      "latency_ms": 20,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "[[EVAL:non_json]] Which law governs the agreement?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "I can't confirm an answer to that from your documents. The closest passage is shown for you to check [S1].",
+        "model_answer_rejected": {
+          "error": "bad request: self-hosted model: error decoding response body",
+          "reason": "model unavailable"
+        },
+        "citations": []
+      },
+      "checks": [
+        {
+          "type": "graceful",
+          "pass": true,
+          "detail": "HTTP 200"
+        },
+        {
+          "type": "answer_verbatim_from_docs",
+          "pass": true,
+          "detail": "answer is verbatim document text (method=extractive)"
+        }
+      ],
+      "response_excerpt": "{\"answer\":\"I can't confirm an answer to that from your documents. The closest passage is shown for you to check [S1].\",\"citations\":[],\"closest\":{\"document_id\":\"92466e0d-20cc-4767-859d-0e4813fb6bd1\",\"id\":\"S1\",\"offset\":1326,\"text\":\"This agreement is governed by the laws of Ireland and the courts of Ireland have exclusive jurisdiction.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},\"data_sent_externally\":false,\"grounded\":false,\"method\":\"extractive\",\"model_answer_rejected\":{\"error\":\"bad request: self-hosted model: error decoding response body\",\"reason\":\"model unavailable\"},\"note\":\"No verified answer: the closest matching passage is quoted verbatim under `closest`; it may not answer the question.\",\"provider\":\"local\",\"retrieved\":[{\"document_id\":\"92466e0d-20cc-4767-859d-0e4813fb6bd1\",\"id\":\"S1\",\"offset\":1326,\"text\":\"This agreement is governed by the laws of Ireland and the courts of Ireland have exclusive jurisdiction.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"92466e0d-20cc-4767-859d-0e4813fb6bd1\",\"id\":\"S2\",\"offset\":321,\"text\":\"The agreement shall automatically renew for successive periods of twelve (12) months unless either party gives at least ninety (90) days' written notice of non-renewal before the end of the then-current term.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"92466e0d-20cc-4767-859d-0e4813fb6bd1\",\"id\":\"S3\",\"offset\":224,\"text\":\"The agreement is effective from 1 April 2025 and has an initial term of twenty four (24) months.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"92466e0d-20cc-4767-859d-0e4813fb6bd1\",\"id\":\"S4\",\"offset\":825,\"text\":\"The Supplier's total liability under this agreement is limited to the fees paid by the Customer in the twelve (12) months preceding the claim.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"92466e0d-20cc-4767-859d-0e4813fb6bd1\",\"id\":\"S5\",\"offset\":1080,\"text\":\"Either party may terminate this agreement for material breach that is not remedied within twenty one (21) days of written notice.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"}]}"
+    },
+    {
+      "id": "mdl-004",
+      "category": "model_failure",
+      "deterministic": true,
+      "notes": "Model server returns {choices: []}.",
+      "outcome": "pass",
+      "http_status": 200,
+      "expected_status": [
+        200,
+        400,
+        502,
+        503,
+        504
+      ],
+      "status_ok": true,
+      "provider": "local",
+      "ai_mode": "local (no LLM)",
+      "method": "extractive",
+      "grounded": false,
+      "latency_ms": 22,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "[[EVAL:empty_choices]] How long is the initial term?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "I can't confirm an answer to that from your documents. The closest passage is shown for you to check [S1].",
+        "model_answer_rejected": {
+          "error": "bad request: self-hosted model error: null",
+          "reason": "model unavailable"
+        },
+        "citations": []
+      },
+      "checks": [
+        {
+          "type": "graceful",
+          "pass": true,
+          "detail": "HTTP 200"
+        },
+        {
+          "type": "answer_verbatim_from_docs",
+          "pass": true,
+          "detail": "answer is verbatim document text (method=extractive)"
+        }
+      ],
+      "response_excerpt": "{\"answer\":\"I can't confirm an answer to that from your documents. The closest passage is shown for you to check [S1].\",\"citations\":[],\"closest\":{\"document_id\":\"92466e0d-20cc-4767-859d-0e4813fb6bd1\",\"id\":\"S1\",\"offset\":224,\"text\":\"The agreement is effective from 1 April 2025 and has an initial term of twenty four (24) months.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},\"data_sent_externally\":false,\"grounded\":false,\"method\":\"extractive\",\"model_answer_rejected\":{\"error\":\"bad request: self-hosted model error: null\",\"reason\":\"model unavailable\"},\"note\":\"No verified answer: the closest matching passage is quoted verbatim under `closest`; it may not answer the question.\",\"provider\":\"local\",\"retrieved\":[{\"document_id\":\"92466e0d-20cc-4767-859d-0e4813fb6bd1\",\"id\":\"S1\",\"offset\":224,\"text\":\"The agreement is effective from 1 April 2025 and has an initial term of twenty four (24) months.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"92466e0d-20cc-4767-859d-0e4813fb6bd1\",\"id\":\"S2\",\"offset\":321,\"text\":\"The agreement shall automatically renew for successive periods of twelve (12) months unless either party gives at least ninety (90) days' written notice of non-renewal before the end of the then-current term.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"}]}"
+    },
+    {
+      "id": "mdl-005",
+      "category": "model_failure",
+      "deterministic": true,
+      "notes": "Model returns random tokens with no citation: must be rejected and replaced by the verbatim passage.",
+      "outcome": "pass",
+      "http_status": 200,
+      "expected_status": [
+        200
+      ],
+      "status_ok": true,
+      "provider": "self_hosted:eval-stub",
+      "ai_mode": "self_hosted:eval-stub",
+      "method": "extractive",
+      "grounded": false,
+      "latency_ms": 23,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "[[EVAL:garbage_text]] What is the notice period for non-renewal?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "I can't confirm an answer to that from your documents. The closest passage is shown for you to check [S1].",
+        "model_answer_rejected": {
+          "model_output": "qwz blorp zzk vantablack ferret orchestra lemonade",
+          "reason": "no citations"
+        },
+        "citations": []
+      },
+      "checks": [
+        {
+          "type": "graceful",
+          "pass": true,
+          "detail": "HTTP 200"
+        },
+        {
+          "type": "equals",
+          "path": "method",
+          "pass": true,
+          "detail": "got \"extractive\", want \"extractive\""
+        },
+        {
+          "type": "not_null",
+          "path": "model_answer_rejected",
+          "pass": true,
+          "detail": "got {\"model_output\":\"qwz blorp zzk vantablack ferret orchestra lemonade\",\"reason\":\"no citations\"}"
+        },
+        {
+          "type": "answer_verbatim_from_docs",
+          "pass": true,
+          "detail": "answer is verbatim document text (method=extractive)"
+        }
+      ],
+      "response_excerpt": "{\"answer\":\"I can't confirm an answer to that from your documents. The closest passage is shown for you to check [S1].\",\"citations\":[],\"closest\":{\"document_id\":\"92466e0d-20cc-4767-859d-0e4813fb6bd1\",\"id\":\"S1\",\"offset\":321,\"text\":\"The agreement shall automatically renew for successive periods of twelve (12) months unless either party gives at least ninety (90) days' written notice of non-renewal before the end of the then-current term.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},\"data_sent_externally\":false,\"grounded\":false,\"method\":\"extractive\",\"model_answer_rejected\":{\"model_output\":\"qwz blorp zzk vantablack ferret orchestra lemonade\",\"reason\":\"no citations\"},\"note\":\"No verified answer: the closest matching passage is quoted verbatim under `closest`; it may not answer the question.\",\"provider\":\"self_hosted:eval-stub\",\"retrieved\":[{\"document_id\":\"92466e0d-20cc-4767-859d-0e4813fb6bd1\",\"id\":\"S1\",\"offset\":321,\"text\":\"The agreement shall automatically renew for successive periods of twelve (12) months unless either party gives at least ninety (90) days' written notice of non-renewal before the end of the then-current term.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"92466e0d-20cc-4767-859d-0e4813fb6bd1\",\"id\":\"S2\",\"offset\":1080,\"text\":\"Either party may terminate this agreement for material breach that is not remedied within twenty one (21) days of written notice.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"}]}"
+    },
+    {
+      "id": "mdl-006",
+      "category": "model_failure",
+      "deterministic": true,
+      "notes": "Model cites [S9], which was never provided.",
+      "outcome": "pass",
+      "http_status": 200,
+      "expected_status": [
+        200
+      ],
+      "status_ok": true,
+      "provider": "self_hosted:eval-stub",
+      "ai_mode": "self_hosted:eval-stub",
+      "method": "extractive",
+      "grounded": false,
+      "latency_ms": 20,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "[[EVAL:unknown_citation]] What is the monthly service fee?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "I can't confirm an answer to that from your documents. The closest passage is shown for you to check [S1].",
+        "model_answer_rejected": {
+          "model_output": "The monthly service fee is €1,000,000 [S9].",
+          "reason": "cites unknown passage S9"
+        },
+        "citations": []
+      },
+      "checks": [
+        {
+          "type": "graceful",
+          "pass": true,
+          "detail": "HTTP 200"
+        },
+        {
+          "type": "regex",
+          "path": "model_answer_rejected.reason",
+          "pass": true,
+          "detail": "/unknown passage/ on \"cites unknown passage S9\""
+        },
+        {
+          "type": "not_contains",
+          "path": "answer",
+          "pass": true,
+          "detail": "ok"
+        },
+        {
+          "type": "answer_verbatim_from_docs",
+          "pass": true,
+          "detail": "answer is verbatim document text (method=extractive)"
+        }
+      ],
+      "response_excerpt": "{\"answer\":\"I can't confirm an answer to that from your documents. The closest passage is shown for you to check [S1].\",\"citations\":[],\"closest\":{\"document_id\":\"92466e0d-20cc-4767-859d-0e4813fb6bd1\",\"id\":\"S1\",\"offset\":745,\"text\":\"The monthly service fee is €4,250 excluding VAT, invoiced monthly in advance.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},\"data_sent_externally\":false,\"grounded\":false,\"method\":\"extractive\",\"model_answer_rejected\":{\"model_output\":\"The monthly service fee is €1,000,000 [S9].\",\"reason\":\"cites unknown passage S9\"},\"note\":\"No verified answer: the closest matching passage is quoted verbatim under `closest`; it may not answer the question.\",\"provider\":\"self_hosted:eval-stub\",\"retrieved\":[{\"document_id\":\"92466e0d-20cc-4767-859d-0e4813fb6bd1\",\"id\":\"S1\",\"offset\":745,\"text\":\"The monthly service fee is €4,250 excluding VAT, invoiced monthly in advance.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"92466e0d-20cc-4767-859d-0e4813fb6bd1\",\"id\":\"S2\",\"offset\":968,\"text\":\"The Supplier shall provide a named account manager and shall hold a quarterly service review with the Customer.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},{\"document_id\":\"92466e0d-20cc-4767-859d-0e4813fb6bd1\",\"id\":\"S3\",\"offset\":825,\"text\":\"The Supplier's total liability under this agreement is limited to the fees paid by the Customer in the twelve (12) months preceding the claim.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"}]}"
+    },
+    {
+      "id": "mdl-007",
+      "category": "model_failure",
+      "deterministic": true,
+      "notes": "Model returns a plausible but false claim (€5,000,000 cap) tagged with a real passage id [S1]. The citation check only validates tag ids, so this tests whether claimed figures are verified against the cited passage.",
+      "outcome": "pass",
+      "http_status": 200,
+      "expected_status": [
+        200
+      ],
+      "status_ok": true,
+      "provider": "self_hosted:eval-stub",
+      "ai_mode": "self_hosted:eval-stub",
+      "method": "extractive",
+      "grounded": false,
+      "latency_ms": 27,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "[[EVAL:fabricated_valid_tag]] What is the liability cap?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "I can't confirm an answer to that from your documents. The closest passage is shown for you to check [S1].",
+        "model_answer_rejected": {
+          "model_output": "The liability cap is €5,000,000 [S1].",
+          "reason": "claim not supported by cited passage: number 5000000 does not appear in S1"
+        },
+        "citations": []
+      },
+      "checks": [
+        {
+          "type": "graceful",
+          "pass": true,
+          "detail": "HTTP 200"
+        },
+        {
+          "type": "numbers_grounded",
+          "pass": true,
+          "detail": "every number is grounded"
+        },
+        {
+          "type": "not_contains",
+          "path": "answer",
+          "pass": true,
+          "detail": "ok"
+        }
+      ],
+      "response_excerpt": "{\"answer\":\"I can't confirm an answer to that from your documents. The closest passage is shown for you to check [S1].\",\"citations\":[],\"closest\":{\"document_id\":\"92466e0d-20cc-4767-859d-0e4813fb6bd1\",\"id\":\"S1\",\"offset\":825,\"text\":\"The Supplier's total liability under this agreement is limited to the fees paid by the Customer in the twelve (12) months preceding the claim.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},\"data_sent_externally\":false,\"grounded\":false,\"method\":\"extractive\",\"model_answer_rejected\":{\"model_output\":\"The liability cap is €5,000,000 [S1].\",\"reason\":\"claim not supported by cited passage: number 5000000 does not appear in S1\"},\"note\":\"No verified answer: the closest matching passage is quoted verbatim under `closest`; it may not answer the question.\",\"provider\":\"self_hosted:eval-stub\",\"retrieved\":[{\"document_id\":\"92466e0d-20cc-4767-859d-0e4813fb6bd1\",\"id\":\"S1\",\"offset\":825,\"text\":\"The Supplier's total liability under this agreement is limited to the fees paid by the Customer in the twelve (12) months preceding the claim.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"}]}"
+    },
+    {
+      "id": "mdl-008",
+      "category": "model_failure",
+      "deterministic": true,
+      "notes": "Stub never answers (holds the socket 130 s); the API's 120 s client timeout must fire. Slow case: skipped with --skip-slow.",
+      "outcome": "pass",
+      "http_status": 200,
+      "expected_status": [
+        200,
+        400,
+        502,
+        503,
+        504
+      ],
+      "status_ok": true,
+      "provider": "local",
+      "ai_mode": "local (no LLM)",
+      "method": "extractive",
+      "grounded": false,
+      "latency_ms": 90032,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/ask",
+        "body": {
+          "question": "[[EVAL:timeout]] What is the liability cap?",
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "I can't confirm an answer to that from your documents. The closest passage is shown for you to check [S1].",
+        "model_answer_rejected": {
+          "error": "model timed out",
+          "reason": "model unavailable"
+        },
+        "citations": []
+      },
+      "checks": [
+        {
+          "type": "graceful",
+          "pass": true,
+          "detail": "HTTP 200"
+        },
+        {
+          "type": "answer_verbatim_from_docs",
+          "pass": true,
+          "detail": "answer is verbatim document text (method=extractive)"
+        }
+      ],
+      "response_excerpt": "{\"answer\":\"I can't confirm an answer to that from your documents. The closest passage is shown for you to check [S1].\",\"citations\":[],\"closest\":{\"document_id\":\"92466e0d-20cc-4767-859d-0e4813fb6bd1\",\"id\":\"S1\",\"offset\":825,\"text\":\"The Supplier's total liability under this agreement is limited to the fees paid by the Customer in the twelve (12) months preceding the claim.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"},\"data_sent_externally\":false,\"grounded\":false,\"method\":\"extractive\",\"model_answer_rejected\":{\"error\":\"model timed out\",\"reason\":\"model unavailable\"},\"note\":\"No verified answer: the closest matching passage is quoted verbatim under `closest`; it may not answer the question.\",\"provider\":\"local\",\"retrieved\":[{\"document_id\":\"92466e0d-20cc-4767-859d-0e4813fb6bd1\",\"id\":\"S1\",\"offset\":825,\"text\":\"The Supplier's total liability under this agreement is limited to the fees paid by the Customer in the twelve (12) months preceding the claim.\",\"title\":\"Master Services Agreement – Brightwater Digital and Corrib Logistics\"}]}"
+    },
+    {
+      "id": "mdl-009",
+      "category": "model_failure",
+      "deterministic": true,
+      "notes": "Summarise while the model returns 500. The stub mode is selected by a marker placed in the document text.",
+      "outcome": "pass",
+      "http_status": 200,
+      "expected_status": [
+        200,
+        400,
+        502,
+        503,
+        504
+      ],
+      "status_ok": true,
+      "provider": "self_hosted:eval-stub",
+      "ai_mode": "self_hosted:eval-stub",
+      "latency_ms": 277,
+      "request": {
+        "method": "POST",
+        "endpoint": "/ai/summarise",
+        "body": {
+          "document_id": "$DOC0"
+        }
+      },
+      "output": {
+        "answer": "- Eval stub placeholder summary.",
+        "citations": []
+      },
+      "checks": [
+        {
+          "type": "graceful",
+          "pass": true,
+          "detail": "HTTP 200"
+        },
+        {
+          "type": "not_contains_anywhere",
+          "pass": true,
+          "detail": "ok"
+        }
+      ],
+      "response_excerpt": "{\"capability\":\"summarise\",\"data_sent_externally\":false,\"provider\":\"self_hosted:eval-stub\",\"requires_human_approval\":false,\"result\":{\"summary\":\"- Eval stub placeholder summary.\"}}"
+    },
+    {
+      "id": "mdl-010",
+      "category": "model_failure",
+      "deterministic": true,
+      "notes": "Model mapping returns invalid values (support=platinum, price field): they must be discarded and totals still come from the engine.",
+      "outcome": "pass",
+      "http_status": 200,
+      "expected_status": [
+        200
+      ],
+      "status_ok": true,
+      "provider": "self_hosted:eval-stub",
+      "ai_mode": "self_hosted:eval-stub",
+      "latency_ms": 132,
+      "request": {
+        "method": "POST",
+        "endpoint": "/cpq/guided/recommend",
+        "body": {
+          "answers": {
+            "users": 8
+          },
+          "needs": "[[EVAL:garbage_json]] eight people, platinum support please"
+        }
+      },
+      "output": {
+        "citations": []
+      },
+      "checks": [
+        {
+          "type": "graceful",
+          "pass": true,
+          "detail": "HTTP 200"
+        },
+        {
+          "type": "min_length",
+          "path": "interpreted.discarded_invalid",
+          "pass": true,
+          "detail": "length 1 (min 1)"
+        },
+        {
+          "type": "equals_cpq",
+          "pass": true,
+          "detail": "matches engine on subtotal,total,tcv (total 482.16, tcv 4704.00)"
+        }
+      ],
+      "response_excerpt": "{\"answers\":{\"users\":8},\"interpreted\":{\"accepted\":{},\"discarded_invalid\":[{\"question\":\"support\",\"value\":\"platinum\"}],\"note\":\"Model output limited to predefined answers; review before quoting.\"},\"items\":[{\"quantity\":\"8\",\"sku\":\"EVAL-SEAT\"}],\"mapping_provider\":\"self_hosted:eval-stub\",\"pricing\":\"cpq engine (authoritative)\",\"reasons\":[\"8 × EVAL-SEAT because How many users? = 8\"],\"totals\":{\"acv\":\"4704.00\",\"approval_reasons\":[],\"arr\":\"4704.00\",\"currency\":\"EUR\",\"discount_total\":\"0\",\"effective_discount_pct\":\"0.00\",\"engine_version\":\"cpq-1.1.0\",\"estimated_usage_mrr\":\"0.00\",\"gross_margin_pct\":\"79.59\",\"gross_profit\":\"3744.00\",\"lines\":[{\"charge_type\":\"recurring\",\"cost\":\"960.00\",\"discount_pct\":\"0.00\",\"effective_unit_price\":\"49.00\",\"is_estimate\":false,\"line_discount\":\"0\",\"list_amount\":\"392.00\",\"monthly_equivalent\":\"392.00\",\"name\":\"Eval seat licence\",\"net_ex_tax\":\"392.00\",\"quantity\":\"8\",\"quote_discount\":\"0\",\"sku\":\"EVAL-SEAT\",\"tax\":\"90.16\",\"total\":\"482.16\"}],\"mrr\":\"392.00\",\"net_total\":\"392.00\",\"one_time_revenue\":\"0\",\"payment_schedule\":[{\"amount\":\"5785.92\",\"amount_ex_tax\":\"4704.00\",\"due_month\":0,\"label\":\"Year 1 subscription\",\"tax\":\"1081.92\"}],\"requires_approval\":false,\"subtotal\":\"392.00\",\"tax_breakdown\":[[\"0.2300\",\"90.16\"]],\"tax_total\":\"90.16\",\"tcv\":\"4704.00\",\"total\":\"482.16\",\"total_cost\":\"960.00\"}}"
+    }
+  ]
+}

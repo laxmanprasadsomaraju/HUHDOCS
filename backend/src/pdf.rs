@@ -163,7 +163,13 @@ pub async fn gotenberg_pdf(base: &str, html: &str) -> anyhow::Result<Vec<u8>> {
     Ok(res.bytes().await?.to_vec())
 }
 
-pub fn page_count(pdf: &[u8]) -> usize { pdf.windows(12).filter(|w| w == b"/Type /Page ").count() }
+/// Number of pages. Parses the page tree (lopdf); falls back to scanning for page objects in any
+/// whitespace form ("/Type /Page", "/Type/Page\n", …) — Chromium 156 changed the serialisation.
+pub fn page_count(pdf: &[u8]) -> usize {
+    if let Ok(d) = lopdf::Document::load_mem(pdf) { let n = d.get_pages().len(); if n > 0 { return n; } }
+    let re = regex::bytes::Regex::new(r"/Type\s*/Page(?:[^s]|$)").unwrap();
+    re.find_iter(pdf).count()
+}
 
 #[cfg(test)]
 mod tests {
