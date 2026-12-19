@@ -5,7 +5,7 @@
 // and the server flattens values into the original PDF at exactly those positions.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { PenLine, Type, CalendarDays, CheckSquare, CircleDot, ChevronDownSquare, User, AtSign, Signature, Copy, Trash2, AlignLeft, AlignCenter, AlignRight, AlignStartVertical, AlignCenterVertical, AlignEndVertical, ZoomIn, ZoomOut, ChevronLeft, ChevronRight, Save, Maximize2 } from "lucide-react";
+import { Hash, Phone, ListChecks, Image as ImageIcon, Stamp, Paperclip, PenLine, Type, CalendarDays, CheckSquare, CircleDot, ChevronDownSquare, User, AtSign, Signature, Copy, Trash2, AlignLeft, AlignCenter, AlignRight, AlignStartVertical, AlignCenterVertical, AlignEndVertical, ZoomIn, ZoomOut, ChevronLeft, ChevronRight, Save, Maximize2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { loadPdf, renderPage, displaySize, PdfField, FieldKind, FIELD_SIZE, FIELD_LABEL, RECIPIENT_COLORS, clamp01, uid } from "@/lib/pdf";
 import { useToast } from "@/components/ui";
@@ -14,6 +14,7 @@ type Recipient = { id: string; name: string; email: string; role: string };
 const PALETTE: { kind: FieldKind; icon: any }[] = [
   { kind: "signature", icon: Signature }, { kind: "initials", icon: PenLine }, { kind: "date", icon: CalendarDays }, { kind: "name", icon: User },
   { kind: "email", icon: AtSign }, { kind: "text", icon: Type }, { kind: "checkbox", icon: CheckSquare }, { kind: "radio", icon: CircleDot }, { kind: "dropdown", icon: ChevronDownSquare },
+  { kind: "number", icon: Hash }, { kind: "phone", icon: Phone }, { kind: "multiple", icon: ListChecks }, { kind: "image", icon: ImageIcon }, { kind: "stamp", icon: Stamp }, { kind: "file", icon: Paperclip },
 ];
 
 export function PdfFieldEditor({ docId, editable, recipients }: { docId: string; editable: boolean; recipients: Recipient[] }) {
@@ -48,7 +49,7 @@ export function PdfFieldEditor({ docId, editable, recipients }: { docId: string;
       for (let i = 0; i < 60 && hits(y); i++) y = y + h + 0.008 > 1 - h ? 0.05 : y + Math.max(h, 0.02) + 0.008;
     }
     const group = kind === "radio" ? (fields.filter(f => f.kind === "radio" && f.recipient_id === assignee).at(-1)?.group_name || "Choice 1") : null;
-    const nf: PdfField = { id: uid(), recipient_id: assignee, kind, label: FIELD_LABEL[kind], required: !["checkbox"].includes(kind), options: kind === "dropdown" ? ["Option A", "Option B"] : [],
+    const nf: PdfField = { id: uid(), recipient_id: assignee, kind, label: FIELD_LABEL[kind], required: !["checkbox"].includes(kind), options: kind === "dropdown" || kind === "multiple" ? ["Option A", "Option B"] : [],
       group_name: group, option_value: kind === "radio" ? `Option ${fields.filter(f => f.group_name === group).length + 1}` : null, font_size: 11, page, x: Math.min(x, 1 - w), y: Math.min(y, 1 - h), w, h };
     setFields(fs => fs.some(f => f.id === nf.id) ? fs : [...fs, nf]); setSel([nf.id]); setDirty(true);
   };
@@ -189,7 +190,7 @@ function FieldProps({ f, signers, editable, onChange }: { f: PdfField; signers: 
     <label className="check small"><input type="checkbox" disabled={!editable} checked={f.required} onChange={e => onChange({ required: e.target.checked })} /> Required</label>
     {f.kind === "radio" && <><label className="lbl">Group<input className="input" disabled={!editable} value={f.group_name || ""} onChange={e => onChange({ group_name: e.target.value })} /></label>
       <label className="lbl">Value<input className="input" disabled={!editable} value={f.option_value || ""} onChange={e => onChange({ option_value: e.target.value })} /></label></>}
-    {f.kind === "dropdown" && <label className="lbl">Options (one per line)<textarea className="textarea" rows={4} disabled={!editable} value={f.options.join("\n")} onChange={e => onChange({ options: e.target.value.split("\n").map(s => s.trim()).filter(Boolean) })} /></label>}
+    {(f.kind === "dropdown" || f.kind === "multiple") && <label className="lbl">Options (one per line)<textarea className="textarea" rows={4} disabled={!editable} value={f.options.join("\n")} onChange={e => onChange({ options: e.target.value.split("\n").map(s => s.trim()).filter(Boolean) })} /></label>}
     {f.kind === "text" && <label className="lbl">Max length<input className="input" type="number" min={1} max={2000} disabled={!editable} value={f.max_length ?? ""} onChange={e => onChange({ max_length: e.target.value ? +e.target.value : null })} /></label>}
     {["text", "date", "name", "email", "dropdown"].includes(f.kind) && <label className="lbl">Font size<input className="input" type="number" min={6} max={24} disabled={!editable} value={f.font_size} onChange={e => onChange({ font_size: +e.target.value || 11 })} /></label>}
     <div className="tiny faint mono mt-8" data-testid="field-geom">p{f.page} x {f.x.toFixed(4)} y {f.y.toFixed(4)} w {f.w.toFixed(4)} h {f.h.toFixed(4)}</div>

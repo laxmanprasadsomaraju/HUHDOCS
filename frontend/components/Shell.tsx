@@ -3,13 +3,13 @@ import React, { createContext, useContext, useEffect, useMemo, useState } from "
 import { BillingBanner } from "@/components/Billing";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Home, FileText, LayoutTemplate, Library, Users, Building2, Package, Receipt, ScrollText, DoorOpen, ClipboardList, Workflow, BarChart3, Plug, Code2, Settings, ShieldCheck, Search, Bell, Moon, Sun, ChevronsUpDown, LogOut, Plus, Check , Sparkles , Menu as MenuIcon } from "lucide-react";
+import { FileSignature, Home, FileText, LayoutTemplate, Library, Users, Building2, Package, Receipt, ScrollText, DoorOpen, ClipboardList, Workflow, BarChart3, Plug, Code2, Settings, ShieldCheck, Search, Bell, Moon, Sun, ChevronsUpDown, LogOut, Plus, Check , Sparkles , Menu as MenuIcon } from "lucide-react";
 import { api, ago } from "@/lib/api";
 import { useApi } from "./ui";
 
 export const NAV = [
   { section: "Workspace", items: [
-    { href: "/", label: "Home", icon: Home, key: "g h" }, { href: "/documents", label: "Documents", icon: FileText, key: "g d" }, { href: "/templates", label: "Templates", icon: LayoutTemplate, key: "g t" }, { href: "/library", label: "Content Library", icon: Library } ] },
+    { href: "/", label: "Home", icon: Home, key: "g h" }, { href: "/documents", label: "Documents", icon: FileText, key: "g d" }, { href: "/quick-sign", label: "Quick Sign", icon: FileSignature, key: "g s" }, { href: "/templates", label: "Templates", icon: LayoutTemplate, key: "g t" }, { href: "/library", label: "Content Library", icon: Library } ] },
   { section: "Customers", items: [ { href: "/contacts", label: "Contacts", icon: Users, key: "g c" }, { href: "/companies", label: "Companies", icon: Building2 } ] },
   { section: "Revenue", items: [ { href: "/products", label: "Product Catalogue", icon: Package }, { href: "/quotes", label: "Quotes", icon: Receipt, key: "g q" }, { href: "/contracts", label: "Contracts", icon: ScrollText }, { href: "/deal-rooms", label: "Deal Rooms", icon: DoorOpen } ] },
   { section: "Automate", items: [ { href: "/forms", label: "Forms", icon: ClipboardList }, { href: "/workflows", label: "Workflows", icon: Workflow }, { href: "/reports", label: "Reports", icon: BarChart3, key: "g r" }, { href: "/assistant", label: "AI Assistant", icon: Sparkles } ] },

@@ -1,0 +1,153 @@
+{
+ "slug": "services-agreement",
+ "name": "Freelance Services Agreement",
+ "roles": [
+  "Client",
+  "Contractor"
+ ],
+ "fields": [
+  {
+   "role": "Client",
+   "kind": "name",
+   "label": "Full name",
+   "page": 1,
+   "x": 0.094074,
+   "y": 0.51622,
+   "w": 0.374616,
+   "h": 0.02138,
+   "required": true
+  },
+  {
+   "role": "Contractor",
+   "kind": "name",
+   "label": "Full name",
+   "page": 1,
+   "x": 0.530847,
+   "y": 0.51622,
+   "w": 0.374616,
+   "h": 0.02138,
+   "required": true
+  },
+  {
+   "role": "Client",
+   "kind": "text",
+   "label": "Title / role",
+   "page": 1,
+   "x": 0.094074,
+   "y": 0.558981,
+   "w": 0.374616,
+   "h": 0.02138,
+   "required": false
+  },
+  {
+   "role": "Contractor",
+   "kind": "text",
+   "label": "Title / role",
+   "page": 1,
+   "x": 0.530847,
+   "y": 0.558981,
+   "w": 0.374616,
+   "h": 0.02138,
+   "required": false
+  },
+  {
+   "role": "Client",
+   "kind": "text",
+   "label": "Company name",
+   "page": 1,
+   "x": 0.094074,
+   "y": 0.601741,
+   "w": 0.374616,
+   "h": 0.02138,
+   "required": true
+  },
+  {
+   "role": "Contractor",
+   "kind": "number",
+   "label": "Day rate (EUR)",
+   "page": 1,
+   "x": 0.530847,
+   "y": 0.601741,
+   "w": 0.167989,
+   "h": 0.02138,
+   "required": true
+  },
+  {
+   "role": "Contractor",
+   "kind": "phone",
+   "label": "Phone",
+   "page": 1,
+   "x": 0.718995,
+   "y": 0.601741,
+   "w": 0.186468,
+   "h": 0.02138,
+   "required": true
+  },
+  {
+   "role": "Client",
+   "kind": "signature",
+   "label": "Signature",
+   "page": 1,
+   "x": 0.094074,
+   "y": 0.644502,
+   "w": 0.374616,
+   "h": 0.040385,
+   "required": true
+  },
+  {
+   "role": "Contractor",
+   "kind": "signature",
+   "label": "Signature",
+   "page": 1,
+   "x": 0.530847,
+   "y": 0.644502,
+   "w": 0.374616,
+   "h": 0.040385,
+   "required": true
+  },
+  {
+   "role": "Client",
+   "kind": "date",
+   "label": "Date",
+   "page": 1,
+   "x": 0.094074,
+   "y": 0.706268,
+   "w": 0.201587,
+   "h": 0.02138,
+   "required": true
+  },
+  {
+   "role": "Contractor",
+   "kind": "date",
+   "label": "Date",
+   "page": 1,
+   "x": 0.530847,
+   "y": 0.706268,
+   "w": 0.201587,
+   "h": 0.02138,
+   "required": true
+  },
+  {
+   "role": "Client",
+   "kind": "checkbox",
+   "label": "Accept payment terms",
+   "page": 1,
+   "x": 0.094074,
+   "y": 0.763283,
+   "w": 0.018479,
+   "h": 0.013066,
+   "required": true
+  },
+  {
+   "role": "Contractor",
+   "kind": "file",
+   "label": "Insurance certificate",
+   "page": 1,
+   "x": 0.530847,
+   "y": 0.758532,
+   "w": 0.374616,
+   "h": 0.02138,
+   "required": false
+  }
+ ]
+}

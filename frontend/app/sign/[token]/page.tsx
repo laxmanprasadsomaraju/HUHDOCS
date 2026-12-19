@@ -3,12 +3,14 @@ import { use, useEffect, useRef, useState } from "react";
 import { ShieldCheck, CheckCircle2, PenLine, Type, Upload, XCircle } from "lucide-react";
 import { api } from "@/lib/api";
 import { QuoteOptions } from "@/components/sign/QuoteOptions";
-import { PdfSigner, filled } from "@/components/pdf/PdfSigner";
+import { PdfSigner, filled, apiValues } from "@/components/pdf/PdfSigner";
+import { Download, Mail } from "lucide-react";
 
 export default function Sign({ params }: { params: Promise<{ token: string }> }) {
   const { token } = use(params);
   const [d, setD] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const [done, setDone] = useState<string | null>(null);
   const [mode, setMode] = useState<"typed" | "drawn" | "uploaded">("typed"); const [typed, setTyped] = useState(""); const [img, setImg] = useState<string | null>(null); const [initials, setInitials] = useState("");
+  const [dl, setDl] = useState<string | null>(null); const [mailed, setMailed] = useState<string | null>(null);
   const [consent, setConsent] = useState(false); const [quoteState, setQuoteState] = useState<string | null>(null); const [fields, setFields] = useState<any>({}); const [code, setCode] = useState(""); const [busy, setBusy] = useState(false); const [decline, setDecline] = useState(false); const [reason, setReason] = useState(""); const [sentTo, setSentTo] = useState<string | null>(null); const [deleg, setDeleg] = useState(false); const [dg, setDg] = useState({ name: "", email: "", reason: "" });
   const canvas = useRef<HTMLCanvasElement>(null); const drawing = useRef(false);
   const load = () => api(`/public/sign/${token}`).then(x => { setD(x); setTyped(x.recipient?.name || ""); }).catch(e => setErr(e.status === 401 ? "This signing link is invalid, expired or has already been used." : e.message));
@@ -18,10 +20,13 @@ export default function Sign({ params }: { params: Promise<{ token: string }> })
     const down = (e: PointerEvent) => { drawing.current = true; const [x, y] = pos(e); ctx.beginPath(); ctx.moveTo(x, y); }; const move = (e: PointerEvent) => { if (!drawing.current) return; const [x, y] = pos(e); ctx.lineTo(x, y); ctx.stroke(); }; const up = () => { if (drawing.current) { drawing.current = false; setImg(c.toDataURL("image/png")); } };
     c.addEventListener("pointerdown", down); c.addEventListener("pointermove", move); window.addEventListener("pointerup", up); return () => { c.removeEventListener("pointerdown", down); c.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); }; }, [mode, d]);
   const sigValue = mode === "typed" ? typed : img;
-  const submit = async () => { setBusy(true); setErr(null); try { const r: any = await api(`/public/sign/${token}/complete`, { body: { consent, initials, fields, signature: { method: mode, value: sigValue } } }); setDone(r.status); } catch (e: any) { setErr(e.message); } finally { setBusy(false); } };
+  const submit = async () => { setBusy(true); setErr(null); try { const r: any = await api(`/public/sign/${token}/complete`, { body: { consent, initials, fields: apiValues(d.fields, fields), signature: { method: mode, value: sigValue } } }); setDone(r.status); setDl(r.download_token || null); } catch (e: any) { setErr(e.message); } finally { setBusy(false); } };
   const brand = d?.brand_color || "#1f3a2e";
   if (done || err && !d) return <div className="public"><div className="public-wrap" style={{ maxWidth: 560, paddingTop: 80, textAlign: "center" }}>
-    {done ? <><CheckCircle2 size={44} color="var(--ok)" /><h1 className="serif" style={{ fontSize: 28, margin: "12px 0" }}>{done === "declined" ? "You declined to sign" : done === "delegated" ? "Sent to your colleague" : "Thank you — you've signed"}</h1><p className="muted">{done === "completed" ? "All parties have signed. A copy of the completed document with its certificate is on its way to your inbox." : done === "declined" ? "The sender has been notified." : done === "delegated" ? "They've been emailed their own secure link, and the sender has been told." : "We'll let you know when everyone has signed."}</p></>
+    {done ? <><CheckCircle2 size={44} color="var(--ok)" /><h1 className="serif" style={{ fontSize: 28, margin: "12px 0" }}>{done === "declined" ? "You declined to sign" : done === "delegated" ? "Sent to your colleague" : "Thank you — you've signed"}</h1><p className="muted">{done === "completed" ? "All parties have signed. A copy of the completed document with its certificate is on its way to your inbox." : done === "declined" ? "The sender has been notified." : done === "delegated" ? "They've been emailed their own secure link, and the sender has been told." : "We'll let you know when everyone has signed."}</p>
+      {dl && <div className="col gap-8 mt-16" style={{ maxWidth: 320, margin: "16px auto 0" }}>
+        <a className="btn primary" style={{ justifyContent: "center", background: brand, borderColor: brand }} href={`/api/v1/public/completed/${dl}`} data-testid="download-signed"><Download size={15} /> Download signed PDF</a>
+        <button className="btn" style={{ justifyContent: "center" }} disabled={!!mailed} data-testid="email-copy" onClick={async () => { try { const r: any = await api(`/public/completed/${dl}/email`, { body: {} }); setMailed(r.sent_to); } catch (e: any) { setMailed(null); alert(e.message); } }}><Mail size={15} /> {mailed ? `Sent to ${mailed}` : "Send copy via email"}</button></div>}</>
       : <><XCircle size={44} color="var(--bad)" /><h1 className="serif" style={{ fontSize: 26, margin: "12px 0" }}>Link unavailable</h1><p className="muted">{err}</p></>}</div></div>;
   if (!d) return <div className="public"><div className="public-wrap"><div className="skeleton" style={{ width: 300 }} /></div></div>;
   if (d.requires_verification) return <div className="public"><div className="public-top"><div className="brand-mark" style={{ background: brand }}>{d.organization[0]}</div><strong>{d.organization}</strong></div><div className="public-wrap" style={{ maxWidth: 420, paddingTop: 60 }}>

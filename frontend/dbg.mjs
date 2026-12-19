@@ -1,0 +1,12 @@
+import { chromium } from "@playwright/test";
+const b = await chromium.launch(); const ctx = await b.newContext({ baseURL: "http://localhost:3000" });
+const r = await ctx.request.post("/api/v1/auth/login", { data: { email: "demo@wigmore.dev", password: "WigmoreDemo2025!" } });
+const csrf = (await ctx.cookies()).find(c => c.name === "wd_csrf").value; const H = { "x-csrf-token": csrf };
+const list = await (await ctx.request.get("/api/v1/sign-templates")).json();
+const t = list.items.find(x => x.name === "design-services-agreement" && x.fields.length === 6);
+const s = await (await ctx.request.post(`/api/v1/sign-templates/${t.id}/send`, { headers: H, data: { recipients: [{ role: "Client", email: `dbg${Date.now()}@x.example` }, { role: "Studio", email: `dbs${Date.now()}@x.example` }], send_email: false } })).json();
+const m = await b.newContext({ baseURL: "http://localhost:3000", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); const p = await m.newPage();
+await p.goto(new URL(s.submissions[0].links[0].url).pathname); await p.getByTestId("next-field").waitFor();
+await p.waitForTimeout(1500);
+const info = await p.evaluate(() => { const bt = document.querySelector('[data-testid="next-field"]'); const r = bt.getBoundingClientRect(); const el = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return { r: [r.x, r.y, r.width, r.height], hit: el.outerHTML.slice(0, 200), guide: document.querySelector(".pdfsign-guide").getBoundingClientRect().toJSON(), sw: document.documentElement.scrollWidth }; });
+console.log(JSON.stringify(info, null, 1)); await p.screenshot({ path: "/tmp/dbg.png" }); await b.close();

@@ -26,6 +26,7 @@ pub fn routes() -> Router<AppState> {
         .route("/public/sign/{token}/complete", post(complete))
         .route("/public/sign/{token}/decline", post(decline))
         .route("/public/completed/{token}", get(download_completed))
+        .route("/public/completed/{token}/email", post(email_completed))
 }
 
 async fn set_recipients(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>, Json(b): Json<Value>) -> AppResult<Json<Value>> {
@@ -81,7 +82,7 @@ async fn set_recipients(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid
     Ok(Json(json!({"recipient_ids": ids})))
 }
 
-async fn issue_link(st: &AppState, org: Uuid, rid: Uuid, days: i64) -> AppResult<String> {
+pub async fn issue_link(st: &AppState, org: Uuid, rid: Uuid, days: i64) -> AppResult<String> {
     let token = random_token(48);
     sqlx::query("UPDATE recipients SET token_hash=$3, token_expires_at=now() + make_interval(days => $4::int), status=CASE WHEN status='pending' THEN 'sent' ELSE status END WHERE id=$1 AND org_id=$2")
         .bind(rid).bind(org).bind(sha256_hex(token.as_bytes())).bind(days as i32).execute(&st.pool).await?;
@@ -90,7 +91,7 @@ async fn issue_link(st: &AppState, org: Uuid, rid: Uuid, days: i64) -> AppResult
 
 /// Sends links to the recipients whose turn it is. Sequential: lowest unsigned order group.
 pub async fn dispatch_next(st: &AppState, org: Uuid, doc: Uuid, message: &str) -> AppResult<Vec<(String, String)>> {
-    let (mode, title, sender): (String, String, String) = sqlx::query_as("SELECT d.signing_mode, d.title, coalesce(u.name, o.name) FROM documents d JOIN organizations o ON o.id=d.org_id LEFT JOIN users u ON u.id=d.owner_id WHERE d.id=$1 AND d.org_id=$2").bind(doc).bind(org).fetch_one(&st.pool).await?;
+    let (mode, title, sender, delivery): (String, String, String, String) = sqlx::query_as("SELECT d.signing_mode, d.title, coalesce(u.name, o.name), d.delivery FROM documents d JOIN organizations o ON o.id=d.org_id LEFT JOIN users u ON u.id=d.owner_id WHERE d.id=$1 AND d.org_id=$2").bind(doc).bind(org).fetch_one(&st.pool).await?;
     let next_order: Option<i32> = sqlx::query_scalar("SELECT min(signing_order) FROM recipients WHERE document_id=$1 AND org_id=$2 AND role IN ('signer','approver') AND status NOT IN ('signed')").bind(doc).bind(org).fetch_one(&st.pool).await?;
     let targets: Vec<(Uuid, String, String)> = if mode == "parallel" {
         sqlx::query_as("SELECT id, name, email FROM recipients WHERE document_id=$1 AND org_id=$2 AND role IN ('signer','approver') AND status='pending'").bind(doc).bind(org).fetch_all(&st.pool).await?
@@ -100,14 +101,31 @@ pub async fn dispatch_next(st: &AppState, org: Uuid, doc: Uuid, message: &str) -
     let mut links = vec![];
     for (rid, name, email) in targets {
         let link = issue_link(st, org, rid, 14).await?;
-        super::email(&st.pool, Some(org), &email, &format!("{sender} sent you “{title}” to sign"), &format!("Hi {name},\n\n{message}\n\nReview and sign: {link}\n\nThis secure link expires in 14 days. Do not forward it.")).await?;
-        meter(&st.pool, org, "emails", 1, "0.0010").await?;
+        match delivery.as_str() {
+            "none" => {}
+            "sms" => {
+                let phone: Option<String> = sqlx::query_scalar("SELECT phone FROM recipients WHERE id=$1").bind(rid).fetch_one(&st.pool).await?;
+                let phone = phone.ok_or(AppError::BadRequest(format!("{name} has no mobile number for SMS delivery")))?;
+                crate::sms::send(st, org, &phone, &format!("{sender} sent you “{title}” to sign: {link}")).await?;
+            }
+            _ => {
+                super::email(&st.pool, Some(org), &email, &format!("{sender} sent you “{title}” to sign"), &format!("Hi {name},\n\n{message}\n\nReview and sign: {link}\n\nThis secure link expires in 14 days. Do not forward it.")).await?;
+                meter(&st.pool, org, "emails", 1, "0.0010").await?;
+            }
+        }
         links.push((email, link));
     }
     Ok(links)
 }
 
 async fn send(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>, Json(b): Json<Value>) -> AppResult<Json<Value>> {
+    Ok(Json(send_document(&st, &a, id, &b).await?))
+}
+
+/// Freezes the revision and dispatches the first signing links (shared by the document
+/// editor's Send and Quick Sign submissions).
+pub async fn send_document(st: &AppState, a: &Auth, id: Uuid, b: &Value) -> AppResult<Value> {
+    let st = st.clone(); let a = a.clone(); let b = b.clone();
     a.require("send")?;
     let d = super::documents::load_doc(&st, a.org_id, id).await?;
     let status = d["status"].as_str().unwrap_or("");
@@ -153,7 +171,7 @@ async fn send(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>, Json(b)
     activity(&st.pool, a.org_id, Some(id), None, "sent").await?;
     crate::worker::emit(&st.pool, a.org_id, "document.sent", json!({"document_id": id})).await?;
     // Links are returned to the API caller for development/testing (they are also emailed).
-    Ok(Json(json!({"status": "sent", "document_hash": hash, "frozen_revision": rev, "links": links.into_iter().map(|(e, l)| json!({"email": e, "url": l})).collect::<Vec<_>>()})))
+    Ok(json!({"status": "sent", "document_hash": hash, "frozen_revision": rev, "links": links.into_iter().map(|(e, l)| json!({"email": e, "url": l})).collect::<Vec<_>>()}))
 }
 
 async fn remind(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>) -> AppResult<Json<Value>> {
@@ -321,6 +339,44 @@ async fn complete(State(st): State<AppState>, headers: HeaderMap, Path(token): P
             "radio" => { let on = provided.get(&fid.to_string()).map(|x| x == &json!("true") || x == &json!(true)).unwrap_or(false);
                 let e = radio_groups.entry(group.clone().unwrap_or_default()).or_insert((false, 0)); e.0 |= *required; if on { e.1 += 1; }
                 Some(on.to_string()) }
+            "multiple" => match provided.get(&fid.to_string()) {
+                Some(Value::Array(items)) => { let picked: Vec<String> = items.iter().filter_map(|x| x.as_str().map(String::from)).collect();
+                    if let Some(bad) = picked.iter().find(|p| !options.contains(p)) { return Err(AppError::BadRequest(format!("'{label}': invalid option '{bad}'"))); }
+                    if picked.is_empty() { None } else { Some(picked.join(", ")) } }
+                Some(Value::String(v)) if !v.is_empty() => { if !options.contains(v) { return Err(AppError::BadRequest(format!("'{label}': invalid option"))); } Some(v.clone()) }
+                _ => None,
+            },
+            "image" | "stamp" => match provided.get(&fid.to_string()).and_then(|x| x.as_str()).filter(|v| !v.is_empty()) {
+                Some(v) => { if !v.starts_with("data:image/png;base64,") { return Err(AppError::BadRequest(format!("'{label}' must be a PNG image"))); }
+                    valid_signature("uploaded", v).map_err(|e| AppError::BadRequest(format!("'{label}': {}", e.replace("signature image", "image"))))?; Some(v.to_string()) }
+                None => None,
+            },
+            "file" => match provided.get(&fid.to_string()) {
+                Some(Value::Object(o)) => {
+                    let data = o.get("data").and_then(|x| x.as_str()).unwrap_or("");
+                    let fname: String = o.get("name").and_then(|x| x.as_str()).unwrap_or("attachment").chars().filter(|c| !c.is_control() && *c != '/' && *c != '\\').take(120).collect();
+                    let b64 = data.split_once(";base64,").map(|x| x.1).ok_or(AppError::BadRequest(format!("'{label}': attach a file")))?;
+                    use base64::Engine;
+                    let bytes = base64::engine::general_purpose::STANDARD.decode(b64).map_err(|_| AppError::BadRequest(format!("'{label}': invalid file data")))?;
+                    if bytes.len() > 5 * 1024 * 1024 { return Err(AppError::BadRequest(format!("'{label}' exceeds 5 MB"))); }
+                    let mime = sniff_mime(&bytes).filter(|m| ["application/pdf", "image/png", "image/jpeg"].contains(m)).ok_or(AppError::BadRequest(format!("'{label}': PDF, PNG or JPEG only")))?;
+                    scan_upload(&bytes).await.map_err(AppError::BadRequest)?;
+                    let (file_id, _) = super::documents::put_object(&st, c.org, &fname, mime, &bytes).await?;
+                    Some(format!("file:{file_id}:{fname}"))
+                }
+                _ => None,
+            },
+            "number" => match provided.get(&fid.to_string()) {
+                Some(Value::Number(n)) => Some(n.to_string()),
+                Some(Value::String(v)) if !v.trim().is_empty() => { let t = v.trim().replace(',', ""); if t.parse::<f64>().map(|f| f.is_finite()).unwrap_or(false) { Some(v.trim().to_string()) } else { return Err(AppError::BadRequest(format!("'{label}' must be a number"))); } }
+                _ => None,
+            },
+            "phone" => match provided.get(&fid.to_string()).and_then(|x| x.as_str()).map(|v| v.trim().to_string()).filter(|v| !v.is_empty()) {
+                Some(v) => { let digits = v.chars().filter(|c| c.is_ascii_digit()).count();
+                    if !(7..=15).contains(&digits) || !v.chars().all(|c| c.is_ascii_digit() || " +()-.".contains(c)) { return Err(AppError::BadRequest(format!("'{label}' must be a phone number"))); }
+                    Some(v) }
+                None => None,
+            },
             _ => provided.get(&fid.to_string()).and_then(|x| match x { Value::String(s) => Some(s.clone()), Value::Bool(b) => Some(b.to_string()), _ => None }).filter(|s| !s.is_empty()),
         };
         if kind == "dropdown" { if let Some(val) = &v { if !options.contains(val) { return Err(AppError::BadRequest(format!("'{label}': invalid option"))); } } }
@@ -344,7 +400,10 @@ async fn complete(State(st): State<AppState>, headers: HeaderMap, Path(token): P
         // Render the signed PDF inline when the renderer is healthy; otherwise hand it to the
         // durable job queue (retries with backoff) so the signer is never left waiting or failed.
         match tokio::time::timeout(std::time::Duration::from_secs(25), finalize(&st, c.org, c.doc)).await {
-            Ok(Ok(())) => return Ok(Json(json!({"status": "completed"}))),
+            Ok(Ok(())) => {
+                let t = download_link(&st, c.org, c.doc, c.rid).await?;
+                return Ok(Json(json!({"status": "completed", "download_url": format!("/api/v1/public/completed/{t}"), "download_token": t})));
+            }
             Ok(Err(e)) => tracing::warn!(error=%e, "finalize failed; queued for retry"),
             Err(_) => tracing::warn!("finalize timed out; queued for retry"),
         }
@@ -390,8 +449,7 @@ pub async fn finalize(st: &AppState, org: Uuid, doc: Uuid) -> AppResult<()> {
     activity(&st.pool, org, Some(doc), None, "completed").await?;
     let recips: Vec<(Uuid, String, String)> = sqlx::query_as("SELECT id, name, email FROM recipients WHERE document_id=$1").bind(doc).fetch_all(&st.pool).await?;
     for (rid, name, email) in recips {
-        let t = random_token(48);
-        sqlx::query("UPDATE recipients SET token_hash=$2, token_expires_at=now() + interval '7 days' WHERE id=$1").bind(rid).bind(sha256_hex(format!("dl:{t}").as_bytes())).execute(&st.pool).await?;
+        let t = download_link(st, org, doc, rid).await?;
         super::email(&st.pool, Some(org), &email, &format!("Completed: “{}”", d["title"].as_str().unwrap_or("")), &format!("Hi {name},\n\nAll parties have signed. Download your copy (valid 7 days): {}/api/v1/public/completed/{t}", st.cfg.public_app_url)).await?;
     }
     if let Some(o) = d["owner_id"].as_str().and_then(|o| Uuid::parse_str(o).ok()) { notify(&st.pool, org, Some(o), "Document completed", d["title"].as_str().unwrap_or(""), Some(&format!("/documents/{doc}"))).await?; }
@@ -439,10 +497,33 @@ async fn decline(State(st): State<AppState>, headers: HeaderMap, Path(token): Pa
     Ok(Json(json!({"status": "declined"})))
 }
 
+/// A 7-day download link for the completed PDF (one row per link; emailed and on-screen links coexist).
+pub async fn download_link(st: &AppState, org: Uuid, doc: Uuid, rid: Uuid) -> AppResult<String> {
+    let t = random_token(48);
+    sqlx::query("INSERT INTO download_links (token_hash, org_id, document_id, recipient_id, expires_at) VALUES ($1,$2,$3,$4, now() + interval '7 days')")
+        .bind(sha256_hex(format!("dl:{t}").as_bytes())).bind(org).bind(doc).bind(rid).execute(&st.pool).await?;
+    Ok(t)
+}
+
+/// "Send copy via email": mails a fresh download link to the recipient the link belongs to.
+async fn email_completed(State(st): State<AppState>, headers: HeaderMap, Path(token): Path<String>) -> AppResult<Json<Value>> {
+    if !st.public_limiter.check(&format!("dlm:{}", client_ip(&headers))) { return Err(AppError::RateLimited); }
+    let row: Option<(Uuid, Uuid, Uuid, String, String, String)> = sqlx::query_as("SELECT l.org_id, l.document_id, r.id, r.name, r.email, d.title FROM download_links l JOIN recipients r ON r.id=l.recipient_id JOIN documents d ON d.id=l.document_id WHERE l.token_hash=$1 AND l.expires_at>now() AND d.status='completed'")
+        .bind(sha256_hex(format!("dl:{token}").as_bytes())).fetch_optional(&st.pool).await?;
+    let (org, doc, rid, name, email, title) = row.ok_or(AppError::NotFound)?;
+    let recent: i64 = sqlx::query_scalar("SELECT count(*) FROM download_links WHERE recipient_id=$1 AND created_at > now() - interval '10 minutes'").bind(rid).fetch_one(&st.pool).await?;
+    if recent > 5 { return Err(AppError::RateLimited); }
+    let t = download_link(&st, org, doc, rid).await?;
+    super::email(&st.pool, Some(org), &email, &format!("Your signed copy: “{title}”"), &format!("Hi {name},\n\nHere is your copy of the signed document (link valid 7 days): {}/api/v1/public/completed/{t}", st.cfg.public_app_url)).await?;
+    Ok(Json(json!({"sent_to": email})))
+}
+
 async fn download_completed(State(st): State<AppState>, headers: HeaderMap, Path(token): Path<String>) -> AppResult<impl IntoResponse> {
     if !st.public_limiter.check(&format!("dl:{}", client_ip(&headers))) { return Err(AppError::RateLimited); }
     let row: Option<(Uuid, Option<String>, String)> = sqlx::query_as("SELECT d.org_id, d.file_key, d.title FROM recipients r JOIN documents d ON d.id=r.document_id WHERE r.token_hash=$1 AND r.token_expires_at>now() AND d.status='completed'")
         .bind(sha256_hex(format!("dl:{token}").as_bytes())).fetch_optional(&st.pool).await?;
+    let row = match row { Some(r) => Some(r), None => sqlx::query_as("SELECT d.org_id, d.file_key, d.title FROM download_links l JOIN documents d ON d.id=l.document_id WHERE l.token_hash=$1 AND l.expires_at>now() AND d.status='completed'")
+        .bind(sha256_hex(format!("dl:{token}").as_bytes())).fetch_optional(&st.pool).await? };
     let (org, key, title) = row.ok_or(AppError::NotFound)?;
     let bytes = super::documents::read_object(&st, org, &key.ok_or(AppError::NotFound)?).await?;
     Ok(([(header::CONTENT_TYPE, "application/pdf".to_string()), (header::CONTENT_DISPOSITION, format!("attachment; filename=\"{}-signed.pdf\"", title.replace('"', "")))], bytes))

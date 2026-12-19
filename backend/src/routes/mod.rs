@@ -17,6 +17,7 @@ pub mod onboarding;
 pub mod pdf_fields;
 pub mod payments;
 pub mod platform;
+pub mod quick_sign;
 pub mod quote_selection;
 pub mod reports;
 pub mod signing;
@@ -55,6 +56,7 @@ pub fn router() -> Router<AppState> {
             .merge(platform::routes())
             .merge(migration::routes())
             .merge(pdf_fields::routes())
+            .merge(quick_sign::routes())
             .merge(signing_ext::routes())
             .merge(sso::routes())
             .merge(billing::routes())

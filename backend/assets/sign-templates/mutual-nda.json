@@ -1,0 +1,120 @@
+{
+ "slug": "mutual-nda",
+ "name": "Mutual Non-Disclosure Agreement",
+ "roles": [
+  "Company",
+  "Counterparty"
+ ],
+ "fields": [
+  {
+   "role": "Company",
+   "kind": "text",
+   "label": "Company legal name",
+   "page": 1,
+   "x": 0.094074,
+   "y": 0.550903,
+   "w": 0.374616,
+   "h": 0.02138,
+   "required": true
+  },
+  {
+   "role": "Counterparty",
+   "kind": "text",
+   "label": "Counterparty legal name",
+   "page": 1,
+   "x": 0.530847,
+   "y": 0.550903,
+   "w": 0.374616,
+   "h": 0.02138,
+   "required": true
+  },
+  {
+   "role": "Company",
+   "kind": "name",
+   "label": "Full name",
+   "page": 1,
+   "x": 0.094074,
+   "y": 0.624547,
+   "w": 0.374616,
+   "h": 0.02138,
+   "required": true
+  },
+  {
+   "role": "Counterparty",
+   "kind": "name",
+   "label": "Full name",
+   "page": 1,
+   "x": 0.530847,
+   "y": 0.624547,
+   "w": 0.374616,
+   "h": 0.02138,
+   "required": true
+  },
+  {
+   "role": "Company",
+   "kind": "text",
+   "label": "Title / role",
+   "page": 1,
+   "x": 0.094074,
+   "y": 0.667308,
+   "w": 0.374616,
+   "h": 0.02138,
+   "required": false
+  },
+  {
+   "role": "Counterparty",
+   "kind": "text",
+   "label": "Title / role",
+   "page": 1,
+   "x": 0.530847,
+   "y": 0.667308,
+   "w": 0.374616,
+   "h": 0.02138,
+   "required": false
+  },
+  {
+   "role": "Company",
+   "kind": "signature",
+   "label": "Signature",
+   "page": 1,
+   "x": 0.094074,
+   "y": 0.710069,
+   "w": 0.374616,
+   "h": 0.040385,
+   "required": true
+  },
+  {
+   "role": "Counterparty",
+   "kind": "signature",
+   "label": "Signature",
+   "page": 1,
+   "x": 0.530847,
+   "y": 0.710069,
+   "w": 0.374616,
+   "h": 0.040385,
+   "required": true
+  },
+  {
+   "role": "Company",
+   "kind": "date",
+   "label": "Date",
+   "page": 1,
+   "x": 0.094074,
+   "y": 0.771835,
+   "w": 0.201587,
+   "h": 0.02138,
+   "required": true
+  },
+  {
+   "role": "Counterparty",
+   "kind": "date",
+   "label": "Date",
+   "page": 1,
+   "x": 0.530847,
+   "y": 0.771835,
+   "w": 0.201587,
+   "h": 0.02138,
+   "required": true
+  }
+ ]
+}

@@ -3502,6 +3502,240 @@ paths:
         '404': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
         '429': {$ref: '#/components/responses/Error'}
+  "/sign-templates":
+    get:
+      operationId: quick_sign_list
+      tags: ["Quick Sign"]
+      summary: "List Quick Sign templates (?archived=1)"
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: quick_sign_upload
+      tags: ["Quick Sign"]
+      summary: "Upload a PDF as a new template (multipart: file, name)"
+      requestBody:
+        content:
+          multipart/form-data:
+            schema: {"type": "object", "properties": {"file": {"type": "string", "format": "binary"}, "name": {"type": "string"}}}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  "/sign-templates/library":
+    get:
+      operationId: quick_sign_library
+      tags: ["Quick Sign"]
+      summary: "The three built-in templates"
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  "/sign-templates/library/{slug}":
+    post:
+      operationId: quick_sign_install
+      tags: ["Quick Sign"]
+      parameters:
+        - {name: slug, in: path, required: true, schema: {type: string, enum: [mutual-nda, services-agreement, media-release]}}
+      summary: "Copy a built-in template into the workspace"
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  "/sign-templates/{id}":
+    get:
+      operationId: quick_sign_get
+      tags: ["Quick Sign"]
+      summary: "Get a template"
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+    put:
+      operationId: quick_sign_update
+      tags: ["Quick Sign"]
+      summary: "Update name, folder, parties (roles), fields and default message"
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object", "properties": {"name": {"type": "string"}, "roles": {"type": "array", "items": {"type": "string"}}, "fields": {"type": "array", "items": {"type": "object", "required": ["role", "kind", "page", "x", "y", "w", "h"]}}, "message": {"type": "string"}}}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: quick_sign_archive
+      tags: ["Quick Sign"]
+      summary: "Archive (?restore=1 to restore)"
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  "/sign-templates/{id}/source.pdf":
+    get:
+      operationId: quick_sign_source
+      tags: ["Quick Sign"]
+      summary: "The template PDF"
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  "/sign-templates/{id}/clone":
+    post:
+      operationId: quick_sign_clone
+      tags: ["Quick Sign"]
+      summary: "Clone a template"
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  "/sign-templates/{id}/send":
+    post:
+      operationId: quick_sign_send
+      tags: ["Quick Sign"]
+      summary: "Send to one or many recipient sets"
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object", "properties": {"recipients": {"type": "array", "items": {"type": "object", "required": ["role", "email"], "properties": {"role": {"type": "string"}, "email": {"type": "string"}, "name": {"type": "string"}, "phone": {"type": "string"}}}}, "submissions": {"type": "array", "maxItems": 200}, "via": {"type": "string", "enum": ["email", "sms", "link"]}, "send_email": {"type": "boolean"}, "preserve_order": {"type": "boolean"}, "message": {"type": "string"}}}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  "/sign-templates/{id}/bulk-send":
+    post:
+      operationId: quick_sign_bulk_send
+      tags: ["Quick Sign"]
+      summary: "Send to every row of a CSV (columns <Party> email, <Party> name, <Party> phone)"
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object", "required": ["csv"], "properties": {"csv": {"type": "string"}, "send_email": {"type": "boolean"}, "preserve_order": {"type": "boolean"}}}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  "/sign-templates/{id}/submissions":
+    get:
+      operationId: quick_sign_submissions
+      tags: ["Quick Sign"]
+      summary: "Submissions with per-party status"
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  "/sign-templates/{id}/submissions.csv":
+    get:
+      operationId: quick_sign_submissions_csv
+      tags: ["Quick Sign"]
+      summary: "Export submissions as CSV"
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  "/documents/{id}/recipients/{rid}/link":
+    post:
+      operationId: signing_copy_link
+      tags: ["Quick Sign"]
+      summary: "Issue a fresh signing link (the previous one stops working)"
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: rid, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  "/public/completed/{token}/email":
+    post:
+      operationId: signing_email_copy
+      tags: ["E-signature"]
+      security: []
+      parameters:
+        - {name: token, in: path, required: true, schema: {type: string}}
+      summary: "Email the signer a fresh download link for the completed PDF"
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
   "/workflows/{id}/runs":
     get:
       operationId: automation_runs_get

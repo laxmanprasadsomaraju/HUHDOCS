@@ -1,0 +1,159 @@
+{
+ "slug": "media-release",
+ "name": "Photo and Media Release",
+ "roles": [
+  "Participant",
+  "Organisation"
+ ],
+ "fields": [
+  {
+   "role": "Participant",
+   "kind": "text",
+   "label": "Event or session",
+   "page": 1,
+   "x": 0.094074,
+   "y": 0.353253,
+   "w": 0.811389,
+   "h": 0.02138,
+   "required": true
+  },
+  {
+   "role": "Participant",
+   "kind": "multiple",
+   "label": "Uses",
+   "page": 1,
+   "x": 0.094074,
+   "y": 0.410267,
+   "w": 0.503968,
+   "h": 0.02138,
+   "required": true,
+   "options": [
+    "Website",
+    "Social media",
+    "Print",
+    "Video"
+   ]
+  },
+  {
+   "role": "Participant",
+   "kind": "checkbox",
+   "label": "18 or over",
+   "page": 1,
+   "x": 0.094074,
+   "y": 0.462531,
+   "w": 0.018479,
+   "h": 0.013066,
+   "required": true
+  },
+  {
+   "role": "Participant",
+   "kind": "name",
+   "label": "Full name",
+   "page": 1,
+   "x": 0.094074,
+   "y": 0.510043,
+   "w": 0.374616,
+   "h": 0.02138,
+   "required": true
+  },
+  {
+   "role": "Organisation",
+   "kind": "name",
+   "label": "Signed for the organisation by",
+   "page": 1,
+   "x": 0.530847,
+   "y": 0.510043,
+   "w": 0.374616,
+   "h": 0.02138,
+   "required": true
+  },
+  {
+   "role": "Participant",
+   "kind": "email",
+   "label": "Email",
+   "page": 1,
+   "x": 0.094074,
+   "y": 0.552804,
+   "w": 0.374616,
+   "h": 0.02138,
+   "required": true
+  },
+  {
+   "role": "Organisation",
+   "kind": "text",
+   "label": "Organisation name",
+   "page": 1,
+   "x": 0.530847,
+   "y": 0.552804,
+   "w": 0.374616,
+   "h": 0.02138,
+   "required": true
+  },
+  {
+   "role": "Participant",
+   "kind": "phone",
+   "label": "Phone",
+   "page": 1,
+   "x": 0.094074,
+   "y": 0.595565,
+   "w": 0.374616,
+   "h": 0.02138,
+   "required": false
+  },
+  {
+   "role": "Organisation",
+   "kind": "stamp",
+   "label": "Company stamp",
+   "page": 1,
+   "x": 0.530847,
+   "y": 0.588438,
+   "w": 0.184788,
+   "h": 0.061766,
+   "required": false
+  },
+  {
+   "role": "Participant",
+   "kind": "signature",
+   "label": "Signature",
+   "page": 1,
+   "x": 0.094074,
+   "y": 0.671584,
+   "w": 0.374616,
+   "h": 0.040385,
+   "required": true
+  },
+  {
+   "role": "Organisation",
+   "kind": "signature",
+   "label": "Signature",
+   "page": 1,
+   "x": 0.530847,
+   "y": 0.671584,
+   "w": 0.374616,
+   "h": 0.040385,
+   "required": true
+  },
+  {
+   "role": "Participant",
+   "kind": "date",
+   "label": "Date",
+   "page": 1,
+   "x": 0.094074,
+   "y": 0.73335,
+   "w": 0.201587,
+   "h": 0.02138,
+   "required": true
+  },
+  {
+   "role": "Organisation",
+   "kind": "date",
+   "label": "Date",
+   "page": 1,
+   "x": 0.530847,
+   "y": 0.73335,
+   "w": 0.201587,
+   "h": 0.02138,
+   "required": true
+  }
+ ]
+}

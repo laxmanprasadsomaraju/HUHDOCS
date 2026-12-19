@@ -10,7 +10,7 @@ pub fn routes() -> Router<AppState> {
         .route("/public/sign/{token}/source.pdf", get(public_source))
 }
 
-pub const KINDS: [&str; 9] = ["signature", "initials", "date", "text", "checkbox", "radio", "dropdown", "name", "email"];
+pub const KINDS: [&str; 15] = ["signature", "initials", "date", "text", "checkbox", "radio", "dropdown", "name", "email", "number", "phone", "multiple", "image", "stamp", "file"];
 const FIELD_COLS: &str = "id, recipient_id, kind, label, required, options, page, x::float8 AS x, y::float8 AS y, w::float8 AS w, h::float8 AS h, group_name, option_value, default_value, max_length, font_size::float8 AS font_size, value, filled_at";
 
 fn pdf_response(bytes: Vec<u8>) -> axum::response::Response {
@@ -64,6 +64,7 @@ pub fn validate_field(f: &Value, pages: usize) -> Result<FieldIn, String> {
     let r = |v: f64| (v * 1e6).round() / 1e6;
     let options: Vec<String> = f.get("options").and_then(|o| o.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.trim().chars().take(120).collect::<String>())).filter(|s| !s.is_empty()).take(100).collect()).unwrap_or_default();
     if kind == "dropdown" && options.is_empty() { return Err("a dropdown needs at least one option".into()); }
+    if kind == "multiple" && options.is_empty() { return Err("a multiple-choice field needs at least one option".into()); }
     let text = |k: &str, n: usize| f.get(k).and_then(|v| v.as_str()).map(|s| s.trim().chars().take(n).collect::<String>()).filter(|s| !s.is_empty());
     let group = text("group_name", 80); let option_value = text("option_value", 120);
     if kind == "radio" && (group.is_none() || option_value.is_none()) { return Err("radio buttons need a group and a value".into()); }
@@ -131,6 +132,8 @@ pub async fn flatten(st: &AppState, org: Uuid, doc: Uuid) -> AppResult<Vec<u8>> 
                 (_, Some(v)) => pdffields::Value::Signature { typed: Some(v), png: None },
                 _ => continue,
             },
+            "image" | "stamp" => match value.as_deref().and_then(decode_image) { Some(png) => pdffields::Value::Signature { typed: None, png: Some(png) }, None => continue },
+            "file" => match value { Some(v) => pdffields::Value::Text(format!("Attached: {}", v.splitn(3, ':').nth(2).unwrap_or("file"))), None => continue },
             "checkbox" | "radio" => pdffields::Value::Check(value.as_deref() == Some("true")),
             "name" => pdffields::Value::Text(name),
             "email" => pdffields::Value::Text(email),
@@ -150,6 +153,8 @@ mod tests {
     #[test] fn rejects_out_of_page() { assert!(validate_field(&f(json!({"x":0.9,"w":0.2})), 2).is_err()); assert!(validate_field(&f(json!({"page":3})), 2).is_err()); assert!(validate_field(&f(json!({"y":-0.1})), 2).is_err()); }
     #[test] fn rejects_bad_kind_and_tiny() { assert!(validate_field(&f(json!({"kind":"script"})), 1).is_err()); assert!(validate_field(&f(json!({"w":0.001})), 1).is_err()); }
     #[test] fn radio_needs_group() { assert!(validate_field(&f(json!({"kind":"radio"})), 1).is_err()); assert!(validate_field(&f(json!({"kind":"radio","group_name":"plan","option_value":"A"})), 1).is_ok()); }
+    #[test] fn new_kinds() { assert!(validate_field(&f(json!({"kind":"multiple"})), 1).is_err()); assert!(validate_field(&f(json!({"kind":"multiple","options":["A","B"]})), 1).is_ok());
+        for k in ["number", "phone", "image", "stamp", "file"] { assert!(validate_field(&f(json!({"kind": k})), 1).is_ok(), "{k}"); } }
     #[test] fn dropdown_needs_options() { assert!(validate_field(&f(json!({"kind":"dropdown"})), 1).is_err()); assert!(validate_field(&f(json!({"kind":"dropdown","options":["A"]})), 1).is_ok()); }
     #[test] fn rounds_and_clamps() { let v = validate_field(&f(json!({"x":0.1234567891,"font_size":99})), 1).unwrap(); assert_eq!(v.x, 0.123457); assert_eq!(v.font_size, 24.0); }
 }

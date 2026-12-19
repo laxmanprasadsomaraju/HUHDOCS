@@ -16,3 +16,20 @@ Source: owner's 15 screenshots of the docuseal.com demo video (0:08–0:54). Wig
 | 10 | Done: download, email a copy | Thank-you page | Missing: no download button for the signer |
 
 Verdict: the e-signature path has about twice as many screens and decisions as DocuSeal's (signers before fields, separate Save fields, Signers/Fields/Page/Comments tabs, a large toolbar). The capabilities are mostly there; the flow is heavier.
+
+## After Quick Sign (2026-12-19, same day)
+
+| # | DocuSeal step | Status now |
+|---|---|---|
+| 1 | Upload, template reused many times | Works: Quick Sign templates; Google Drive import still missing |
+| 2 | Field palette incl. number, image, file, multiple, stamp, phone | Works: 15 types (cells not built) |
+| 3 | Parties named in the editor | Works |
+| 4 | Draw a field with the mouse | Works |
+| 5 | Move / resize / label | Works |
+| 6 | Autodetect, right-click menu | Works (text-layer heuristics; scanned PDFs have no text layer) |
+| 7 | Send via email / phone / upload list, preserve order, send-email toggle, edit message | Works; SMS needs SMS_PROVIDER (tested against the Twilio contract mock only) |
+| 8 | Submissions: status, copy link, sign now, view, archive, export, add recipients, clone | Works |
+| 9 | Guided signer steps, type/draw/upload | Works |
+| 10 | Download / email a copy after signing | Works |
+
+Evidence: backend/tests/quick_sign.rs, frontend/e2e/quick-sign.spec.ts, evidence/28-quick-sign/.
