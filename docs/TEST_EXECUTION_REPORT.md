@@ -70,3 +70,19 @@ Total automated tests passing on the final revision: 373 + 57 + 69 + 12 + 22 + 6
 
 ## Not run / not verified
 Firefox and WebKit (not installed); Docker Compose stack and `validate-compose.sh`; live MinIO/ClamAV; Postmark, SendGrid, Stripe, HubSpot, hosted AI models with real accounts; visual-regression comparison of editor vs PDF; `cargo audit`.
+
+## 2026-12-19 — Quick Sign (commit 957d3b5 + follow-ups)
+
+Real runs on the sandbox:
+
+| Suite | Result |
+|---|---|
+| Rust (full, `cargo test`) | 491 passed, 0 failed (incl. new `tests/quick_sign.rs` 4/4 and 4 new unit tests) |
+| Vitest | 81 passed (incl. `tests/quicksign.test.ts` 5) |
+| Playwright chromium (all specs) | 85/85 |
+| Playwright firefox + webkit + mobile-chrome + mobile-safari (@xb/@mobile) | 38/38 |
+| Playwright Quick Sign + PDF fields, `--repeat-each=3` | 15/15 |
+
+Logs: `evidence/test-runs/2026-12-19-*`. Screenshots and signed PDFs: `evidence/28-quick-sign/`.
+
+Defect found and fixed during the run: on phones, the signing page could grow wider than the screen, because the sign grid's single column was sized to its content (`.sign-grid` now `minmax(0,1fr)`). SMS delivery was exercised only against the Twilio contract mock.

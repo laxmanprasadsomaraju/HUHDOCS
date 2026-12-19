@@ -78,3 +78,7 @@ No code was copied from reference repositories (Documenso, DocuSeal, Wraft are A
 3. Run a paid pilot with 5–10 SMEs using the founding-customer price in `MARKET_READINESS_AND_GTM.md`.
 4. Add visual-regression baselines and a release-build load test on the production dataset.
 5. Decide on true pagination (build vs licence) and a QTSP if customers need QES.
+
+
+## Quick Sign (2026-12-19)
+DocuSeal-style e-signature flow at /quick-sign. User guide and design: docs/QUICK_SIGN.md. Comparison: docs/DOCUSEAL_FLOW_COMPARISON.md. Migration 0015. Tests: backend/tests/quick_sign.rs, frontend/e2e/quick-sign.spec.ts. Results: docs/TEST_EXECUTION_REPORT.md (2026-12-19).
