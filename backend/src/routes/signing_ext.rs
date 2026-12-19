@@ -28,7 +28,7 @@ async fn capabilities(a: Auth) -> AppResult<Json<Value>> {
     Ok(Json(json!({
         "auth_methods": {"email_link": true, "email_otp": true, "access_code": true, "sms_otp": crate::sms::available(), "id_verification": idv_key().is_some(), "kba": false},
         "signature_levels": {"SES": true, "AES": "controls only (no certification claim)", "QES": std::env::var("QTSP_PROVIDER").map(|v| !v.is_empty()).unwrap_or(false)},
-        "in_person": true, "delegation": true, "reassignment": true, "bulk_send": true, "bulk_download": true,
+        "in_person": true, "delegation": true, "reassignment": true, "bulk_send": false, "bulk_download": true,
     })))
 }
 
