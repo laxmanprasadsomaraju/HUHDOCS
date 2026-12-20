@@ -88,3 +88,13 @@ test.describe("link and preview sweep", () => {
 });
 
 const shot = (p: Page, n: string) => p.screenshot({ path: `${EV}/${n}.png` });
+
+test("contacts CSV import adds valid rows and reports bad ones", async ({ page }) => {
+  await login(page); const u = Date.now();
+  await page.goto("/contacts");
+  const csv = `first_name,last_name,email,title\nNora,Quinn,nora-${u}@client.example,CFO\n"Liam, Jr",Doyle,liam-${u}@client.example,\nBad,Row,not-an-email,\n`;
+  await page.getByTestId("contacts-import").locator("input").setInputFiles({ name: "contacts.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await expect(page.getByText(/Imported 2 contacts; 1 skipped/)).toBeVisible({ timeout: 15_000 });
+  await page.getByPlaceholder(/Search name/).fill(`${u}`);
+  await expect(page.getByText(`nora-${u}@client.example`)).toBeVisible(); await expect(page.getByText("Liam, Jr Doyle")).toBeVisible();
+});

@@ -107,4 +107,4 @@ Broken links found and fixed:
 - Fix: added 6 articles, created an in-app Help centre at `/help` (shared source: `website/content/help`, bundled by `scripts/sync-help.mjs`) and repointed 2 slugs.
 - A Rust unit test now fails if any checklist link has no article.
 
-Also added: **Contacts → Import CSV**. The checklist step said "Import or add contacts", but there was no import.
+Also added: **Contacts → Import CSV**. The checklist step said "Import or add contacts", but there was no import. Its e2e test passed 1/1: 2 rows added, 1 bad row reported.
