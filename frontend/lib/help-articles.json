@@ -1,0 +1,138 @@
+[
+ {
+  "slug": "branding",
+  "title": "Add your logo and brand colour",
+  "summary": "Brand the signing pages, emails and PDFs your customers see.",
+  "category": "Getting started",
+  "order": 1,
+  "body": "## Set your brand\n\nGo to **Settings → Organisation → Branding**. Choose a **brand colour** and add your **logo URL** (it must start with https://). Select **Save**.\n\n## Where it shows\n\nYour colour and logo appear on the signing page, public forms, deal rooms and payment pages your recipients open.\n\n## Custom domain\n\nAdmins can enter a **custom domain** on the same page. It takes effect once your DNS points to your Wigmore Doc deployment.\n"
+ },
+ {
+  "slug": "getting-started",
+  "title": "Create your organisation and invite your team",
+  "summary": "Register, set up MFA and add teammates with the right role.",
+  "category": "Getting started",
+  "order": 1,
+  "body": "## Create your organisation\n\n1. Choose **Start free trial** on this site. You will land on the Wigmore Doc registration page.\n2. Enter your name, work email, organisation name and a password of at least 10 characters. A passphrase works well.\n3. Accept the terms and choose **Create organisation**. You become the organisation’s owner.\n\n## Protect your account\n\nOpen **Settings → Security** and choose **Set up MFA**. Scan the code with an authenticator app and enter the six-digit code to enable it. Owners can require MFA for everyone in the organisation’s security policy.\n\n## Invite teammates\n\nOpen **Settings → Members & roles** and invite people by email. Each person gets one of five roles, which decide what they can see and do. You can add extra permissions to a role where needed.\n\n> Tip: invite at least one other person as a manager so quotes and documents that need approval have someone to approve them. An approver cannot approve their own quote.\n"
+ },
+ {
+  "slug": "first-proposal",
+  "title": "Create a proposal from a template",
+  "summary": "Start from a template, fill merge fields and preview the PDF.",
+  "category": "Documents",
+  "order": 2,
+  "body": "## Start from a template\n\n1. Open **Templates** and pick a template from the gallery. Use the category chips or search to narrow the list.\n2. Create a document from it. Recipient roles and default settings (reminders, expiry, signing order, signer authentication) are copied from the template.\n\n## Edit the document\n\n- Drag blocks from the palette on the left, or type `/` to open the block menu: headings, tables, columns, cover pages, page breaks, landscape sections, images, pricing tables and signature fields.\n- Fill **Merge fields** in the right-hand panel. Values such as `{{client.company}}` are replaced in the preview, the PDF and the signing view.\n- Insert approved clauses from the **Content Library**.\n\n## Check the output\n\nUse **Print preview** or download a **PDF** or **DOCX**. The PDF has exact pages with headers, footers and page numbers; the editor shows page sheets with page-break guides.\n"
+ },
+ {
+  "slug": "import-contacts",
+  "title": "Import or add contacts",
+  "summary": "Add people one by one, import a CSV, or sync them from your CRM.",
+  "category": "Getting started",
+  "order": 2,
+  "body": "## Add a contact\n\nGo to **Contacts → New contact** and enter their first name and email. Last name, phone, title and company are optional.\n\n## Import a CSV\n\nChoose **Contacts → Import CSV**. The file needs an `email` column. These columns are read when present: `first_name`, `last_name`, `phone` and `title`. Each row is added on its own, so one bad row (for example an invalid email) is skipped and reported without stopping the rest. Up to 2,000 rows go in per import.\n\n## Sync from a CRM\n\nConnect HubSpot, Salesforce, Pipedrive or Zoho under **Integrations**, then map their fields to bring contacts across. See *Connect a CRM, accounting or storage app*.\n"
+ },
+ {
+  "slug": "build-a-quote",
+  "title": "Build a quote with the pricing engine",
+  "summary": "Add products, discounts and terms; the engine calculates every total.",
+  "category": "Quotes",
+  "order": 3,
+  "body": "## Create the quote\n\n1. Open **Quotes** and choose **New quote**.\n2. Choose the customer and contact, the term in months and any annual uplift.\n3. Add products from your **Product Catalogue**. Set quantities, line discounts and whether a line is optional.\n4. Choose whether prices are tax-exclusive or tax-inclusive and add a quote-level discount if needed.\n\nThe pricing engine calculates subtotals, discounts, tax, monthly recurring value, total contract value, margin and the payment schedule. You never type a total by hand.\n\n## When approval is needed\n\nIf a quote breaks your approval policy (for example, total contract value above a threshold), the quote shows **Approval required** with the reason. Submit it for approval; a manager decides. Owners set the thresholds in the **Quote approval policy** section of **Settings**.\n\n## Put the quote in a proposal\n\nAdd a **Pricing table** block to your document and link it to the quote. The rows come from the engine and cannot be edited in the document, so the proposal always matches the quote.\n"
+ },
+ {
+  "slug": "product-catalogue",
+  "title": "Build your product catalogue",
+  "summary": "Add products and prices once, then reuse them in every quote.",
+  "category": "Quotes",
+  "order": 3,
+  "body": "## Add a product\n\nGo to **Product Catalogue → New product**. Enter a SKU, a name, the price and whether it is one-time or recurring. A cost is optional and is used for margin checks.\n\n## Price books\n\nEach workspace has a default price book. Prices in quotes come from the price book, and the pricing engine calculates every total, so nobody types totals by hand.\n\n## Export\n\nChoose **Export CSV** to download the catalogue.\n"
+ },
+ {
+  "slug": "quick-sign",
+  "title": "Quick Sign a PDF",
+  "summary": "Upload a PDF, place fields for each party, add emails and send — in four steps.",
+  "category": "Signing",
+  "order": 4,
+  "body": "## 1. Upload\n\nGo to **Quick Sign → Upload PDF**, or choose **Use this template** on a ready template: Mutual NDA, Freelance Services Agreement, or Photo and Media Release.\n\n## 2. Place fields\n\nRename the party with the pencil and add parties with **+**. Drag a field type onto the page, or click a type and draw it with the mouse. **Autodetect fields** finds signature and name lines. Right-click a field to copy, duplicate or delete it. Changes save automatically.\n\n## 3. Add recipients\n\nChoose **Send**, then type an email for each party, or upload a CSV list to send many at once. Untick **Send email** to get links to share yourself. Keep **Preserve order** ticked for one-after-another signing.\n\n## 4. Track\n\nThe **Submissions** page shows each party's status. Use **Copy link** to share a fresh link, **Remind** to nudge, or **Download** once everyone has signed. Signers can also download their copy when they finish.\n"
+ },
+ {
+  "slug": "approvals",
+  "title": "Request and give approvals",
+  "summary": "Send a draft for internal approval before it goes to the customer.",
+  "category": "Documents",
+  "order": 4,
+  "body": "## Request an approval\n\nOpen a draft document and choose **Request approval**. The document moves to *Awaiting approval* and approvers are notified. Templates can be set to **require approval**, so documents made from them cannot be sent until someone approves them.\n\n## Approve or reject\n\nManagers, admins and owners can approve. Open the document and choose **Approve** or **Reject**, and add a reason when you reject. An approved document can then be sent; a rejected one goes back to draft for changes.\n\n## Where it is recorded\n\nEvery request and decision is written to the document's audit trail with who decided and when.\n"
+ },
+ {
+  "slug": "send-for-signature",
+  "title": "Send a document for signature",
+  "summary": "Add recipients, choose signing order, reminders and expiry, then send.",
+  "category": "Signing",
+  "order": 4,
+  "body": "## Add recipients\n\nOpen the document’s recipients panel and add each signer with their name, email and role. Choose **In order** for sequential signing or **Any order** to let everyone sign at once.\n\n## Choose settings\n\n- **Reminders** and **Expires after (days)** — inherited from the template, and changeable per document.\n- **Signer authentication** — an access code or an email one-time passcode.\n- **Fields** — place signature, initials, date, text, checkbox and dropdown fields and assign each to a recipient.\n\n## Send\n\nChoose **Send for signature**. The document is frozen and its revision hashed. Each recipient gets a private, single-use signing link; they do not need an account.\n\n> A document cannot be sent while it has unresolved suggestions or is waiting for approval.\n\n## Signing in person or handing over\n\nYou can host an in-person signing session for a recipient who is with you, reassign a signer who has not signed yet, and signers can delegate to a colleague. Every change is recorded in the audit trail.\n\nSignatures are simple electronic signatures (SES).\n"
+ },
+ {
+  "slug": "track-changes",
+  "title": "Negotiate with track changes and redlines",
+  "summary": "Use suggesting mode, resolve changes and export a redline PDF.",
+  "category": "Collaboration",
+  "order": 5,
+  "body": "## Suggest instead of editing\n\nSwitch the editor toolbar from **Editing** to **Suggesting**. Your insertions and deletions are now shown as tracked changes with your name, and nothing is changed until someone accepts them.\n\n## Comment and mention\n\nSelect text and add a comment. Comments stay anchored to that text as the document changes. Type `@` to mention a colleague.\n\n## Resolve suggestions\n\nReviewers accept or reject each suggestion. The negotiation history beside the document records who proposed and who decided each change.\n\n## Compare versions and export a redline\n\nOpen the version history, choose **Compare** between two versions and download a **Redline PDF** showing what changed.\n\n> Sending is blocked while suggestions are pending, so a counterparty never signs a document with unresolved changes.\n"
+ },
+ {
+  "slug": "signed-documents",
+  "title": "Download signed documents, certificates and audit trails",
+  "summary": "Get the signed PDF, verify its integrity and export evidence.",
+  "category": "Signing",
+  "order": 6,
+  "body": "## After everyone signs\n\nWhen the last recipient signs, Wigmore Doc produces the signed PDF with a certificate page listing each signer, their signing events and the document hash.\n\n## Verify integrity\n\nUse **Verify integrity** on a completed document to check that the signed PDF still matches its recorded hash and that the audit chain is intact.\n\n## Export\n\n- **Signed PDF** for one document.\n- **Bulk download** of several signed documents as a ZIP with a manifest.\n- **Audit trail CSV** for a document (Business plan).\n- Export signed PDFs to Google Drive, OneDrive, SharePoint or Dropbox once that connector is set up.\n\nCompleted documents are locked: they cannot be edited, only duplicated.\n"
+ },
+ {
+  "slug": "contracts-and-renewals",
+  "title": "Track contracts and renewals",
+  "summary": "Keep contracts in the repository and get ahead of notice deadlines.",
+  "category": "Contracts",
+  "order": 7,
+  "body": "## Add contracts\n\nOpen **Contracts**. Use **New contract** to add one by hand or **Import & extract** to upload an existing contract. Extracted values (dates, parties, value) are shown with the passage they came from, and you confirm them before they are saved.\n\n## Dates that matter\n\nEach contract records its effective date, expiry, notice deadline, value and whether it auto-renews. The **Renewal pipeline** lists what is coming up so you can act before a notice deadline passes.\n\n## Obligations and amendments\n\nRecord obligations against a contract and keep amendments with it, so everything about one agreement stays in one place.\n"
+ },
+ {
+  "slug": "migrate-from-pandadoc",
+  "title": "Import your data from PandaDoc",
+  "summary": "Preview, map, import and resume a PandaDoc migration.",
+  "category": "Migration",
+  "order": 8,
+  "body": "## Before you start\n\nGather a PandaDoc export of your contacts, products, templates and documents in the shape of PandaDoc’s public API list responses. For completed documents you want to archive, include the signed PDF.\n\n## Run the migration\n\n1. Open **Integrations** and choose **PandaDoc migration**.\n2. Paste or upload your export.\n3. Optionally change the **field mapping**, for example to read a phone number from a custom field.\n4. Choose **Preview import**. The preview writes nothing: it shows what would be created, skipped as a duplicate, or rejected, and why.\n5. When the preview looks right, run the import.\n\n## Duplicates and resuming\n\nContacts are matched by email, products by SKU, templates by name and documents by PandaDoc ID, so running the same import twice does not create duplicates. If items fail, fix the data and resume the run; only pending and failed items are retried.\n\n## What to check afterwards\n\n- Templates arrive as text: PandaDoc’s API does not expose their layout, so rebuild the design in the editor.\n- Products arrive as one-time charges; mark recurring items.\n- Signed PDFs are stored unchanged with their SHA-256 hash. The original signature evidence remains PandaDoc’s.\n"
+ },
+ {
+  "slug": "connect-claude-mcp",
+  "title": "Connect Claude with the MCP server",
+  "summary": "Create an API key and add Wigmore Doc to Claude Desktop.",
+  "category": "AI & MCP",
+  "order": 9,
+  "body": "## Create an API key\n\nOpen **Developer Centre**, name a key (for example “Claude MCP”), choose its access level and create it. Copy the key when it is shown. The key acts with your role and organisation, so Claude can do only what you can do.\n\n## Add Wigmore Doc to Claude Desktop\n\nAdd an entry like this to Claude Desktop’s MCP configuration, replacing the path, API address and key:\n\n```\n{ \"mcpServers\": { \"wigmore-doc\": {\n    \"command\": \"node\",\n    \"args\": [\"/path/to/mcp-server/index.mjs\"],\n    \"env\": { \"WIGMORE_API_URL\": \"https://your-api-address\",\n             \"WIGMORE_API_KEY\": \"wd_live_...\" } } } }\n```\n\nRestart Claude Desktop. Wigmore Doc’s tools appear in Claude.\n\n## What Claude will ask before doing\n\nTools that send, remind, approve or delete need explicit confirmation, so Claude asks you first. Prices are always calculated by the quote engine, and every call is recorded in the audit trail against the API key. Revoke the key in Developer Centre at any time.\n"
+ },
+ {
+  "slug": "single-sign-on",
+  "title": "Set up single sign-on (OIDC or SAML)",
+  "summary": "Connect your identity provider and enforce SSO for your domains.",
+  "category": "Security",
+  "order": 10,
+  "body": "## Before you start\n\nSingle sign-on is on the Business plan. You need admin access to your identity provider (for example Microsoft Entra ID, Okta or Google Workspace).\n\n## Configure the identity provider\n\n1. Open **Settings → Single sign-on** and choose **OpenID Connect** or **SAML 2.0**.\n2. For OIDC, enter the issuer URL, client ID and client secret, and register the redirect URI shown on the page with your identity provider. For SAML, follow the fields shown for your provider’s metadata.\n3. List the **email domains** that should use SSO.\n4. Optionally create accounts automatically on first sign-in, with a default role.\n5. Save.\n\n## Enforce it\n\nTurn on **Require SSO for these domains** when you are ready. Owners keep their password and MFA as a break-glass route. In **Security policy** you can also require MFA for password sign-in, set the session length and add an IP allow-list.\n\n> SSO has been tested against local test identity providers. Verification with Entra ID, Okta and Google is in progress; if something does not behave as expected, contact us.\n"
+ },
+ {
+  "slug": "connect-integrations",
+  "title": "Connect a CRM, accounting or storage app",
+  "summary": "Connect a provider, map fields and check its logs.",
+  "category": "Integrations",
+  "order": 11,
+  "body": "## Connect\n\nOpen **Integrations**, find the provider and choose **Connect**. For OAuth providers you are sent to the provider to approve access; Wigmore Doc requests the minimum scopes it needs. For key-based providers, paste the key; it is encrypted at rest.\n\n## Map fields\n\nWhere a provider’s fields differ from ours (for example a custom phone field in your CRM), set the field mapping for that connection.\n\n## Check what happened\n\nEvery call to the provider is logged with its operation, status, attempts, duration and record count. Open the connection’s **Logs** to see them.\n\n## Disconnect\n\nDisconnecting deletes the stored credentials and, where the provider supports it, revokes access at the provider. The result is recorded in the audit trail.\n\n> All provider connectors are built and tested against mocks of each provider’s published API. Verification with live accounts is in progress, so check your first sync carefully.\n"
+ },
+ {
+  "slug": "plans-and-billing",
+  "title": "Plans and billing",
+  "summary": "Compare plans, start or change a subscription and see your invoices.",
+  "category": "Account",
+  "order": 12,
+  "body": "## Your plan\n\nGo to **Settings → Plan & billing** to see your current plan, seats and trial days left. New workspaces start a **14-day Growth trial** with no card needed.\n\n## Plans\n\nPrices are per user per month in EUR, excluding VAT.\n\n- **Starter**: €19 monthly, or €15 billed yearly\n- **Growth**: €49 monthly, or €39 billed yearly\n- **Business**: €85 monthly, or €69 billed yearly\n\n## Change or cancel\n\nChoose a plan to check out securely with Stripe, or open the billing portal to change seats, update your card or cancel. If a subscription lapses, your workspace becomes read-only. Nothing is deleted, and you can always export your data.\n"
+ }
+]

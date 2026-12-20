@@ -1,0 +1,11 @@
+document document/draft: Editor 1797735600229
+document document/awaiting_approval: Collab 1797735563209
+document proposal/completed: Proposal Q-2026-00008 – Northbridge Logistics 1797735550817
+document document/declined: decline
+document document/viewed: short-sig
+document document/completed: reuse
+document pdf/viewed: Mutual Non-Disclosure Agreement
+document document/partially_signed: Client Onboarding Pack – Stark Energy
+template Client Intake Form
+quick sign source PDF
+signer PDF preview

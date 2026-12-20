@@ -86,3 +86,25 @@ Real runs on the sandbox:
 Logs: `evidence/test-runs/2026-12-19-*`. Screenshots and signed PDFs: `evidence/28-quick-sign/`.
 
 Defect found and fixed during the run: on phones, the signing page could grow wider than the screen, because the sign grid's single column was sized to its content (`.sign-grid` now `minmax(0,1fr)`). SMS delivery was exercised only against the Twilio contract mock.
+
+## 2026-12-20: full end-to-end re-run after a sandbox reset
+
+The app was rebuilt from scratch: Postgres, API, web, Gotenberg, Mailpit, collab and the Stripe and provider mocks.
+
+| Suite | Result |
+|---|---|
+| Rust full (`cargo test`) | 491 passed, 0 failed; after adding the help-link test, lib re-run 321/321 |
+| Vitest | 83 passed (adds CSV parser and help-centre tests) |
+| Playwright chromium (all specs, including the new link-and-preview sweep) | 86 passed, 1 failed. The failure was a timing race in a test, fixed and then passed 10/10 |
+| Playwright firefox, webkit, mobile-chrome and mobile-safari | 38/38 |
+| Quick Sign, `--repeat-each=3` | 9/9 |
+| Link sweep (`e2e/linkcheck.spec.ts`) | 53 in-app pages crawled, 0 problems: no 404s, no error screens, no runtime errors, no API 5xx. Previews checked: document PDF export per kind and status, template gallery, Quick Sign source PDF, signer PDF preview, public form |
+| Marketing website | Static build OK; 2,216 internal links checked, 0 broken |
+
+Broken links found and fixed:
+
+- The setup checklist's "How?" links pointed to help articles that did not exist (`/help/branding`, `/help/plans-and-billing` and five others).
+- Fix: added 6 articles, created an in-app Help centre at `/help` (shared source: `website/content/help`, bundled by `scripts/sync-help.mjs`) and repointed 2 slugs.
+- A Rust unit test now fails if any checklist link has no article.
+
+Also added: **Contacts → Import CSV**. The checklist step said "Import or add contacts", but there was no import.

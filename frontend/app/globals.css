@@ -489,3 +489,8 @@ tr.dragging, .dragging { opacity: .45; }
 .qs-field-in { display: flex; align-items: center; gap: 4px; max-width: 100%; padding: 0 4px; pointer-events: none; overflow: hidden; }
 .qs-field-label { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .qs-field[data-kind="checkbox"] .qs-field-label, .qs-field[data-kind="radio"] .qs-field-label { display: none; }
+.help-article h2 { font-size: 17px; margin: 22px 0 8px; }
+.help-article h3 { font-size: 15px; margin: 18px 0 6px; }
+.help-article p, .help-article li { line-height: 1.6; }
+.help-article code { background: var(--bg-2, #f3f3f1); padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
+.help-article pre { background: var(--bg-2, #f3f3f1); padding: 12px; border-radius: 8px; overflow-x: auto; }

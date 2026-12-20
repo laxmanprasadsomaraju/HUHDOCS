@@ -3,7 +3,7 @@ import React, { createContext, useContext, useEffect, useMemo, useState } from "
 import { BillingBanner } from "@/components/Billing";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { FileSignature, Home, FileText, LayoutTemplate, Library, Users, Building2, Package, Receipt, ScrollText, DoorOpen, ClipboardList, Workflow, BarChart3, Plug, Code2, Settings, ShieldCheck, Search, Bell, Moon, Sun, ChevronsUpDown, LogOut, Plus, Check , Sparkles , Menu as MenuIcon } from "lucide-react";
+import { LifeBuoy, FileSignature, Home, FileText, LayoutTemplate, Library, Users, Building2, Package, Receipt, ScrollText, DoorOpen, ClipboardList, Workflow, BarChart3, Plug, Code2, Settings, ShieldCheck, Search, Bell, Moon, Sun, ChevronsUpDown, LogOut, Plus, Check , Sparkles , Menu as MenuIcon } from "lucide-react";
 import { api, ago } from "@/lib/api";
 import { useApi } from "./ui";
 
@@ -13,7 +13,7 @@ export const NAV = [
   { section: "Customers", items: [ { href: "/contacts", label: "Contacts", icon: Users, key: "g c" }, { href: "/companies", label: "Companies", icon: Building2 } ] },
   { section: "Revenue", items: [ { href: "/products", label: "Product Catalogue", icon: Package }, { href: "/quotes", label: "Quotes", icon: Receipt, key: "g q" }, { href: "/contracts", label: "Contracts", icon: ScrollText }, { href: "/deal-rooms", label: "Deal Rooms", icon: DoorOpen } ] },
   { section: "Automate", items: [ { href: "/forms", label: "Forms", icon: ClipboardList }, { href: "/workflows", label: "Workflows", icon: Workflow }, { href: "/reports", label: "Reports", icon: BarChart3, key: "g r" }, { href: "/assistant", label: "AI Assistant", icon: Sparkles } ] },
-  { section: "Platform", items: [ { href: "/integrations", label: "Integrations", icon: Plug }, { href: "/developer", label: "Developer Centre", icon: Code2 }, { href: "/settings", label: "Settings", icon: Settings }, { href: "/admin", label: "Administration", icon: ShieldCheck } ] },
+  { section: "Platform", items: [ { href: "/integrations", label: "Integrations", icon: Plug }, { href: "/developer", label: "Developer Centre", icon: Code2 }, { href: "/settings", label: "Settings", icon: Settings }, { href: "/help", label: "Help centre", icon: LifeBuoy }, { href: "/admin", label: "Administration", icon: ShieldCheck } ] },
 ];
 
 const MeCtx = createContext<any>(null);

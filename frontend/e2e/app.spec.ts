@@ -10,7 +10,8 @@ test.describe("authentication & multi-login", () => {
     expect(page.url()).toContain("/login");
   });
   test("unauthenticated app route redirects to login", async ({ page }) => {
-    await page.goto("/documents"); await page.waitForURL(/\/login/); expect(page.url()).toContain("next=");
+    // the client-side redirect can abort the first navigation; assert on where we end up
+    await page.goto("/documents").catch(() => {}); await expect(page).toHaveURL(/\/login\?.*next=/, { timeout: 15_000 });
   });
   test("owner logs in and sees their organisation @xb @mobile", async ({ page }) => {
     await login(page); await openNav(page); await expect(page.locator(".sidebar")).toContainText("Wigmore Demo Ltd");

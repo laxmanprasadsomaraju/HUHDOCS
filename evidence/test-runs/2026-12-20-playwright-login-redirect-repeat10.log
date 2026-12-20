@@ -1,0 +1,15 @@
+
+Running 10 tests using 1 worker
+
+[1/10] [chromium] › e2e/app.spec.ts:12:3 › authentication & multi-login › unauthenticated app route redirects to login
+[2/10] [chromium] › e2e/app.spec.ts:12:3 › authentication & multi-login › unauthenticated app route redirects to login
+[3/10] [chromium] › e2e/app.spec.ts:12:3 › authentication & multi-login › unauthenticated app route redirects to login
+[4/10] [chromium] › e2e/app.spec.ts:12:3 › authentication & multi-login › unauthenticated app route redirects to login
+[5/10] [chromium] › e2e/app.spec.ts:12:3 › authentication & multi-login › unauthenticated app route redirects to login
+[6/10] [chromium] › e2e/app.spec.ts:12:3 › authentication & multi-login › unauthenticated app route redirects to login
+[7/10] [chromium] › e2e/app.spec.ts:12:3 › authentication & multi-login › unauthenticated app route redirects to login
+[8/10] [chromium] › e2e/app.spec.ts:12:3 › authentication & multi-login › unauthenticated app route redirects to login
+[9/10] [chromium] › e2e/app.spec.ts:12:3 › authentication & multi-login › unauthenticated app route redirects to login
+[10/10] [chromium] › e2e/app.spec.ts:12:3 › authentication & multi-login › unauthenticated app route redirects to login
+  10 passed (12.1s)
+EXIT 0

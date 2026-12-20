@@ -36,14 +36,14 @@ async fn status(State(st): State<AppState>, a: Auth) -> AppResult<Json<Value>> {
     let billing_seen: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM subscriptions WHERE org_id=$1 AND (provider_customer_id IS NOT NULL OR status='internal'))").bind(o).fetch_one(&st.pool).await?;
     let steps = vec![
         json!({"key": "branding", "title": "Add your logo and brand colour", "done": brand, "href": "/settings", "help": "branding"}),
-        json!({"key": "team", "title": "Invite a colleague", "done": team, "href": "/settings?tab=members", "help": "invite-team"}),
+        json!({"key": "team", "title": "Invite a colleague", "done": team, "href": "/settings?tab=members", "help": "getting-started"}),
         json!({"key": "contacts", "title": "Import or add contacts", "done": contacts, "href": "/contacts", "help": "import-contacts"}),
         json!({"key": "products", "title": "Add products to your catalogue", "done": products, "href": "/products", "help": "product-catalogue"}),
         json!({"key": "proposal", "title": "Create a proposal from a template", "done": doc, "href": "/templates", "help": "first-proposal"}),
         json!({"key": "quote", "title": "Build a quote", "done": quote, "href": "/quotes", "help": "build-a-quote"}),
         json!({"key": "approval", "title": "Request an approval", "done": approval, "href": "/documents", "help": "approvals"}),
         json!({"key": "send", "title": "Send a document for signature", "done": sent, "href": "/documents", "help": "send-for-signature"}),
-        json!({"key": "signed", "title": "Get a document signed", "done": signed, "href": "/documents?status=completed", "help": "completed-documents"}),
+        json!({"key": "signed", "title": "Get a document signed", "done": signed, "href": "/documents?status=completed", "help": "signed-documents"}),
         json!({"key": "billing", "title": "Review your plan", "done": billing_seen, "href": "/settings?tab=billing", "help": "plans-and-billing"}),
     ];
     let done = steps.iter().filter(|s| s["done"] == true).count();
@@ -90,4 +90,19 @@ async fn remove_sample(State(st): State<AppState>, a: Auth) -> AppResult<Json<Va
     let removed = crate::sample::remove(&st.pool, a.org_id).await?;
     crate::audit::record_pool(&st.pool, a.org_id, None, &a.actor(), "sample_data.removed", removed.clone()).await?;
     Ok(Json(json!({"removed": removed})))
+}
+
+#[cfg(test)]
+mod help_link_tests {
+    /// Every checklist "How?" link must open a real help article (in-app /help and the website share one source).
+    #[test]
+    fn every_help_slug_has_an_article() {
+        let articles: serde_json::Value = serde_json::from_str(include_str!("../../../frontend/lib/help-articles.json")).unwrap();
+        let slugs: Vec<&str> = articles.as_array().unwrap().iter().map(|a| a["slug"].as_str().unwrap()).collect();
+        let re = regex::Regex::new(r#""help": "([a-z0-9-]+)""#).unwrap();
+        let src = include_str!("onboarding.rs");
+        let used: Vec<&str> = re.captures_iter(src).map(|c| c.get(1).unwrap().as_str()).filter(|s| *s != "a-z0-9-").collect();
+        assert!(used.len() >= 10, "{used:?}");
+        for u in used { assert!(slugs.contains(&u), "help article '{u}' is missing"); }
+    }
 }

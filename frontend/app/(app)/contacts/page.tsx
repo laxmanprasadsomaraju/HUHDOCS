@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
-import { Plus, Download, UserX } from "lucide-react";
+import { Plus, Download, UserX, Upload } from "lucide-react";
+import { parseCsv } from "@/lib/csv";
 import { api, fmtDate } from "@/lib/api";
 import { useApi, PageHead, Loading, Empty, FormModal, useToast, Modal } from "@/components/ui";
 
@@ -9,8 +10,24 @@ export default function Contacts() {
   const { data, loading, reload } = useApi<any>(`/contacts?q=${encodeURIComponent(q)}`, [q]);
   const { data: companies } = useApi<any>("/companies?limit=500");
   const opts = (companies?.items || []);
+  // CSV import: columns first_name/first name, last_name, email (required), phone, title. Rows are added one by one so a bad row never blocks the rest.
+  const importCsv = async (text: string) => {
+    const rows = parseCsv(text); if (rows.length < 2) { toast("The CSV has no rows", true); return; }
+    const head = rows[0].map(h => h.trim().toLowerCase().replace(/[\s-]+/g, "_"));
+    const col = (...names: string[]) => head.findIndex(h => names.includes(h));
+    const ci = { first: col("first_name", "firstname", "given_name", "name"), last: col("last_name", "lastname", "surname", "family_name"), email: col("email", "e_mail", "email_address"), phone: col("phone", "mobile", "phone_number"), title: col("title", "job_title") };
+    if (ci.email < 0) { toast("The CSV needs an email column", true); return; }
+    let ok = 0; const failed: string[] = [];
+    for (const [i, r] of rows.slice(1, 2001).entries()) {
+      if (r.every(c => !c.trim())) continue;
+      const email = (r[ci.email] || "").trim(); const first = ((ci.first >= 0 ? r[ci.first] : "") || email.split("@")[0]).trim();
+      try { await api("/contacts", { body: { first_name: first, last_name: ci.last >= 0 ? r[ci.last]?.trim() : undefined, email, phone: ci.phone >= 0 ? r[ci.phone]?.trim() || undefined : undefined, title: ci.title >= 0 ? r[ci.title]?.trim() || undefined : undefined } }); ok++; }
+      catch (e: any) { failed.push(`row ${i + 2}: ${e.message}`); }
+    }
+    toast(`Imported ${ok} contact${ok === 1 ? "" : "s"}${failed.length ? `; ${failed.length} skipped (${failed.slice(0, 2).join("; ")})` : ""}`, failed.length > 0 && ok === 0); reload();
+  };
   return <div className="page">
-    <PageHead title="Contacts" sub={data ? `${data.total} people` : " "} actions={<><input className="input" style={{ width: 240 }} placeholder="Search name, email, company" value={q} onChange={e => setQ(e.target.value)} /><button className="btn primary" onClick={() => setModal({})}><Plus /> New contact</button></>} />
+    <PageHead title="Contacts" sub={data ? `${data.total} people` : " "} actions={<><input className="input" style={{ width: 240 }} placeholder="Search name, email, company" value={q} onChange={e => setQ(e.target.value)} /><label className="btn" data-testid="contacts-import"><Upload /> Import CSV<input type="file" accept=".csv,text/csv" hidden onChange={async e => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; await importCsv(await f.text()); }} /></label><button className="btn primary" onClick={() => setModal({})}><Plus /> New contact</button></>} />
     {loading && !data ? <Loading /> : (data?.items || []).length === 0 ? <div className="panel"><Empty title="No contacts yet" body="Add people you send documents to, or sync them from HubSpot." action={<button className="btn primary" onClick={() => setModal({})}>Add contact</button>} /></div> :
       <div className="table-wrap"><table className="t"><thead><tr><th>Name</th><th>Email</th><th>Company</th><th>Title</th><th>Marketing consent</th><th className="r">Added</th></tr></thead>
         <tbody>{data.items.map((c: any) => <tr key={c.id} className="click" onClick={() => setOpen(c)}><td style={{ fontWeight: 500 }}>{c.first_name} {c.last_name}</td><td className="muted">{c.email}</td><td>{c.company_name || "—"}</td><td className="muted">{c.title || "—"}</td><td>{c.marketing_consent ? <span className="badge b-ok">granted</span> : <span className="badge">not granted</span>}</td><td className="r small muted">{fmtDate(c.created_at)}</td></tr>)}</tbody></table></div>}

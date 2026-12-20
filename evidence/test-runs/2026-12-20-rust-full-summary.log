@@ -1,0 +1,43 @@
+     Running unittests src/lib.rs (/tmp/wt/debug/build/wigmore-api/8d380c4d1c0f4850/out/wigmore_api-8d380c4d1c0f4850)
+test result: ok. 320 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.17s
+     Running unittests src/main.rs (/tmp/wt/debug/build/wigmore-api/dec5bf8a8dea8087/out/wigmore_api-dec5bf8a8dea8087)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/ai_grounded.rs (/tmp/wt/debug/build/wigmore-api/8adace1da36b53ab/out/ai_grounded-8adace1da36b53ab)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.30s
+     Running tests/api_clm.rs (/tmp/wt/debug/build/wigmore-api/32e4d5743b8eeaa5/out/api_clm-32e4d5743b8eeaa5)
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.02s
+     Running tests/api_commerce.rs (/tmp/wt/debug/build/wigmore-api/91da07d1dd590c08/out/api_commerce-91da07d1dd590c08)
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.08s
+     Running tests/api_core.rs (/tmp/wt/debug/build/wigmore-api/aa73f591ef7d3835/out/api_core-aa73f591ef7d3835)
+test result: ok. 44 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 17.47s
+     Running tests/api_phase2.rs (/tmp/wt/debug/build/wigmore-api/25f0aa587d802342/out/api_phase2-25f0aa587d802342)
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.80s
+     Running tests/api_phase3.rs (/tmp/wt/debug/build/wigmore-api/5732bafd92076190/out/api_phase3-5732bafd92076190)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.48s
+     Running tests/api_signing.rs (/tmp/wt/debug/build/wigmore-api/09efc994223e8c10/out/api_signing-09efc994223e8c10)
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.67s
+     Running tests/billing.rs (/tmp/wt/debug/build/wigmore-api/2729326dcb7ad912/out/billing-2729326dcb7ad912)
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.21s
+     Running tests/cpq_golden.rs (/tmp/wt/debug/build/wigmore-api/16dd9513e83778c1/out/cpq_golden-16dd9513e83778c1)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+     Running tests/integrations.rs (/tmp/wt/debug/build/wigmore-api/dd70164225d76ac8/out/integrations-dd70164225d76ac8)
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.80s
+     Running tests/key_rotation.rs (/tmp/wt/debug/build/wigmore-api/579dbba39f9450f3/out/key_rotation-579dbba39f9450f3)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+     Running tests/mail_delivery.rs (/tmp/wt/debug/build/wigmore-api/a350a2fcc7834d28/out/mail_delivery-a350a2fcc7834d28)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.81s
+     Running tests/pdf_fields.rs (/tmp/wt/debug/build/wigmore-api/29ca468494df39c5/out/pdf_fields-29ca468494df39c5)
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.08s
+     Running tests/phase3_misc.rs (/tmp/wt/debug/build/wigmore-api/24b223260d96b7f2/out/phase3_misc-24b223260d96b7f2)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+     Running tests/phase4_security.rs (/tmp/wt/debug/build/wigmore-api/2a086d92ac29cc4e/out/phase4_security-2a086d92ac29cc4e)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.18s
+     Running tests/quick_sign.rs (/tmp/wt/debug/build/wigmore-api/55fcad8ffcb3184a/out/quick_sign-55fcad8ffcb3184a)
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.05s
+     Running tests/scenarios.rs (/tmp/wt/debug/build/wigmore-api/21a294ac3ba7e9f3/out/scenarios-21a294ac3ba7e9f3)
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.85s
+     Running tests/signing_ext.rs (/tmp/wt/debug/build/wigmore-api/45d16e992f59bacc/out/signing_ext-45d16e992f59bacc)
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.39s
+     Running tests/sso.rs (/tmp/wt/debug/build/wigmore-api/50d9938fe97799ec/out/sso-50d9938fe97799ec)
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.45s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
