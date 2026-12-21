@@ -6,6 +6,7 @@ pub mod auth;
 pub mod billing;
 pub mod connectors;
 pub mod cpq;
+pub mod emailrender;
 pub mod error;
 pub mod idempotency;
 pub mod lifecycle;

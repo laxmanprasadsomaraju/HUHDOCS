@@ -64,7 +64,7 @@ async fn list_contacts(State(st): State<AppState>, a: Auth, Query(q): Query<Hash
     let like = format!("%{}%", q.get("q").cloned().unwrap_or_default());
     let limit: i64 = q.get("limit").and_then(|l| l.parse().ok()).unwrap_or(100).min(500);
     let offset: i64 = q.get("offset").and_then(|l| l.parse().ok()).unwrap_or(0);
-    let items: Value = sqlx::query_scalar(&list_sql("SELECT c.id, c.first_name, c.last_name, c.email, c.phone, c.title, c.company_id, co.name AS company_name, c.marketing_consent, c.created_at
+    let items: Value = sqlx::query_scalar(&list_sql("SELECT c.id, c.first_name, c.last_name, c.email, c.phone, c.title, c.company_id, co.name AS company_name, c.marketing_consent, c.tags, c.created_at
         FROM contacts c LEFT JOIN companies co ON co.id=c.company_id WHERE c.org_id=$1 AND c.erased_at IS NULL AND (c.first_name || ' ' || c.last_name ILIKE $2 OR c.email ILIKE $2 OR co.name ILIKE $2)
         ORDER BY c.last_name, c.first_name LIMIT $3 OFFSET $4")).bind(a.org_id).bind(&like).bind(limit).bind(offset).fetch_one(&st.pool).await?;
     let total: i64 = sqlx::query_scalar("SELECT count(*) FROM contacts c LEFT JOIN companies co ON co.id=c.company_id WHERE c.org_id=$1 AND c.erased_at IS NULL AND (c.first_name || ' ' || c.last_name ILIKE $2 OR c.email ILIKE $2 OR co.name ILIKE $2)").bind(a.org_id).bind(&like).fetch_one(&st.pool).await?;
@@ -83,9 +83,9 @@ async fn create_contact(State(st): State<AppState>, a: Auth, Json(b): Json<Value
     let email = req_s(&b, "email")?.to_lowercase();
     if !valid_email(&email) { return Err(AppError::BadRequest("invalid email".into())); }
     let company = owned_company(&st, a.org_id, s(&b, "company_id")).await?;
-    let id: Uuid = sqlx::query_scalar("INSERT INTO contacts (org_id, company_id, first_name, last_name, email, phone, title, marketing_consent) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id")
+    let id: Uuid = sqlx::query_scalar("INSERT INTO contacts (org_id, company_id, first_name, last_name, email, phone, title, marketing_consent, tags) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id")
         .bind(a.org_id).bind(company).bind(req_s(&b, "first_name")?).bind(s(&b, "last_name").unwrap_or_default()).bind(&email).bind(s(&b, "phone")).bind(s(&b, "title"))
-        .bind(b.get("marketing_consent").and_then(|v| v.as_bool()).unwrap_or(false)).fetch_one(&st.pool).await?;
+        .bind(b.get("marketing_consent").and_then(|v| v.as_bool()).unwrap_or(false)).bind(clean_tags(&b["tags"]).unwrap_or_default()).fetch_one(&st.pool).await?;
     crate::worker::emit(&st.pool, a.org_id, "crm.record_updated", json!({"type":"contact","id": id})).await?;
     Ok((StatusCode::CREATED, Json(json!({"id": id}))))
 }
@@ -106,6 +106,7 @@ async fn update_contact(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid
         .bind(id).bind(a.org_id).bind(s(&b, "first_name")).bind(s(&b, "last_name")).bind(s(&b, "email").map(|e| e.to_lowercase())).bind(s(&b, "phone")).bind(s(&b, "title")).bind(company)
         .bind(b.get("marketing_consent").and_then(|v| v.as_bool())).execute(&st.pool).await?.rows_affected();
     if n == 0 { return Err(AppError::NotFound); }
+    if let Some(tags) = clean_tags(&b["tags"]) { sqlx::query("UPDATE contacts SET tags=$3 WHERE id=$1 AND org_id=$2").bind(id).bind(a.org_id).bind(tags).execute(&st.pool).await?; }
     crate::worker::emit(&st.pool, a.org_id, "crm.record_updated", json!({"type":"contact","id": id})).await?;
     Ok(Json(json!({"ok": true})))
 }
@@ -137,4 +138,11 @@ async fn export_contact(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid
     let v = v.ok_or(AppError::NotFound)?;
     audit::record_pool(&st.pool, a.org_id, None, &a.actor(), "gdpr.contact_exported", json!({"contact": id})).await?;
     Ok(Json(json!({"exported_at": chrono::Utc::now(), "subject": v})))
+}
+
+/// Tags: trimmed, lower-cased, deduplicated, at most 20 of 40 chars. Accepts an array or "a; b, c".
+pub fn clean_tags(v: &Value) -> Option<Vec<String>> {
+    let raw: Vec<String> = match v { Value::Array(a) => a.iter().filter_map(|x| x.as_str().map(String::from)).collect(), Value::String(s) => s.split([',', ';']).map(String::from).collect(), _ => return None };
+    let mut out: Vec<String> = raw.into_iter().map(|t| t.trim().to_lowercase().chars().filter(|c| !c.is_control()).take(40).collect::<String>()).filter(|t| !t.is_empty()).collect();
+    out.sort(); out.dedup(); out.truncate(20); Some(out)
 }

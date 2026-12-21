@@ -4,6 +4,7 @@ pub mod ai;
 pub mod ai_grounded;
 pub mod automation;
 pub mod billing;
+pub mod campaigns;
 pub mod collab;
 pub mod catalogue;
 pub mod contracts;
@@ -62,7 +63,8 @@ pub fn router() -> Router<AppState> {
             .merge(billing::routes())
             .merge(support::routes())
             .merge(onboarding::routes())
-            .merge(agent_approvals::routes()))
+            .merge(agent_approvals::routes())
+            .merge(campaigns::routes()))
 }
 
 async fn ready(axum::extract::State(st): axum::extract::State<AppState>) -> (axum::http::StatusCode, Json<Value>) {

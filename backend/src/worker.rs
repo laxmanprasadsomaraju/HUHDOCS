@@ -54,6 +54,7 @@ pub async fn run_once(st: &AppState) -> anyhow::Result<bool> {
         "deliver_webhook" => deliver_webhook(st, org.unwrap(), &payload).await,
         "send_email" => { let e = payload["email_id"].as_str().and_then(|x| Uuid::parse_str(x).ok()).ok_or(AppError::BadRequest("email_id".into()))?; crate::mailer::deliver(st, e).await }
         "finalize_document" => { let d = payload["document_id"].as_str().and_then(|x| Uuid::parse_str(x).ok()).ok_or(AppError::BadRequest("document_id".into()))?; routes::signing::finalize(st, org.unwrap(), d).await }
+        "campaign_send" => routes::campaigns::run_send_job(st, org.unwrap(), &payload).await,
         "connector_sync" => routes::integrations::run_sync_job(st, org.unwrap(), &payload).await,
         other => Err(AppError::BadRequest(format!("unknown job kind {other}"))),
     };
@@ -73,6 +74,8 @@ pub async fn drain(st: &AppState) -> anyhow::Result<usize> { let mut n = 0; whil
 
 /// Periodic housekeeping: reminders, expiry, contract status, scheduled workflow triggers.
 pub async fn scheduled(st: &AppState) -> anyhow::Result<()> {
+    // Scheduled email campaigns whose time has come
+    routes::campaigns::start_due(&st.pool).await?;
     // Expire documents past their expiry date
     let expired: Vec<(Uuid, Uuid)> = sqlx::query_as("SELECT id, org_id FROM documents WHERE status IN ('sent','viewed','partially_signed') AND expires_at < now()").fetch_all(&st.pool).await?;
     for (d, o) in expired { let _ = routes::documents::set_status(st, o, d, "expired", "system", json!({"reason":"expiry date reached"})).await; sqlx::query("UPDATE recipients SET token_hash=NULL WHERE document_id=$1").bind(d).execute(&st.pool).await?; }
