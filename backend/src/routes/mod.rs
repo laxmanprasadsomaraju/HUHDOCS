@@ -13,6 +13,7 @@ pub mod dealrooms;
 pub mod documents;
 pub mod identity;
 pub mod integrations;
+pub mod journeys;
 pub mod migration;
 pub mod onboarding;
 pub mod pdf_fields;
@@ -64,7 +65,8 @@ pub fn router() -> Router<AppState> {
             .merge(support::routes())
             .merge(onboarding::routes())
             .merge(agent_approvals::routes())
-            .merge(campaigns::routes()))
+            .merge(campaigns::routes())
+            .merge(journeys::routes()))
 }
 
 async fn ready(axum::extract::State(st): axum::extract::State<AppState>) -> (axum::http::StatusCode, Json<Value>) {

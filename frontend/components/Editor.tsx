@@ -94,6 +94,10 @@ export const DocEditor = forwardRef<EditorHandle, { content: any; editable: bool
     ...BLOCKS.map(b => ({ key: b.key, label: b.label, group: b.group, run: (e: any) => e.chain().focus().insertContent(b.content).run() })),
     { key: "image", label: "Image (upload)", group: "Media", run: (e: any) => pickImage(e) },
     { key: "youtube", label: "YouTube video", group: "Media", run: (e: any) => { const u = prompt("YouTube link"); if (u) e.chain().focus().setYoutubeVideo({ src: u }).run(); } },
+    { key: "twitch", label: "Twitch video", group: "Media", run: (e: any) => { const u = prompt("Twitch video, clip or channel link"); if (u) e.chain().focus().setTwitchVideo({ src: u }).run(); } },
+    { key: "audio", label: "Audio (MP3/OGG link)", group: "Media", run: (e: any) => { const u = prompt("https link to an audio file"); if (u && /^https:\/\//.test(u)) e.chain().focus().setAudio({ src: u }).run(); } },
+    { key: "ruby", label: "Ruby annotation", group: "Text", run: (e: any) => { const rt = prompt("Annotation shown above the selected text (for example a pronunciation)"); if (rt) e.chain().focus().setRubyText({ rt }).run(); } },
+    { key: "markdown", label: "Paste Markdown", group: "Text", run: (e: any) => { const md = prompt("Paste Markdown"); if (md) e.chain().focus().insertContent(md, { contentType: "markdown" }).run(); } },
     { key: "imath", label: "Formula (inline)", group: "Text", run: (e: any) => { const l = prompt("LaTeX formula", "E = mc^2"); if (l) e.chain().focus().insertInlineMath({ latex: l }).run(); } },
   ], []);
   const editor = useEditor({

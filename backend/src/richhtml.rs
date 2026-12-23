@@ -68,6 +68,7 @@ fn text_with_marks(n: &Value, ctx: &Ctx) -> String {
                 "commentAnchor" => t,
                 "code" => format!("<code>{t}</code>"),
                 "subscript" => format!("<sub>{t}</sub>"),
+                "rubyText" => match a.get("rt").and_then(|r| r.as_str()) { Some(rt) => format!("<ruby>{t}<rt>{}</rt></ruby>", esc(rt)), None => t },
                 "superscript" => format!("<sup>{t}</sup>"),
                 "link" => match a.get("href").and_then(|h| h.as_str()).and_then(safe_href) { Some(h) => format!("<a href=\"{h}\">{t}</a>"), None => t },
                 "highlight" => { let c = a.get("color").and_then(|c| c.as_str()).filter(|c| css_ok(c)).unwrap_or("#fff3a3"); format!("<mark style=\"background:{c}\">{t}</mark>") }
@@ -202,6 +203,7 @@ fn node(n: &Value, ctx: &Ctx, out: &mut String) {
             }
         }
         "paymentBlock" => out.push_str("<div class=\"payment\">Payment is collected online after signing, according to the quote's payment schedule.</div>"),
+        "audio" | "twitch" => { let src = s(n, "/attrs/src").unwrap_or(""); let what = if n["type"] == "audio" { "Audio" } else { "Twitch video" }; out.push_str(&match safe_href(src) { Some(h) => format!("<p class=\"embed\">{what}: <a href=\"{h}\">{h}</a></p>"), None => format!("<p class=\"embed\">[{what}]</p>") }); }
         "video" | "youtube" => { let src = s(n, "/attrs/src").unwrap_or(""); out.push_str(&match safe_href(src) { Some(h) => format!("<p class=\"embed\">Video: <a href=\"{h}\">{h}</a></p>"), None => "<p class=\"embed\">[Video]</p>".into() }); }
         "details" => { out.push_str("<div class=\"details\">"); children(n, ctx, out); out.push_str("</div>"); }
         "detailsSummary" => out.push_str(&format!("<p class=\"details-summary\"><strong>{}</strong></p>", inline(n, ctx))),
@@ -359,6 +361,12 @@ mod tests {
     use super::*;
     use serde_json::json;
     fn html(doc: Value) -> String { let v = Map::new(); let a = HashMap::new(); document_html("T", &doc, &Ctx { vars: &v, assets: &a }, &json!({}), "#123456", None) }
+    #[test] fn media_and_ruby_render() {
+        let h = body(json!({"type":"doc","content":[{"type":"audio","attrs":{"src":"https://cdn.example/a.mp3"}},{"type":"twitch","attrs":{"src":"javascript:alert(1)"}},
+            {"type":"paragraph","content":[{"type":"text","text":"漢字","marks":[{"type":"rubyText","attrs":{"rt":"かん<じ>"}}]}]}]}));
+        assert!(h.contains("Audio: <a href=\"https://cdn.example/a.mp3\"") && h.contains("[Twitch video]") && !h.contains("javascript:"), "{h}");
+        assert!(h.contains("<ruby>漢字<rt>かん&lt;じ&gt;</rt></ruby>"), "{h}");
+    }
     #[test] fn new_tiptap_nodes_render() {
         let h = body(json!({"type":"doc","content":[{"type":"tableOfContentsBlock"},{"type":"heading","attrs":{"level":1},"content":[{"type":"text","text":"Scope"}]},{"type":"heading","attrs":{"level":2},"content":[{"type":"text","text":"Pricing <b>"}]},
             {"type":"details","content":[{"type":"detailsSummary","content":[{"type":"text","text":"FAQ"}]},{"type":"detailsContent","content":[{"type":"paragraph","content":[{"type":"text","text":"Answer"}]}]}]},

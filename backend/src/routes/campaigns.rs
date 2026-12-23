@@ -43,6 +43,8 @@ pub fn routes() -> Router<AppState> {
         .route("/email-campaigns/{id}/report", get(report))
         .route("/email-campaigns/{id}/recipients", get(recipients))
         .route("/email-campaigns/{id}/recipients.csv", get(recipients_csv))
+        .route("/email-recipients/suggest", get(suggest_recipients))
+        .route("/email-recipients/expand", post(expand_recipients))
         .route("/email-suppressions", get(list_suppressions).post(add_suppression))
         .route("/email-suppressions/{email}", axum::routing::delete(remove_suppression))
         .route("/documents/{id}/campaigns", get(campaigns_for_document))
@@ -52,11 +54,11 @@ pub fn routes() -> Router<AppState> {
         .route("/public/campaign-doc/{token}/{doc}", get(campaign_document))
 }
 
-fn base(st: &AppState) -> String { st.cfg.public_app_url.trim_end_matches('/').to_string() }
-fn tok_hash(t: &str) -> String { sha256_hex(format!("ec:{t}").as_bytes()) }
-fn click_sig(st: &AppState, token: &str, url: &str) -> String { hmac_sha256_hex(st.cfg.credentials_key.as_bytes(), format!("click:{token}\n{url}").as_bytes()) }
+pub(crate) fn base(st: &AppState) -> String { st.cfg.public_app_url.trim_end_matches('/').to_string() }
+pub(crate) fn tok_hash(t: &str) -> String { sha256_hex(format!("ec:{t}").as_bytes()) }
+pub(crate) fn click_sig(st: &AppState, token: &str, url: &str) -> String { hmac_sha256_hex(st.cfg.credentials_key.as_bytes(), format!("click:{token}\n{url}").as_bytes()) }
 fn color_ok(v: &str) -> bool { regex::Regex::new(r"^#[0-9a-fA-F]{6}$").unwrap().is_match(v) }
-fn str_arr(v: &Value) -> Vec<String> { v.as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default() }
+pub(crate) fn str_arr(v: &Value) -> Vec<String> { v.as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default() }
 fn uuid_arr(v: &Value) -> Vec<Uuid> { str_arr(v).iter().filter_map(|x| Uuid::parse_str(x).ok()).collect() }
 
 // ───────────────────────── brand kits ─────────────────────────
@@ -69,13 +71,13 @@ pub async fn default_kit(pool: &PgPool, org: Uuid) -> AppResult<Value> {
     sqlx::query("INSERT INTO brand_kits (org_id, name, is_default, logo_url, primary_color) SELECT id, name, true, brand_logo_url, coalesce(nullif(brand_color,''),'#1f3a2e') FROM organizations WHERE id=$1 ON CONFLICT DO NOTHING").bind(org).execute(pool).await?;
     Ok(sqlx::query_scalar(&one_sql(&format!("SELECT {KIT_COLS} FROM brand_kits WHERE org_id=$1 AND is_default"))).bind(org).fetch_one(pool).await?)
 }
-async fn kit(st: &AppState, org: Uuid, id: Option<Uuid>) -> AppResult<Value> {
+pub(crate) async fn kit(st: &AppState, org: Uuid, id: Option<Uuid>) -> AppResult<Value> {
     match id {
         Some(id) => sqlx::query_scalar::<_, Value>(&one_sql(&format!("SELECT {KIT_COLS} FROM brand_kits WHERE id=$1 AND org_id=$2"))).bind(id).bind(org).fetch_optional(&st.pool).await?.ok_or(AppError::NotFound),
         None => default_kit(&st.pool, org).await,
     }
 }
-async fn org_name(pool: &PgPool, org: Uuid) -> AppResult<String> { Ok(sqlx::query_scalar("SELECT name FROM organizations WHERE id=$1").bind(org).fetch_one(pool).await?) }
+pub(crate) async fn org_name(pool: &PgPool, org: Uuid) -> AppResult<String> { Ok(sqlx::query_scalar("SELECT name FROM organizations WHERE id=$1").bind(org).fetch_one(pool).await?) }
 
 async fn list_kits(State(st): State<AppState>, a: Auth) -> AppResult<Json<Value>> {
     a.require("read")?; default_kit(&st.pool, a.org_id).await?;
@@ -187,7 +189,7 @@ async fn tags(State(st): State<AppState>, a: Auth) -> AppResult<Json<Value>> {
 
 // ───────────────────────── templates ─────────────────────────
 
-fn clean_design(v: &Value) -> AppResult<Value> {
+pub(crate) fn clean_design(v: &Value) -> AppResult<Value> {
     let blocks = v["blocks"].as_array().ok_or(AppError::BadRequest("design.blocks must be an array".into()))?;
     if blocks.len() > 80 { return Err(AppError::BadRequest("at most 80 blocks".into())); }
     const KINDS: [&str; 9] = ["heading", "text", "button", "image", "divider", "spacer", "columns", "document", "social"];
@@ -233,7 +235,7 @@ async fn archive_template(State(st): State<AppState>, a: Auth, Path(id): Path<Uu
 
 // ───────────────────────── campaigns ─────────────────────────
 
-const CAMP_COLS: &str = "c.id, c.name, c.subject, c.preheader, c.from_name, c.reply_to, c.brand_kit_id, c.theme, c.design, c.audience, c.tags, c.attach_documents, c.track_opens, c.track_clicks,
+const CAMP_COLS: &str = "c.id, c.kind, c.to_emails, c.cc_emails, c.bcc_emails, c.journey_id, c.journey_step, c.name, c.subject, c.preheader, c.from_name, c.reply_to, c.brand_kit_id, c.theme, c.design, c.audience, c.tags, c.attach_documents, c.track_opens, c.track_clicks,
     c.status, c.scheduled_at, c.schedule_tz, c.started_at, c.sent_at, c.last_error, c.created_at, c.updated_at, u.name AS created_by_name,
     (SELECT json_build_object('total', count(*), 'pending', count(*) FILTER (WHERE r.status='pending'), 'queued', count(*) FILTER (WHERE r.status='queued'), 'sent', count(*) FILTER (WHERE r.status='sent'),
         'failed', count(*) FILTER (WHERE r.status='failed'), 'skipped', count(*) FILTER (WHERE r.status='skipped'), 'opened', count(*) FILTER (WHERE r.first_opened_at IS NOT NULL),
@@ -247,7 +249,7 @@ async fn get_one(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>) -> A
 
 async fn list(State(st): State<AppState>, a: Auth, Query(q): Query<HashMap<String, String>>) -> AppResult<Json<Value>> {
     a.require("read")?;
-    let items: Value = sqlx::query_scalar(&list_sql(&format!("SELECT {CAMP_COLS} FROM email_campaigns c LEFT JOIN users u ON u.id=c.created_by WHERE c.org_id=$1 AND c.archived_at IS NULL
+    let items: Value = sqlx::query_scalar(&list_sql(&format!("SELECT {CAMP_COLS} FROM email_campaigns c LEFT JOIN users u ON u.id=c.created_by WHERE c.org_id=$1 AND c.archived_at IS NULL AND c.kind <> 'journey'
         AND ($2::text IS NULL OR c.status=$2) AND ($3::text IS NULL OR $3 = ANY(c.tags)) AND ($4::text IS NULL OR c.name ILIKE '%'||$4||'%' OR c.subject ILIKE '%'||$4||'%') ORDER BY coalesce(c.sent_at, c.scheduled_at, c.updated_at) DESC LIMIT 200")))
         .bind(a.org_id).bind(q.get("status").filter(|s| !s.is_empty())).bind(q.get("tag").filter(|s| !s.is_empty())).bind(q.get("q").filter(|s| !s.is_empty())).fetch_one(&st.pool).await?;
     Ok(Json(json!({"items": items})))
@@ -273,19 +275,35 @@ async fn create(State(st): State<AppState>, a: Auth, Json(b): Json<Value>) -> Ap
         for blk in blocks.iter_mut().filter(|x| x["type"] == "document" && x["props"]["document_id"].as_str().unwrap_or("").is_empty()) { if let Some(d) = it.next() { blk["props"]["document_id"] = json!(d); } }
         for d in it { blocks.push(json!({"id": format!("doc-{}", &d.to_string()[..8]), "type": "document", "props": {"document_id": d, "label": "View document"}})); }
     }
-    let name = s(&b, "name").filter(|n| !n.trim().is_empty()).unwrap_or_else(|| if subject.is_empty() { "Untitled campaign".into() } else { subject.clone() });
-    let id: Uuid = sqlx::query_scalar("INSERT INTO email_campaigns (org_id, name, subject, preheader, from_name, brand_kit_id, theme, design, tags, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id")
-        .bind(a.org_id).bind(name.chars().take(160).collect::<String>()).bind(&subject).bind(&pre).bind(k["name"].as_str().unwrap_or(""))
-        .bind(k["id"].as_str().and_then(|x| Uuid::parse_str(x).ok())).bind(&theme).bind(clean_design(&design)?).bind(super::crm::clean_tags(&b["tags"]).unwrap_or_default()).bind(a.user_id).fetch_one(&st.pool).await?;
+    let kind = s(&b, "kind").unwrap_or_else(|| "broadcast".into());
+    if kind != "broadcast" && kind != "direct" { return Err(AppError::BadRequest("kind must be 'broadcast' or 'direct'".into())); }
+    let (to, cc, bcc) = (clean_emails(&b["to"], "To")?.unwrap_or_default(), clean_emails(&b["cc"], "Cc")?.unwrap_or_default(), clean_emails(&b["bcc"], "Bcc")?.unwrap_or_default());
+    let name = s(&b, "name").filter(|n| !n.trim().is_empty()).unwrap_or_else(|| if subject.is_empty() { if kind == "direct" { "New email".into() } else { "Untitled campaign".into() } } else { subject.clone() });
+    let id: Uuid = sqlx::query_scalar("INSERT INTO email_campaigns (org_id, name, subject, preheader, from_name, brand_kit_id, theme, design, tags, created_by, kind, to_emails, cc_emails, bcc_emails) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id")
+        .bind(a.org_id).bind(name.chars().take(160).collect::<String>()).bind(s(&b, "subject").unwrap_or(subject.clone())).bind(&pre).bind(k["name"].as_str().unwrap_or(""))
+        .bind(k["id"].as_str().and_then(|x| Uuid::parse_str(x).ok())).bind(&theme).bind(clean_design(&design)?).bind(super::crm::clean_tags(&b["tags"]).unwrap_or_default()).bind(a.user_id)
+        .bind(&kind).bind(&to).bind(&cc).bind(&bcc).fetch_one(&st.pool).await?;
     crate::audit::record_pool(&st.pool, a.org_id, None, &a.actor(), "campaign.created", json!({"id": id, "name": name})).await?;
     Ok((StatusCode::CREATED, Json(load(&st, a.org_id, id).await?)))
 }
 
-async fn owned_doc(st: &AppState, org: Uuid, id: Uuid) -> AppResult<String> {
+pub(crate) async fn owned_doc(st: &AppState, org: Uuid, id: Uuid) -> AppResult<String> {
     sqlx::query_scalar("SELECT title FROM documents WHERE id=$1 AND org_id=$2 AND deleted_at IS NULL").bind(id).bind(org).fetch_optional(&st.pool).await?.ok_or(AppError::BadRequest("a document in this campaign no longer exists".into()))
 }
 
-fn clean_audience(v: &Value) -> AppResult<Value> {
+/// A To/CC/BCC list: trimmed, lower-cased, de-duplicated, every address valid. None when absent.
+pub(crate) fn clean_emails(v: &Value, what: &str) -> AppResult<Option<Vec<String>>> {
+    let raw: Vec<String> = match v { Value::Array(a) => a.iter().filter_map(|x| x.as_str().map(String::from)).collect(), Value::String(s) => s.split([',', ';', ' ', '\n']).map(String::from).collect(), Value::Null => return Ok(None), _ => return Err(AppError::BadRequest(format!("{what} must be a list of emails"))) };
+    let mut out: Vec<String> = vec![];
+    for e in raw.into_iter().map(|e| e.trim().trim_matches(['<', '>']).to_lowercase()).filter(|e| !e.is_empty()) {
+        if !valid_email(&e) { return Err(AppError::BadRequest(format!("{e} in {what} is not a valid email"))); }
+        if !out.contains(&e) { out.push(e); }
+    }
+    if out.len() > 50 { return Err(AppError::BadRequest(format!("{what} can hold at most 50 addresses"))); }
+    Ok(Some(out))
+}
+
+pub(crate) fn clean_audience(v: &Value) -> AppResult<Value> {
     let consent = v["consent"].as_str().unwrap_or("marketing");
     if !["marketing", "all"].contains(&consent) { return Err(AppError::BadRequest("consent must be 'marketing' or 'all'".into())); }
     let m = v["match"].as_str().unwrap_or("any"); if !["any", "all"].contains(&m) { return Err(AppError::BadRequest("match must be 'any' or 'all'".into())); }
@@ -303,6 +321,10 @@ async fn update(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>, Json(
     if let Some(t) = s(&b, "theme") { if !er::theme_ok(&t) { return Err(AppError::BadRequest("unknown theme".into())); } }
     let kit_id = match s(&b, "brand_kit_id") { Some(k) => { let k = parse_uuid(&k)?; kit(&st, a.org_id, Some(k)).await?; Some(k) } None => None };
     let clip = |k: &str, n: usize| s(&b, k).map(|v| v.chars().filter(|c| *c != '\r' && *c != '\n').take(n).collect::<String>());
+    if let Some(k) = s(&b, "kind") { if k != "broadcast" && k != "direct" { return Err(AppError::BadRequest("kind must be 'broadcast' or 'direct'".into())); } }
+    let (to, cc, bcc) = (clean_emails(&b["to"], "To")?, clean_emails(&b["cc"], "Cc")?, clean_emails(&b["bcc"], "Bcc")?);
+    sqlx::query("UPDATE email_campaigns SET kind=coalesce($3,kind), to_emails=coalesce($4,to_emails), cc_emails=coalesce($5,cc_emails), bcc_emails=coalesce($6,bcc_emails) WHERE id=$1 AND org_id=$2")
+        .bind(id).bind(a.org_id).bind(s(&b, "kind")).bind(to).bind(cc).bind(bcc).execute(&st.pool).await?;
     sqlx::query("UPDATE email_campaigns SET name=coalesce($3,name), subject=coalesce($4,subject), preheader=coalesce($5,preheader), from_name=coalesce($6,from_name), reply_to=CASE WHEN $7::text IS NULL THEN reply_to ELSE nullif($7,'') END,
         brand_kit_id=coalesce($8,brand_kit_id), theme=coalesce($9,theme), design=coalesce($10,design), audience=coalesce($11,audience), tags=coalesce($12,tags), attach_documents=coalesce($13,attach_documents),
         track_opens=coalesce($14,track_opens), track_clicks=coalesce($15,track_clicks), updated_at=now() WHERE id=$1 AND org_id=$2")
@@ -320,20 +342,20 @@ async fn archive(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>) -> A
 }
 async fn duplicate(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>) -> AppResult<(StatusCode, Json<Value>)> {
     a.require("write")?; load(&st, a.org_id, id).await?;
-    let nid: Uuid = sqlx::query_scalar("INSERT INTO email_campaigns (org_id, name, subject, preheader, from_name, reply_to, brand_kit_id, theme, design, audience, tags, attach_documents, track_opens, track_clicks, created_by)
-        SELECT org_id, left(name || ' (copy)', 160), subject, preheader, from_name, reply_to, brand_kit_id, theme, design, audience, tags, attach_documents, track_opens, track_clicks, $3 FROM email_campaigns WHERE id=$1 AND org_id=$2 RETURNING id")
+    let nid: Uuid = sqlx::query_scalar("INSERT INTO email_campaigns (org_id, name, subject, preheader, from_name, reply_to, brand_kit_id, theme, design, audience, tags, attach_documents, track_opens, track_clicks, created_by, kind, to_emails, cc_emails, bcc_emails)
+        SELECT org_id, left(name || ' (copy)', 160), subject, preheader, from_name, reply_to, brand_kit_id, theme, design, audience - 'attachments', tags, attach_documents, track_opens, track_clicks, $3, CASE WHEN kind='journey' THEN 'broadcast' ELSE kind END, to_emails, cc_emails, bcc_emails FROM email_campaigns WHERE id=$1 AND org_id=$2 RETURNING id")
         .bind(id).bind(a.org_id).bind(a.user_id).fetch_one(&st.pool).await?;
     Ok((StatusCode::CREATED, Json(load(&st, a.org_id, nid).await?)))
 }
 
 // ── rendering ──
 
-fn contact_vars(org_name: &str, sender: &str, c: &Value) -> serde_json::Map<String, Value> {
+pub(crate) fn contact_vars(org_name: &str, sender: &str, c: &Value) -> serde_json::Map<String, Value> {
     let first = c["first_name"].as_str().unwrap_or(""); let last = c["last_name"].as_str().unwrap_or("");
     json!({"first_name": first, "last_name": last, "full_name": format!("{first} {last}").trim(), "email": c["email"], "company": c["company_name"].as_str().unwrap_or(""),
         "title": c["title"].as_str().unwrap_or(""), "org_name": org_name, "sender_name": sender}).as_object().unwrap().clone()
 }
-async fn doc_titles(st: &AppState, org: Uuid, design: &Value) -> AppResult<HashMap<String, String>> {
+pub(crate) async fn doc_titles(st: &AppState, org: Uuid, design: &Value) -> AppResult<HashMap<String, String>> {
     let ids: Vec<Uuid> = er::document_ids(design).iter().filter_map(|x| Uuid::parse_str(x).ok()).collect();
     let rows: Vec<(Uuid, String)> = sqlx::query_as("SELECT id, title FROM documents WHERE org_id=$1 AND id = ANY($2) AND deleted_at IS NULL").bind(org).bind(&ids).fetch_all(&st.pool).await?;
     Ok(rows.into_iter().map(|(i, t)| (i.to_string(), t)).collect())
@@ -354,7 +376,8 @@ async fn preview(State(st): State<AppState>, a: Auth, Json(b): Json<Value>) -> A
     let theme = s(&b, "theme").unwrap_or_else(|| k["email_theme"].as_str().unwrap_or("classic").into());
     let (html, text) = {
         let link = |u: &str| u.to_string();
-        let docf = |id: &str| titles.get(id).map(|t| (format!("{}/documents/{id}", base(&st)), t.clone()));
+        // an unchosen (or deleted) document still shows as a placeholder card, so it can be clicked and set
+        let docf = |id: &str| Some(match titles.get(id) { Some(t) => (format!("{}/documents/{id}", base(&st)), t.clone()), None => ("#".to_string(), "Choose a document in the block settings".to_string()) });
         let ctx = er::Ctx { vars: &vars, link: &link, document: &docf, unsubscribe_url: Some(format!("{}/unsubscribe-preview", base(&st))), open_pixel: None };
         er::render(&theme, &brand, &design, &s(&b, "subject").unwrap_or_default(), &s(&b, "preheader").unwrap_or_default(), &ctx)
     };
@@ -363,9 +386,9 @@ async fn preview(State(st): State<AppState>, a: Auth, Json(b): Json<Value>) -> A
 
 // ── audience ──
 
-struct Audience { eligible: Vec<Value>, skipped: Vec<(Value, &'static str)>, matched: i64 }
+pub(crate) struct Audience { pub eligible: Vec<Value>, pub skipped: Vec<(Value, &'static str)>, pub matched: i64 }
 
-async fn resolve_audience(pool: &PgPool, org: Uuid, aud: &Value) -> AppResult<Audience> {
+pub(crate) async fn resolve_audience(pool: &PgPool, org: Uuid, aud: &Value) -> AppResult<Audience> {
     let aud = clean_audience(aud)?;
     let tags = str_arr(&aud["tags"]); let all_tags = aud["match"] == "all";
     let rows: Vec<Value> = sqlx::query_scalar("SELECT row_to_json(t) FROM (SELECT c.id, c.first_name, c.last_name, lower(c.email) AS email, c.title, c.marketing_consent, co.name AS company_name, c.tags,
@@ -403,12 +426,19 @@ async fn audience_preview(State(st): State<AppState>, a: Auth, Json(b): Json<Val
 async fn ready_to_send(st: &AppState, org: Uuid, c: &Value) -> AppResult<i64> {
     if c["subject"].as_str().unwrap_or("").trim().is_empty() { return Err(AppError::BadRequest("add a subject line".into())); }
     if c["design"]["blocks"].as_array().map(|a| a.is_empty()).unwrap_or(true) { return Err(AppError::BadRequest("the email has no content yet".into())); }
-    let k = kit(st, org, c["brand_kit_id"].as_str().and_then(|x| Uuid::parse_str(x).ok())).await?;
-    if k["company_address"].as_str().unwrap_or("").trim().len() < 8 { return Err(AppError::BadRequest("add your postal address to the brand kit; marketing emails must include it".into())); }
     for d in er::document_ids(&c["design"]) {
         if d.is_empty() { return Err(AppError::BadRequest("a document block has no document chosen".into())); }
         owned_doc(st, org, parse_uuid(&d)?).await?;
     }
+    if c["kind"] == "direct" {
+        let n = |k: &str| c[k].as_array().map(|a| a.len()).unwrap_or(0);
+        if n("to_emails") == 0 { return Err(AppError::BadRequest("add at least one address in To".into())); }
+        if n("to_emails") + n("cc_emails") + n("bcc_emails") > 50 { return Err(AppError::BadRequest("a direct email can go to at most 50 addresses; use a campaign for more".into())); }
+        return Ok((n("to_emails") + n("cc_emails") + n("bcc_emails")) as i64);
+    }
+    if c["bcc_emails"].as_array().map(|a| a.len()).unwrap_or(0) > 5 { return Err(AppError::BadRequest("a campaign can BCC at most 5 addresses (each gets a copy of every email)".into())); }
+    let k = kit(st, org, c["brand_kit_id"].as_str().and_then(|x| Uuid::parse_str(x).ok())).await?;
+    if k["company_address"].as_str().unwrap_or("").trim().len() < 8 { return Err(AppError::BadRequest("add your postal address to the brand kit; marketing emails must include it".into())); }
     if c["audience"]["consent"] == "all" && c["audience"]["lawful_basis_confirmed"] != true { return Err(AppError::BadRequest("confirm you have a lawful basis to email contacts who have not opted in".into())); }
     let au = resolve_audience(&st.pool, org, &c["audience"]).await?;
     if au.eligible.is_empty() { return Err(AppError::BadRequest("nobody in this audience can receive the campaign (check tags and marketing consent)".into())); }
@@ -439,7 +469,7 @@ async fn send_now(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>) -> 
     Ok(Json(load(&st, a.org_id, id).await?))
 }
 
-async fn start(pool: &PgPool, org: Uuid, id: Uuid) -> AppResult<()> {
+pub async fn start(pool: &PgPool, org: Uuid, id: Uuid) -> AppResult<()> {
     let n = sqlx::query("UPDATE email_campaigns SET status='sending', scheduled_at=coalesce(scheduled_at, now()), updated_at=now() WHERE id=$1 AND org_id=$2 AND status IN ('draft','scheduled')").bind(id).bind(org).execute(pool).await?.rows_affected();
     if n == 1 { crate::worker::enqueue(pool, Some(org), "campaign_send", json!({"campaign_id": id}), 0, None).await?; }
     Ok(())
@@ -493,7 +523,12 @@ pub async fn run_send_job(st: &AppState, org: Uuid, payload: &Value) -> AppResul
     let c = match sqlx::query_scalar::<_, Value>(&one_sql(&format!("SELECT {CAMP_COLS} FROM email_campaigns c LEFT JOIN users u ON u.id=c.created_by WHERE c.id=$1 AND c.org_id=$2"))).bind(id).bind(org).fetch_optional(&st.pool).await? { Some(c) => c, None => return Ok(()) };
     if c["status"] != "sending" { return Ok(()); }
     if c["started_at"].is_null() {
-        let au = resolve_audience(&st.pool, org, &c["audience"]).await?;
+        let au = if c["kind"] == "direct" {
+            // one message to everyone in To/CC/BCC: one tracking row, named after the first To address
+            let first = c["to_emails"][0].as_str().unwrap_or("").to_string();
+            let contact: Option<Value> = sqlx::query_scalar("SELECT row_to_json(t) FROM (SELECT c.id, c.first_name, c.last_name, lower(c.email) AS email, c.title, co.name AS company_name FROM contacts c LEFT JOIN companies co ON co.id=c.company_id WHERE c.org_id=$1 AND lower(c.email)=$2 AND c.erased_at IS NULL LIMIT 1) t").bind(org).bind(&first).fetch_optional(&st.pool).await?;
+            Audience { eligible: vec![contact.unwrap_or(json!({"email": first, "first_name": "", "last_name": ""}))], skipped: vec![], matched: 1 }
+        } else { resolve_audience(&st.pool, org, &c["audience"]).await? };
         let mut tx = st.pool.begin().await?;
         for (r, status, reason) in au.eligible.iter().map(|r| (r, "pending", None)).chain(au.skipped.iter().map(|(r, why)| (r, "skipped", Some(*why)))) {
             let vars = json!({"contact_id": r["id"], "first_name": r["first_name"], "last_name": r["last_name"], "title": r["title"], "company_name": r["company_name"]});
@@ -511,6 +546,7 @@ pub async fn run_send_job(st: &AppState, org: Uuid, payload: &Value) -> AppResul
     let sender = c["from_name"].as_str().filter(|s| !s.is_empty()).unwrap_or(&brand.name).to_string();
     let titles = doc_titles(st, org, &c["design"]).await?;
     let atts = c["audience"]["attachments"].clone();
+    let direct = c["kind"] == "direct";
     let batch: Vec<(Uuid, String, Value)> = sqlx::query_as("SELECT id, email, vars FROM email_campaign_recipients WHERE campaign_id=$1 AND status='pending' ORDER BY created_at, id LIMIT $2").bind(id).bind(BATCH).fetch_all(&st.pool).await?;
     for (rid, email, v) in &batch {
         let token = random_token(32);
@@ -522,12 +558,14 @@ pub async fn run_send_job(st: &AppState, org: Uuid, payload: &Value) -> AppResul
         let (html, text) = {
             let link = |u: &str| if track { format!("{b}/api/v1/public/t/c/{token}?u={}&s={}", urlencoding::encode(u), click_sig(st, &token, u)) } else { u.to_string() };
             let docf = |d: &str| titles.get(d).map(|t| (format!("{b}/api/v1/public/campaign-doc/{token}/{d}"), t.clone()));
-            let ctx = er::Ctx { vars: &vars, link: &link, document: &docf, unsubscribe_url: Some(unsub.clone()), open_pixel: (c["track_opens"] == true).then(|| format!("{b}/api/v1/public/t/o/{token}.gif")) };
+            let ctx = er::Ctx { vars: &vars, link: &link, document: &docf, unsubscribe_url: (!direct).then(|| unsub.clone()), open_pixel: (c["track_opens"] == true).then(|| format!("{b}/api/v1/public/t/o/{token}.gif")) };
             er::render(c["theme"].as_str().unwrap_or("classic"), &brand, &c["design"], c["subject"].as_str().unwrap_or(""), c["preheader"].as_str().unwrap_or(""), &ctx)
         };
         let subject = er::merge(c["subject"].as_str().unwrap_or(""), &vars);
-        let headers = json!([{"name": "List-Unsubscribe", "value": format!("<{unsub}>")}, {"name": "List-Unsubscribe-Post", "value": "List-Unsubscribe=One-Click"}, {"name": "X-Wigmore-Campaign", "value": id.to_string()}]);
-        let out = crate::mailer::queue_campaign(&st.pool, org, &crate::mailer::CampaignEmail { to: email, subject: &subject, text: &text, html: &html, from_name: &sender, reply_to: c["reply_to"].as_str(), headers: &headers, attachments: &atts, recipient_id: *rid }).await;
+        let headers = if direct { json!([{"name": "X-Wigmore-Campaign", "value": id.to_string()}]) } else { json!([{"name": "List-Unsubscribe", "value": format!("<{unsub}>")}, {"name": "List-Unsubscribe-Post", "value": "List-Unsubscribe=One-Click"}, {"name": "X-Wigmore-Campaign", "value": id.to_string()}]) };
+        let to_extra: Vec<String> = if direct { str_arr(&c["to_emails"]).into_iter().skip(1).collect() } else { vec![] };
+        let cc: Vec<String> = if direct { str_arr(&c["cc_emails"]) } else { vec![] }; let bcc = str_arr(&c["bcc_emails"]);
+        let out = crate::mailer::queue_campaign(&st.pool, org, &crate::mailer::CampaignEmail { to: email, subject: &subject, text: &text, html: &html, from_name: &sender, reply_to: c["reply_to"].as_str(), headers: &headers, attachments: &atts, recipient_id: *rid, to_extra: &to_extra, cc: &cc, bcc: &bcc }).await;
         match out {
             Ok(oid) => { sqlx::query("UPDATE email_campaign_recipients SET status='queued', token_hash=$2, outbox_id=$3, queued_at=now() WHERE id=$1").bind(rid).bind(tok_hash(&token)).bind(oid).execute(&st.pool).await?; }
             Err(e) => { sqlx::query("UPDATE email_campaign_recipients SET status='failed', error=$2 WHERE id=$1").bind(rid).bind(e.to_string()).execute(&st.pool).await?; }
@@ -539,6 +577,7 @@ pub async fn run_send_job(st: &AppState, org: Uuid, payload: &Value) -> AppResul
         sqlx::query("UPDATE email_campaigns SET status='sent', sent_at=now(), updated_at=now() WHERE id=$1 AND status='sending'").bind(id).execute(&st.pool).await?;
         let owner: Option<Uuid> = sqlx::query_scalar("SELECT created_by FROM email_campaigns WHERE id=$1").bind(id).fetch_one(&st.pool).await?;
         notify(&st.pool, org, owner, &format!("Campaign sent: {}", c["name"].as_str().unwrap_or("")), "All emails are queued for delivery. Opens and clicks appear in the report.", Some(&format!("/campaigns/{id}"))).await?;
+        crate::worker::emit(&st.pool, org, "campaign.sent", json!({"campaign_id": id, "name": c["name"], "kind": c["kind"], "event_id": format!("campaign.sent:{id}")})).await?;
     }
     Ok(())
 }
@@ -563,7 +602,7 @@ async fn send_test(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>, Js
     };
     let subject = format!("[Test] {}", er::merge(c["subject"].as_str().unwrap_or("(no subject)"), &vars));
     for e in &emails {
-        crate::mailer::queue_campaign(&st.pool, a.org_id, &crate::mailer::CampaignEmail { to: e, subject: &subject, text: &text, html: &html, from_name: c["from_name"].as_str().unwrap_or(""), reply_to: c["reply_to"].as_str(), headers: &json!([]), attachments: &json!([]), recipient_id: Uuid::nil() }).await?;
+        crate::mailer::queue_campaign(&st.pool, a.org_id, &crate::mailer::CampaignEmail { to: e, subject: &subject, text: &text, html: &html, from_name: c["from_name"].as_str().unwrap_or(""), reply_to: c["reply_to"].as_str(), headers: &json!([]), attachments: &json!([]), recipient_id: Uuid::nil(), to_extra: &[], cc: &[], bcc: &[] }).await?;
     }
     Ok(Json(json!({"sent_to": emails})))
 }
@@ -602,6 +641,46 @@ async fn campaigns_for_document(State(st): State<AppState>, a: Auth, Path(id): P
         .bind(a.org_id).bind(id.to_string()).fetch_one(&st.pool).await?))
 }
 
+// ── recipients: suggestions and "everyone at this company / domain" ──
+
+/// Contacts, companies and email domains matching `q`, for To/CC/BCC pickers.
+async fn suggest_recipients(State(st): State<AppState>, a: Auth, Query(q): Query<HashMap<String, String>>) -> AppResult<Json<Value>> {
+    a.require("read")?;
+    let term = q.get("q").map(|x| x.trim().to_lowercase()).unwrap_or_default();
+    let like = format!("%{}%", term.replace(['%', '_'], ""));
+    let contacts: Value = sqlx::query_scalar(&list_sql("SELECT c.id, trim(c.first_name || ' ' || c.last_name) AS name, lower(c.email) AS email, co.name AS company, c.company_id, c.marketing_consent FROM contacts c LEFT JOIN companies co ON co.id=c.company_id
+        WHERE c.org_id=$1 AND c.erased_at IS NULL AND ($2 = '%%' OR lower(c.email) LIKE $2 OR lower(c.first_name || ' ' || c.last_name) LIKE $2 OR lower(co.name) LIKE $2) ORDER BY c.last_name, c.first_name LIMIT 12")).bind(a.org_id).bind(&like).fetch_one(&st.pool).await?;
+    let companies: Value = sqlx::query_scalar(&list_sql("SELECT co.id, co.name, count(c.id) AS contacts FROM companies co JOIN contacts c ON c.company_id=co.id AND c.erased_at IS NULL WHERE co.org_id=$1 AND ($2 = '%%' OR lower(co.name) LIKE $2 OR lower(coalesce(co.domain,'')) LIKE $2) GROUP BY co.id, co.name ORDER BY co.name LIMIT 6")).bind(a.org_id).bind(&like).fetch_one(&st.pool).await?;
+    let domains: Value = sqlx::query_scalar(&list_sql("SELECT split_part(lower(email), '@', 2) AS domain, count(*) AS contacts FROM contacts WHERE org_id=$1 AND erased_at IS NULL AND ($2 = '%%' OR split_part(lower(email), '@', 2) LIKE $2) GROUP BY 1 HAVING count(*) > 0 ORDER BY count(*) DESC, 1 LIMIT 6")).bind(a.org_id).bind(&like).fetch_one(&st.pool).await?;
+    Ok(Json(json!({"contacts": contacts, "companies": companies, "domains": domains})))
+}
+
+/// Everyone at a company, an email domain or with a tag: the addresses to drop into To/CC/BCC.
+async fn expand_recipients(State(st): State<AppState>, a: Auth, Json(b): Json<Value>) -> AppResult<Json<Value>> {
+    a.require("read")?;
+    let company = s(&b, "company_id").and_then(|x| Uuid::parse_str(&x).ok());
+    let domain = s(&b, "domain").map(|d| d.trim().trim_start_matches('@').to_lowercase()).filter(|d| d.contains('.') && !d.contains(['%', '_', ' ']));
+    let tag = s(&b, "tag").map(|t| t.trim().to_lowercase()).filter(|t| !t.is_empty());
+    if company.is_none() && domain.is_none() && tag.is_none() { return Err(AppError::BadRequest("give company_id, domain or tag".into())); }
+    let only_consent = b["marketing_only"].as_bool().unwrap_or(false);
+    let rows: Value = sqlx::query_scalar(&list_sql("SELECT c.id, trim(c.first_name || ' ' || c.last_name) AS name, lower(c.email) AS email, c.marketing_consent,
+            EXISTS (SELECT 1 FROM email_suppressions s WHERE s.org_id=c.org_id AND s.email=lower(c.email)) AS unsubscribed
+        FROM contacts c WHERE c.org_id=$1 AND c.erased_at IS NULL AND ($2::uuid IS NULL OR c.company_id=$2) AND ($3::text IS NULL OR split_part(lower(c.email), '@', 2)=$3) AND ($4::text IS NULL OR $4 = ANY(c.tags))
+          AND (NOT $5 OR c.marketing_consent) ORDER BY c.last_name, c.first_name LIMIT 500"))
+        .bind(a.org_id).bind(company).bind(&domain).bind(&tag).bind(only_consent).fetch_one(&st.pool).await?;
+    Ok(Json(json!({"recipients": rows})))
+}
+
+/// Fires workflow triggers for campaign events, with the contact and company the email went to.
+async fn emit_contact_event(pool: &PgPool, recipient: Uuid, trigger: &str, extra: Value) {
+    let row: Option<(Uuid, Uuid, String, Option<Uuid>, Option<Uuid>)> = sqlx::query_as("SELECT r.org_id, r.campaign_id, r.email, r.contact_id, c.company_id FROM email_campaign_recipients r LEFT JOIN contacts c ON c.id=r.contact_id WHERE r.id=$1").bind(recipient).fetch_optional(pool).await.ok().flatten();
+    if let Some((org, cid, email, contact, company)) = row {
+        let mut p = json!({"campaign_id": cid, "email": email, "contact_id": contact, "company_id": company, "event_id": format!("{trigger}:{recipient}")});
+        if let (Some(o), Some(e)) = (p.as_object_mut(), extra.as_object()) { for (k, v) in e { o.insert(k.clone(), v.clone()); } }
+        let _ = crate::worker::emit(pool, org, trigger, p).await;
+    }
+}
+
 // ── suppressions ──
 
 async fn list_suppressions(State(st): State<AppState>, a: Auth) -> AppResult<Json<Value>> {
@@ -632,7 +711,8 @@ async fn track_open(State(st): State<AppState>, headers: HeaderMap, Path(file): 
     let token = file.trim_end_matches(".gif");
     if st.public_limiter.check(&format!("to:{}", client_ip(&headers))) {
         if let Ok(Some((rid, cid, _, _))) = recipient_by_token(&st.pool, token).await {
-            let _ = sqlx::query("UPDATE email_campaign_recipients SET open_count=open_count+1, first_opened_at=coalesce(first_opened_at, now()) WHERE id=$1").bind(rid).execute(&st.pool).await;
+            let first: Option<bool> = sqlx::query_scalar("UPDATE email_campaign_recipients SET open_count=open_count+1, first_opened_at=coalesce(first_opened_at, now()) WHERE id=$1 RETURNING open_count=1").bind(rid).fetch_optional(&st.pool).await.ok().flatten();
+            if first == Some(true) { emit_contact_event(&st.pool, rid, "email.opened", json!({})).await; }
             let _ = sqlx::query("INSERT INTO email_campaign_events (campaign_id, recipient_id, kind, user_agent) VALUES ($1,$2,'open',$3)").bind(cid).bind(rid).bind(headers.get(header::USER_AGENT).and_then(|v| v.to_str().ok()).map(|s| s.chars().take(200).collect::<String>())).execute(&st.pool).await;
         }
     }
@@ -646,6 +726,7 @@ async fn track_click(State(st): State<AppState>, headers: HeaderMap, Path(token)
         if let Some((rid, cid, _, _)) = recipient_by_token(&st.pool, &token).await? {
             sqlx::query("UPDATE email_campaign_recipients SET click_count=click_count+1, first_clicked_at=coalesce(first_clicked_at, now()), first_opened_at=coalesce(first_opened_at, now()) WHERE id=$1").bind(rid).execute(&st.pool).await?;
             sqlx::query("INSERT INTO email_campaign_events (campaign_id, recipient_id, kind, url) VALUES ($1,$2,'click',$3)").bind(cid).bind(rid).bind(url.chars().take(1000).collect::<String>()).execute(&st.pool).await?;
+            emit_contact_event(&st.pool, rid, "email.clicked", json!({"url": url, "event_id": format!("email.clicked:{rid}:{}", &sha256_hex(url.as_bytes())[..12])})).await;
         }
     }
     Ok(Redirect::to(&url).into_response())
@@ -681,7 +762,7 @@ async fn unsubscribe(State(st): State<AppState>, Path(token): Path<String>) -> A
     sqlx::query("UPDATE contacts SET marketing_consent=false, updated_at=now() WHERE org_id=$1 AND lower(email)=$2").bind(org).bind(&email).execute(&mut *tx).await?;
     if first { sqlx::query("INSERT INTO email_campaign_events (campaign_id, recipient_id, kind) VALUES ($1,$2,'unsubscribe')").bind(cid).bind(rid).execute(&mut *tx).await?; }
     tx.commit().await?;
-    if first { crate::audit::record_pool(&st.pool, org, None, "recipient", "campaign.unsubscribed", json!({"campaign_id": cid, "email": email})).await?; }
+    if first { crate::audit::record_pool(&st.pool, org, None, "recipient", "campaign.unsubscribed", json!({"campaign_id": cid, "email": email})).await?; emit_contact_event(&st.pool, rid, "contact.unsubscribed", json!({})).await; }
     let b = brand_for(&st, org, cid).await;
     Ok(page(&b, "You're unsubscribed", &format!("<p style=\"line-height:1.55\">{} will not receive marketing emails from {} again.</p>", esc(&email), esc(&b.name))))
 }

@@ -19,6 +19,10 @@ import UniqueID from "@tiptap/extension-unique-id";
 import InvisibleCharacters from "@tiptap/extension-invisible-characters";
 import CodeBlockLowlight from "@tiptap/extension-code-block-lowlight";
 import Youtube from "@tiptap/extension-youtube";
+import Audio from "@tiptap/extension-audio";
+import Twitch from "@tiptap/extension-twitch";
+import { RubyText } from "@tiptap/extension-ruby-text";
+import { Markdown } from "@tiptap/markdown";
 import { createLowlight, common } from "lowlight";
 import { api } from "@/lib/api";
 import "katex/dist/katex.min.css";
@@ -111,6 +115,12 @@ export function extraExtensions(opts: { onToc?: (items: TocItem[]) => void; coll
     InvisibleCharacters.configure({ visible: false }),
     CodeBlockLowlight.configure({ lowlight, defaultLanguage: "plaintext" }),
     Youtube.configure({ nocookie: true, controls: true, width: 640, height: 360 }),
+    Twitch.configure({ width: 640, height: 360, allowFullscreen: true }),
+    Audio.configure({ controls: true, HTMLAttributes: { class: "audio-embed" } }),
+    // ruby annotations (pronunciation guides above characters, e.g. names in Japanese contracts)
+    RubyText,
+    // Markdown in and out: paste/import .md, export .md (all MIT, Tiptap open source)
+    Markdown,
   ];
 }
 

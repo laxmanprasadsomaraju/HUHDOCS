@@ -108,9 +108,10 @@ pub fn to_blocks(doc: &Value, vars: &Map<String, Value>) -> Vec<Block> {
             "pageBreak" | "sectionBreak" => out.push(Block::PageBreak),
             "approvalBlock" => out.push(Block::Paragraph(match n.pointer("/attrs/decision").and_then(|d| d.as_str()) { Some(d) => format!("Approval: {d}"), None => format!("[Internal approval: {}]", n.pointer("/attrs/approver").and_then(|a| a.as_str()).unwrap_or("Approver")) })),
             "horizontalRule" => out.push(Block::Rule),
-            "image" | "video" | "youtube" | "paymentBlock" | "formField" => {
+            "image" | "video" | "youtube" | "audio" | "twitch" | "paymentBlock" | "formField" => {
                 let label = match ty { "image" => n.pointer("/attrs/alt").and_then(|a| a.as_str()).map(|a| format!("[Image: {a}]")).unwrap_or_else(|| "[Image]".into()),
-                    "video" | "youtube" => format!("[Video: {}]", n.pointer("/attrs/src").and_then(|a| a.as_str()).unwrap_or("")),
+                    "video" | "youtube" | "twitch" => format!("[Video: {}]", n.pointer("/attrs/src").and_then(|a| a.as_str()).unwrap_or("")),
+                    "audio" => format!("[Audio: {}]", n.pointer("/attrs/src").and_then(|a| a.as_str()).unwrap_or("")),
                     "paymentBlock" => "[Payment collected online at signing]".into(),
                     _ => { let l = n.pointer("/attrs/label").and_then(|a| a.as_str()).unwrap_or("Field"); match n.pointer("/attrs/value").and_then(|a| a.as_str()).filter(|v| !v.is_empty()) { Some(v) => format!("{l}: {v}"), None => format!("[{l}: ________]") } } };
                 out.push(Block::Paragraph(label));

@@ -79,15 +79,18 @@ pub struct CampaignEmail<'a> {
     pub attachments: &'a Value,
     /// email_campaign_recipients.id, or nil for test sends
     pub recipient_id: Uuid,
+    /// Further To addresses (direct emails), CC and BCC. Validated by the caller.
+    pub to_extra: &'a [String], pub cc: &'a [String], pub bcc: &'a [String],
 }
 
 /// Queue a pre-rendered campaign email (own HTML, headers, attachments, display name).
 pub async fn queue_campaign(pool: &PgPool, org: Uuid, e: &CampaignEmail<'_>) -> AppResult<Uuid> {
     if !e.to.contains('@') || e.to.len() > 320 || e.to.contains(['\r', '\n']) { return Err(AppError::BadRequest("invalid recipient email".into())); }
     let clean = |v: &str, n: usize| v.chars().filter(|c| *c != '\r' && *c != '\n' && *c != '"' && *c != '<' && *c != '>').take(n).collect::<String>();
-    let id: Uuid = sqlx::query_scalar("INSERT INTO outbox_emails (org_id, to_email, subject, body, html, kind, status, headers, attachments, from_name, reply_to, campaign_recipient_id) VALUES ($1,$2,$3,$4,$5,'campaign','queued',$6,$7,$8,$9,$10) RETURNING id")
+    for a in e.to_extra.iter().chain(e.cc).chain(e.bcc) { if !super::routes::valid_email(a) { return Err(AppError::BadRequest(format!("invalid address {a}"))); } }
+    let id: Uuid = sqlx::query_scalar("INSERT INTO outbox_emails (org_id, to_email, subject, body, html, kind, status, headers, attachments, from_name, reply_to, campaign_recipient_id, to_extra, cc, bcc) VALUES ($1,$2,$3,$4,$5,'campaign','queued',$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id")
         .bind(org).bind(e.to).bind(clean(e.subject, 250)).bind(e.text).bind(e.html).bind(e.headers).bind(e.attachments).bind(Some(clean(e.from_name, 80)).filter(|s| !s.is_empty()))
-        .bind(e.reply_to.filter(|r| super::routes::valid_email(r))).bind(Some(e.recipient_id).filter(|r| !r.is_nil())).fetch_one(pool).await?;
+        .bind(e.reply_to.filter(|r| super::routes::valid_email(r))).bind(Some(e.recipient_id).filter(|r| !r.is_nil())).bind(e.to_extra).bind(e.cc).bind(e.bcc).fetch_one(pool).await?;
     sqlx::query("UPDATE outbox_emails SET message_id=$2 WHERE id=$1").bind(id).bind(format!("<{id}@{}>", msgid_domain())).execute(pool).await?;
     crate::worker::enqueue(pool, Some(org), "send_email", json!({"email_id": id}), 0, Some(format!("email:{id}"))).await?;
     Ok(id)
@@ -95,7 +98,7 @@ pub async fn queue_campaign(pool: &PgPool, org: Uuid, e: &CampaignEmail<'_>) -> 
 
 /// Everything beyond to/subject/body that a message can carry.
 #[derive(Default)]
-pub struct Extra { pub from_name: Option<String>, pub reply_to: Option<String>, pub headers: Vec<(String, String)>, pub attachments: Vec<(String, String, Vec<u8>)> }
+pub struct Extra { pub from_name: Option<String>, pub reply_to: Option<String>, pub headers: Vec<(String, String)>, pub attachments: Vec<(String, String, Vec<u8>)>, pub to_extra: Vec<String>, pub cc: Vec<String>, pub bcc: Vec<String> }
 
 /// Job handler. Idempotent: a row already `sent`/`captured` is skipped.
 pub async fn deliver(st: &AppState, id: Uuid) -> AppResult<()> {
@@ -103,8 +106,8 @@ pub async fn deliver(st: &AppState, id: Uuid) -> AppResult<()> {
     let row: Option<(String, String, String, Option<String>, String, Option<String>, Option<Uuid>)> = sqlx::query_as("SELECT status, to_email, subject, html, body, message_id, org_id FROM outbox_emails WHERE id=$1 FOR UPDATE SKIP LOCKED").bind(id).fetch_optional(&mut *tx).await?;
     let Some((status, to, subject, html, text, mid, org)) = row else { return Ok(()) }; // locked by another worker or gone
     if status == "sent" || status == "captured" { return Ok(()); }
-    let (hdrs, atts, from_name, reply_to, crid): (Value, Value, Option<String>, Option<String>, Option<Uuid>) = sqlx::query_as("SELECT headers, attachments, from_name, reply_to, campaign_recipient_id FROM outbox_emails WHERE id=$1").bind(id).fetch_one(&mut *tx).await?;
-    let mut extra = Extra { from_name, reply_to, ..Default::default() };
+    let (hdrs, atts, from_name, reply_to, crid, to_extra, cc, bcc): (Value, Value, Option<String>, Option<String>, Option<Uuid>, Vec<String>, Vec<String>, Vec<String>) = sqlx::query_as("SELECT headers, attachments, from_name, reply_to, campaign_recipient_id, to_extra, cc, bcc FROM outbox_emails WHERE id=$1").bind(id).fetch_one(&mut *tx).await?;
+    let mut extra = Extra { from_name, reply_to, to_extra, cc, bcc, ..Default::default() };
     for h in hdrs.as_array().cloned().unwrap_or_default() { if let (Some(n), Some(v)) = (h["name"].as_str(), h["value"].as_str()) { if !v.contains(['\r', '\n']) && n.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') { extra.headers.push((n.into(), v.into())); } } }
     if let Some(o) = org { for a in atts.as_array().cloned().unwrap_or_default() {
         let key = a["key"].as_str().unwrap_or("");
@@ -150,6 +153,9 @@ async fn send_smtp(to: &str, subject: &str, text: &str, html: Option<&str>, mid:
     let port: u16 = std::env::var("SMTP_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(587);
     let mut b = Message::builder().from(from_with_name(x.from_name.as_deref()).parse().map_err(|e| format!("MAIL_FROM: {e}"))?).to(to.parse().map_err(|e| format!("to: {e}"))?).subject(subject).message_id(Some(mid.to_string()));
     if let Some(r) = x.reply_to.clone().or_else(|| std::env::var("MAIL_REPLY_TO").ok()) { b = b.reply_to(r.parse().map_err(|e| format!("reply-to: {e}"))?); }
+    for a in &x.to_extra { b = b.to(a.parse().map_err(|e| format!("to: {e}"))?); }
+    for a in &x.cc { b = b.cc(a.parse().map_err(|e| format!("cc: {e}"))?); }
+    for a in &x.bcc { b = b.bcc(a.parse().map_err(|e| format!("bcc: {e}"))?); }
     let alt = |h: &str| MultiPart::alternative().singlepart(SinglePart::builder().header(ContentType::TEXT_PLAIN).body(text.to_string())).singlepart(SinglePart::builder().header(ContentType::TEXT_HTML).body(h.to_string()));
     let mut msg = match (html, x.attachments.is_empty()) {
         (Some(h), true) => b.multipart(alt(h)),
@@ -174,7 +180,7 @@ async fn send_postmark(to: &str, subject: &str, text: &str, html: Option<&str>, 
     let atts: Vec<Value> = x.attachments.iter().map(|(n, ct, b)| json!({"Name": n, "ContentType": ct, "Content": base64::engine::general_purpose::STANDARD.encode(b)})).collect();
     let key = std::env::var("MAIL_API_KEY").map_err(|_| "MAIL_API_KEY not set".to_string())?;
     let r = reqwest::Client::new().post("https://api.postmarkapp.com/email").header("X-Postmark-Server-Token", key).header("Accept", "application/json")
-        .json(&json!({"From": from_with_name(x.from_name.as_deref()), "To": to, "ReplyTo": x.reply_to, "Subject": subject, "TextBody": text, "HtmlBody": html, "Headers": headers, "Attachments": atts, "MessageStream": if x.headers.iter().any(|(n, _)| n == "List-Unsubscribe") { "broadcast" } else { "outbound" }}))
+        .json(&json!({"From": from_with_name(x.from_name.as_deref()), "To": std::iter::once(to.to_string()).chain(x.to_extra.iter().cloned()).collect::<Vec<_>>().join(","), "Cc": (!x.cc.is_empty()).then(|| x.cc.join(",")), "Bcc": (!x.bcc.is_empty()).then(|| x.bcc.join(",")), "ReplyTo": x.reply_to, "Subject": subject, "TextBody": text, "HtmlBody": html, "Headers": headers, "Attachments": atts, "MessageStream": if x.headers.iter().any(|(n, _)| n == "List-Unsubscribe") { "broadcast" } else { "outbound" }}))
         .timeout(std::time::Duration::from_secs(20)).send().await.map_err(|e| e.to_string())?;
     let status = r.status(); let v: Value = r.json().await.unwrap_or(Value::Null);
     if !status.is_success() { return Err(format!("postmark {status}: {}", v["Message"])); }
@@ -190,7 +196,9 @@ async fn send_sendgrid(to: &str, subject: &str, text: &str, html: Option<&str>, 
     let name = x.from_name.clone().unwrap_or_default();
     let mut content = vec![json!({"type": "text/plain", "value": text})]; if let Some(h) = html { content.push(json!({"type": "text/html", "value": h})); }
     let r = reqwest::Client::new().post("https://api.sendgrid.com/v3/mail/send").bearer_auth(key)
-        .json(&{ let mut body = json!({"personalizations": [{"to": [{"email": to}]}], "from": {"email": email, "name": name}, "subject": subject, "content": content, "headers": hdrs});
+        .json(&{ let mut pers = json!({"to": std::iter::once(to.to_string()).chain(x.to_extra.iter().cloned()).map(|e| json!({"email": e})).collect::<Vec<_>>()});
+            if !x.cc.is_empty() { pers["cc"] = json!(x.cc.iter().map(|e| json!({"email": e})).collect::<Vec<_>>()); } if !x.bcc.is_empty() { pers["bcc"] = json!(x.bcc.iter().map(|e| json!({"email": e})).collect::<Vec<_>>()); }
+            let mut body = json!({"personalizations": [pers], "from": {"email": email, "name": name}, "subject": subject, "content": content, "headers": hdrs});
             if let Some(r) = &x.reply_to { body["reply_to"] = json!({"email": r}); } if !atts.is_empty() { body["attachments"] = json!(atts); } body })
         .timeout(std::time::Duration::from_secs(20)).send().await.map_err(|e| e.to_string())?;
     if !r.status().is_success() { return Err(format!("sendgrid {}", r.status())); }

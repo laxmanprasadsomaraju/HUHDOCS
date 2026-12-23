@@ -2,8 +2,10 @@ use super::*;
 use crate::{auth::{client_ip, Auth}, security, worker};
 use axum::{extract::{Path, State}, http::{HeaderMap, StatusCode}, routing::{get, post}};
 
-pub const TRIGGERS: &[&str] = &["document.created", "document.viewed", "document.sent", "approval.requested", "document.signed", "document.completed", "contract.expiring", "payment.received", "form.submitted", "crm.record_updated", "schedule", "webhook.incoming"];
-pub const ACTIONS: &[&str] = &["condition", "delay", "generate_document", "send_document", "request_approval", "send_reminder", "update_crm", "send_email", "send_webhook", "create_task", "generate_invoice", "create_renewal", "ai_action"];
+pub const TRIGGERS: &[&str] = &["document.created", "document.viewed", "document.sent", "approval.requested", "document.signed", "document.completed", "contract.expiring", "payment.received", "form.submitted", "crm.record_updated", "schedule", "webhook.incoming",
+    "campaign.sent", "email.opened", "email.clicked", "contact.unsubscribed", "contact.tagged", "journey.completed", "journey.step"];
+pub const ACTIONS: &[&str] = &["condition", "delay", "generate_document", "send_document", "request_approval", "send_reminder", "update_crm", "send_email", "send_webhook", "create_task", "generate_invoice", "create_renewal", "ai_action",
+    "send_branded_email", "add_tag", "remove_tag", "enroll_in_journey", "notify_user"];
 
 pub fn routes() -> Router<AppState> {
     Router::new()
@@ -112,6 +114,18 @@ async fn submit(State(st): State<AppState>, headers: HeaderMap, Path(slug): Path
     Ok((StatusCode::CREATED, Json(json!({"ok": true, "submission_id": sid}))))
 }
 
+/// "Set once, vary per company": which companies a workflow runs for (empty = all), default
+/// parameters, and per-company parameter overrides. Steps read them as {{params.key}}.
+async fn set_company_scope(st: &AppState, org: Uuid, id: Uuid, b: &Value) -> AppResult<()> {
+    let scope: Option<Vec<Uuid>> = match b.get("scope_company_ids") { Some(Value::Array(a)) => Some(a.iter().filter_map(|x| x.as_str().and_then(|s| Uuid::parse_str(s).ok())).collect()), Some(Value::Null) | None => None, _ => return Err(AppError::BadRequest("scope_company_ids must be a list".into())) };
+    if let Some(sc) = &scope { let n: i64 = sqlx::query_scalar("SELECT count(*) FROM companies WHERE org_id=$1 AND id = ANY($2)").bind(org).bind(sc).fetch_one(&st.pool).await?; if n as usize != sc.len() { return Err(AppError::BadRequest("unknown company in scope_company_ids".into())); } }
+    let flat = |v: &Value| -> AppResult<Option<Value>> { match v { Value::Null => Ok(None), Value::Object(m) => { if m.len() > 50 || m.values().any(|x| x.is_object() || x.is_array()) { return Err(AppError::BadRequest("params are up to 50 simple key/value pairs".into())); } Ok(Some(v.clone())) } _ => Err(AppError::BadRequest("params must be an object".into())) } };
+    let params = flat(b.get("params").unwrap_or(&Value::Null))?;
+    let cp = match b.get("company_params") { Some(Value::Object(m)) => { for (k, v) in m { Uuid::parse_str(k).map_err(|_| AppError::BadRequest("company_params are keyed by company id".into()))?; flat(v)?; } Some(Value::Object(m.clone())) } Some(Value::Null) | None => None, _ => return Err(AppError::BadRequest("company_params must be an object".into())) };
+    sqlx::query("UPDATE workflows SET scope_company_ids=coalesce($3,scope_company_ids), params=coalesce($4,params), company_params=coalesce($5,company_params) WHERE id=$1 AND org_id=$2").bind(id).bind(org).bind(scope).bind(params).bind(cp).execute(&st.pool).await?;
+    Ok(())
+}
+
 pub fn validate_workflow(def: &Value) -> Result<(), String> {
     let steps = def.get("steps").and_then(|s| s.as_array()).ok_or("definition.steps must be an array")?;
     if steps.is_empty() { return Err("a workflow needs at least one step".into()); }
@@ -162,6 +176,7 @@ async fn create_wf(State(st): State<AppState>, a: Auth, Json(b): Json<Value>) ->
     if def.to_string().contains("\"ai_action\"") { a.require("settings")?; }
     let id: Uuid = sqlx::query_scalar("INSERT INTO workflows (org_id, name, trigger, definition, active) VALUES ($1,$2,$3,$4,$5) RETURNING id").bind(a.org_id).bind(req_s(&b, "name")?).bind(&trigger).bind(&def).bind(b.get("active").and_then(|x| x.as_bool()).unwrap_or(true)).fetch_one(&st.pool).await?;
     sqlx::query("INSERT INTO workflow_versions (workflow_id, version, definition, created_by) VALUES ($1,1,$2,$3) ON CONFLICT DO NOTHING").bind(id).bind(&def).bind(a.user_id).execute(&st.pool).await?;
+    set_company_scope(&st, a.org_id, id, &b).await?;
     let mut out = json!({"id": id});
     if trigger == "webhook.incoming" {
         let secret = security::random_token(32);
@@ -172,7 +187,7 @@ async fn create_wf(State(st): State<AppState>, a: Auth, Json(b): Json<Value>) ->
 }
 async fn get_wf(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>) -> AppResult<Json<Value>> {
     a.require("read")?;
-    let v: Option<Value> = sqlx::query_scalar(&one_sql("SELECT id, name, trigger, definition - 'webhook_secret_hash' AS definition, version, active, created_at, updated_at FROM workflows WHERE id=$1 AND org_id=$2")).bind(id).bind(a.org_id).fetch_optional(&st.pool).await?;
+    let v: Option<Value> = sqlx::query_scalar(&one_sql("SELECT id, name, trigger, definition - 'webhook_secret_hash' AS definition, version, active, scope_company_ids, params, company_params, created_at, updated_at FROM workflows WHERE id=$1 AND org_id=$2")).bind(id).bind(a.org_id).fetch_optional(&st.pool).await?;
     v.map(Json).ok_or(AppError::NotFound)
 }
 /// Saving a definition bumps the version; runs record the version they executed.
@@ -183,6 +198,7 @@ async fn update_wf(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>, Js
         version=version + CASE WHEN $4::jsonb IS NULL THEN 0 ELSE 1 END, active=coalesce($5,active), updated_at=now() WHERE id=$1 AND org_id=$2 RETURNING version")
         .bind(id).bind(a.org_id).bind(s(&b, "name")).bind(b.get("definition").cloned()).bind(b.get("active").and_then(|x| x.as_bool())).fetch_optional(&st.pool).await?;
     let v = v.ok_or(AppError::NotFound)?;
+    set_company_scope(&st, a.org_id, id, &b).await?;
     if let Some(d) = b.get("definition") { sqlx::query("INSERT INTO workflow_versions (workflow_id, version, definition, created_by) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING").bind(id).bind(v).bind(d).bind(a.user_id).execute(&st.pool).await?; }
     Ok(Json(json!({"version": v})))
 }

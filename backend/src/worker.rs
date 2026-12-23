@@ -15,9 +15,19 @@ pub async fn enqueue(pool: &PgPool, org: Option<Uuid>, kind: &str, payload: Valu
     Ok(())
 }
 
+/// The customer company an event is about: payload.company_id, the contact's, or the document's.
+pub async fn company_of(pool: &PgPool, org: Uuid, p: &Value) -> AppResult<Option<Uuid>> {
+    let id = |k: &str| p.get(k).and_then(|v| v.as_str()).and_then(|s| Uuid::parse_str(s).ok());
+    if let Some(c) = id("company_id") { return Ok(Some(c)); }
+    if let Some(c) = id("contact_id") { return Ok(sqlx::query_scalar("SELECT company_id FROM contacts WHERE id=$1 AND org_id=$2").bind(c).bind(org).fetch_optional(pool).await?.flatten()); }
+    Ok(None)
+}
+
 /// Emit a domain event: enqueues one run per active workflow listening for `trigger`.
 pub async fn emit(pool: &PgPool, org: Uuid, trigger: &str, payload: Value) -> AppResult<()> {
-    let wfs: Vec<(Uuid, i32)> = sqlx::query_as("SELECT id, version FROM workflows WHERE org_id=$1 AND trigger=$2 AND active").bind(org).bind(trigger).fetch_all(pool).await?;
+    // company scope: a workflow limited to some companies runs only for events about them
+    let company = company_of(pool, org, &payload).await?;
+    let wfs: Vec<(Uuid, i32)> = sqlx::query_as("SELECT id, version FROM workflows WHERE org_id=$1 AND trigger=$2 AND active AND (cardinality(scope_company_ids)=0 OR $3 = ANY(scope_company_ids))").bind(org).bind(trigger).bind(company).fetch_all(pool).await?;
     let event_key = payload.get("event_id").and_then(|e| e.as_str()).map(String::from)
         .unwrap_or_else(|| security::sha256_hex(format!("{trigger}|{}|{}", crate::audit::canonical_json(&payload), chrono::Utc::now().timestamp_millis()).as_bytes()));
     for (wf, _v) in wfs {
@@ -76,6 +86,8 @@ pub async fn drain(st: &AppState) -> anyhow::Result<usize> { let mut n = 0; whil
 pub async fn scheduled(st: &AppState) -> anyhow::Result<()> {
     // Scheduled email campaigns whose time has come
     routes::campaigns::start_due(&st.pool).await?;
+    // Journeys: start scheduled ones, sync participants, advance participants whose time has come
+    routes::journeys::tick(st).await?;
     // Expire documents past their expiry date
     let expired: Vec<(Uuid, Uuid)> = sqlx::query_as("SELECT id, org_id FROM documents WHERE status IN ('sent','viewed','partially_signed') AND expires_at < now()").fetch_all(&st.pool).await?;
     for (d, o) in expired { let _ = routes::documents::set_status(st, o, d, "expired", "system", json!({"reason":"expiry date reached"})).await; sqlx::query("UPDATE recipients SET token_hash=NULL WHERE document_id=$1").bind(d).execute(&st.pool).await?; }
@@ -137,8 +149,10 @@ pub async fn run_workflow(st: &AppState, org: Uuid, p: &Value) -> AppResult<()> 
     let wf_id: Uuid = p["workflow_id"].as_str().and_then(|s| Uuid::parse_str(s).ok()).ok_or(AppError::BadRequest("workflow_id".into()))?;
     let key = p["idempotency_key"].as_str().unwrap_or("").to_string();
     let test_mode = p["test_mode"].as_bool().unwrap_or(false);
-    let wf: Option<(Value, i32, String)> = sqlx::query_as("SELECT definition, version, name FROM workflows WHERE id=$1 AND org_id=$2").bind(wf_id).bind(org).fetch_optional(&st.pool).await?;
-    let Some((def, version, _name)) = wf else { return Ok(()) };
+    let wf: Option<(Value, i32, String, Value, Value)> = sqlx::query_as("SELECT definition, version, name, params, company_params FROM workflows WHERE id=$1 AND org_id=$2").bind(wf_id).bind(org).fetch_optional(&st.pool).await?;
+    let Some((def, version, _name, params, company_params)) = wf else { return Ok(()) };
+    let company = company_of(&st.pool, org, &p["payload"]).await.ok().flatten();
+    let mut params = params; if let (Some(c), Some(m)) = (company, params.as_object_mut()) { if let Some(o) = company_params[c.to_string()].as_object() { for (k, v) in o { m.insert(k.clone(), v.clone()); } } }
     // Idempotency: one run per (workflow, key). Resumption after a delay carries run_id.
     let run_id: Uuid = match p.get("run_id").and_then(|r| r.as_str()).and_then(|r| Uuid::parse_str(r).ok()) {
         Some(r) => r,
@@ -157,7 +171,7 @@ pub async fn run_workflow(st: &AppState, org: Uuid, p: &Value) -> AppResult<()> 
     if n == 0 { return Ok(()); } // cancelled while waiting for a delay
     let steps = def.get("steps").and_then(|s| s.as_array()).cloned().unwrap_or_default();
     let find = |id: &str| steps.iter().find(|s| s["id"].as_str() == Some(id)).cloned();
-    let mut ctx = json!({"trigger": p["trigger"], "payload": p["payload"], "steps": {}});
+    let mut ctx = json!({"trigger": p["trigger"], "payload": p["payload"], "steps": {}, "params": params, "company_id": company});
     // restore completed step outputs (for resume after delay / retry)
     let prior: Value = sqlx::query_scalar("SELECT log FROM workflow_runs WHERE id=$1").bind(run_id).fetch_one(&st.pool).await?;
     let done: std::collections::HashSet<String> = prior.as_array().map(|a| a.iter().filter(|l| l["status"] == "ok" || l["status"] == "simulated").filter_map(|l| l["step"].as_str().map(String::from)).collect()).unwrap_or_default();
@@ -223,6 +237,49 @@ async fn execute_action(st: &AppState, org: Uuid, ty: &str, cfg: &Value, ctx: &V
             let to = t("to"); if !routes::valid_email(&to) { return Err(AppError::BadRequest(format!("invalid recipient '{to}'"))); }
             if test { return Ok(("simulated", json!({"to": to, "subject": t("subject")}))); }
             routes::email(&st.pool, Some(org), &to, &t("subject"), &t("body")).await?; Ok(("ok", json!({"to": to})))
+        }
+        "send_branded_email" => {
+            // One branded email (brand kit + theme) with To/CC/BCC, sent through the campaign pipeline.
+            let list = |k: &str| t(k).split([',', ';', ' ']).map(|e| e.trim().to_lowercase()).filter(|e| !e.is_empty()).collect::<Vec<_>>();
+            let (to, cc, bcc) = (list("to"), list("cc"), list("bcc"));
+            if to.is_empty() { return Err(AppError::BadRequest("send_branded_email needs a To address".into())); }
+            for e in to.iter().chain(&cc).chain(&bcc) { if !routes::valid_email(e) { return Err(AppError::BadRequest(format!("invalid address '{e}'"))); } }
+            if to.len() + cc.len() + bcc.len() > 50 { return Err(AppError::BadRequest("at most 50 addresses".into())); }
+            let subject = t("subject"); if subject.trim().is_empty() { return Err(AppError::BadRequest("subject required".into())); }
+            if test { return Ok(("simulated", json!({"to": to, "cc": cc, "bcc": bcc, "subject": subject}))); }
+            let body = t("body");
+            let design = json!({"blocks": [{"id": "h", "type": "heading", "props": {"text": t("heading").chars().take(200).collect::<String>()}}, {"id": "t", "type": "text", "props": {"content": {"type": "doc", "content": body.split("\n\n").map(|p| json!({"type": "paragraph", "content": if p.is_empty() { json!([]) } else { json!([{"type": "text", "text": p}]) }})).collect::<Vec<_>>()}}}]});
+            let design = if t("heading").trim().is_empty() { json!({"blocks": [design["blocks"][1].clone()]}) } else { design };
+            let k = routes::campaigns::default_kit(&st.pool, org).await?;
+            let id: Uuid = sqlx::query_scalar("INSERT INTO email_campaigns (org_id, name, subject, kind, to_emails, cc_emails, bcc_emails, design, brand_kit_id, theme, from_name) VALUES ($1,$2,$3,'direct',$4,$5,$6,$7,$8,$9,$10) RETURNING id")
+                .bind(org).bind(format!("Workflow: {}", subject.chars().take(140).collect::<String>())).bind(&subject).bind(&to).bind(&cc).bind(&bcc).bind(&design)
+                .bind(k["id"].as_str().and_then(|x| Uuid::parse_str(x).ok())).bind(cfg["theme"].as_str().filter(|x| crate::emailrender::theme_ok(x)).unwrap_or(k["email_theme"].as_str().unwrap_or("classic"))).bind(k["name"].as_str().unwrap_or("")).fetch_one(&st.pool).await?;
+            routes::campaigns::start(&st.pool, org, id).await?;
+            Ok(("ok", json!({"email_id": id, "to": to, "cc": cc, "bcc": bcc})))
+        }
+        "add_tag" | "remove_tag" => {
+            let contact = Uuid::parse_str(&{ let c = t("contact_id"); if c.is_empty() { ctx["payload"]["contact_id"].as_str().unwrap_or("").to_string() } else { c } }).map_err(|_| AppError::BadRequest("no contact for this event (set contact_id)".into()))?;
+            let tags = routes::crm::clean_tags(&json!(t("tags"))).unwrap_or_default(); if tags.is_empty() { return Err(AppError::BadRequest("tags required".into())); }
+            if test { return Ok(("simulated", json!({"contact_id": contact, ty: tags}))); }
+            let sql = if ty == "add_tag" { "UPDATE contacts SET tags = ARRAY(SELECT DISTINCT x FROM unnest(tags || $3::text[]) x ORDER BY x), updated_at=now() WHERE id=$1 AND org_id=$2" } else { "UPDATE contacts SET tags = ARRAY(SELECT x FROM unnest(tags) x WHERE NOT (x = ANY($3::text[]))), updated_at=now() WHERE id=$1 AND org_id=$2" };
+            let n = sqlx::query(sql).bind(contact).bind(org).bind(&tags).execute(&st.pool).await?.rows_affected();
+            if n == 0 { return Err(AppError::BadRequest("contact not found".into())); }
+            Ok(("ok", json!({"contact_id": contact, ty: tags})))
+        }
+        "enroll_in_journey" => {
+            let j = Uuid::parse_str(&t("journey_id")).map_err(|_| AppError::BadRequest("journey_id required".into()))?;
+            let contact = Uuid::parse_str(&{ let c = t("contact_id"); if c.is_empty() { ctx["payload"]["contact_id"].as_str().unwrap_or("").to_string() } else { c } }).map_err(|_| AppError::BadRequest("no contact for this event (set contact_id)".into()))?;
+            if test { return Ok(("simulated", json!({"journey_id": j, "contact_id": contact}))); }
+            let rows: Vec<Value> = sqlx::query_scalar("SELECT row_to_json(t) FROM (SELECT c.id, c.first_name, c.last_name, lower(c.email) AS email, c.company_id FROM contacts c WHERE c.id=$1 AND c.org_id=$2 AND c.erased_at IS NULL) t").bind(contact).bind(org).fetch_all(&st.pool).await?;
+            let added = routes::journeys::enroll(st, org, j, &rows).await?;
+            Ok(("ok", json!({"journey_id": j, "added": added})))
+        }
+        "notify_user" => {
+            let msg = t("message"); if msg.trim().is_empty() { return Err(AppError::BadRequest("message required".into())); }
+            if test { return Ok(("simulated", json!({"message": msg}))); }
+            let user = Uuid::parse_str(&t("user_id")).ok();
+            routes::notify(&st.pool, org, user, &{ let x = t("title"); if x.is_empty() { "Workflow".to_string() } else { x } }, &msg, cfg["link"].as_str()).await?;
+            Ok(("ok", json!({"notified": user})))
         }
         "create_task" => {
             if test { return Ok(("simulated", json!({"title": t("title")}))); }

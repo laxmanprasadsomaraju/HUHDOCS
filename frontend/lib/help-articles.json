@@ -2,10 +2,10 @@
  {
   "slug": "branding",
   "title": "Add your logo and brand colour",
-  "summary": "Brand the signing pages, emails and PDFs your customers see.",
+  "summary": "One brand kit styles your emails, signing pages and PDFs.",
   "category": "Getting started",
   "order": 1,
-  "body": "## Set your brand\n\nGo to **Settings → Organisation → Branding**. Choose a **brand colour** and add your **logo URL** (it must start with https://). Select **Save**.\n\n## Where it shows\n\nYour colour and logo appear on the signing page, public forms, deal rooms and payment pages your recipients open.\n\n## Custom domain\n\nAdmins can enter a **custom domain** on the same page. It takes effect once your DNS points to your Wigmore Doc deployment.\n"
+  "body": "## Set up your brand kit\n\nGo to **Brand kit** in the sidebar. Upload your logo (PNG, JPEG or GIF, up to 1 MB) or paste an https address. Then set:\n\n- primary, accent, text and email background colours, or start from a palette\n- body and heading fonts, from the email-safe list\n- button corners\n- your default email theme: Classic, Modern, Minimal, Bold, Newsletter or Elegant\n\nChanges save automatically and show in the live preview.\n\n## Footer\n\nAdd your **postal address**. Marketing emails must include it, so campaigns cannot be sent without one. You can also add footer text and social links.\n\n## Where it shows\n\nThe **default** kit brands everything: signing requests, reminders and other emails, the signing page, public forms and deal rooms. Extra kits suit sub-brands. Pick one per campaign in its Settings, and switch the default with **Make default**.\n\n## Custom domain\n\nAdmins can set a **custom domain** in **Settings → Organisation**. It takes effect once your DNS points to your Wigmore Doc deployment.\n"
  },
  {
   "slug": "getting-started",
@@ -86,6 +86,14 @@
   "category": "Signing",
   "order": 6,
   "body": "## After everyone signs\n\nWhen the last recipient signs, Wigmore Doc produces the signed PDF with a certificate page listing each signer, their signing events and the document hash.\n\n## Verify integrity\n\nUse **Verify integrity** on a completed document to check that the signed PDF still matches its recorded hash and that the audit chain is intact.\n\n## Export\n\n- **Signed PDF** for one document.\n- **Bulk download** of several signed documents as a ZIP with a manifest.\n- **Audit trail CSV** for a document (Business plan).\n- Export signed PDFs to Google Drive, OneDrive, SharePoint or Dropbox once that connector is set up.\n\nCompleted documents are locked: they cannot be edited, only duplicated.\n"
+ },
+ {
+  "slug": "email-campaigns",
+  "title": "Send branded email campaigns",
+  "summary": "Design an email in your brand, pick an audience by tags, share documents, then send or schedule.",
+  "category": "Marketing",
+  "order": 6,
+  "body": "## Start a campaign\n\nGo to **Campaigns → New campaign**. Start blank, or pick one of six ready designs: newsletter, product announcement, proposal follow-up, renewal reminder, event invitation or welcome. Each design uses your default brand kit.\n\n## Design the email\n\n- Drag blocks from the left into the outline: heading, text, button, image, document, two columns, divider, spacer and social links.\n- Drag rows in the outline to reorder them, or press **Alt+↑/↓**.\n- Click any part of the live preview to edit it. Switch between desktop and phone widths.\n- Use merge tags such as `{{first_name}}` or `{{company|your team}}`. The text after the bar is used when the value is empty.\n- The preview uses the same renderer as the real send, so what you see is what people get.\n\n## Share documents\n\nAdd a **Document** block and choose a proposal, quote or contract. Each recipient gets their own link to the PDF, and every open shows in the report. To also attach the PDFs, tick **Attach documents** in **Settings** (15 MB total).\n\n## Choose who gets it\n\nIn **Audience**, choose contact tags (any or all), companies, or all contacts. By default only people who opted in to marketing receive the campaign. People who unsubscribed are always left out. Add tags to contacts on the Contacts page, or include a `tags` column (and `marketing_consent`) in a CSV import.\n\n## Send or schedule\n\n**Review & send** checks the email for problems, sends tests to up to five addresses, and sends now or at a date and time in any time zone. A scheduled campaign can be cancelled until it starts.\n\n## Results\n\nThe **Report** tab shows deliveries, opens, clicks, top links and unsubscribes per person, with a CSV export. Opens are estimates: some mail apps block tracking images and others load them automatically. You can turn open and click tracking off in **Settings**.\n"
  },
  {
   "slug": "contracts-and-renewals",

@@ -26,6 +26,8 @@ tags:
   - name: "AI gateway"
   - name: "Integrations"
   - name: "Settings & administration"
+  - name: "Brand kits"
+  - name: "Email campaigns"
 paths:
   "/ai/capabilities":
     get:
@@ -3809,6 +3811,563 @@ paths:
         '404': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
         '429': {$ref: '#/components/responses/Error'}
+  "/brand-kits":
+    get:
+      operationId: brand_kits_list
+      tags: ["Brand kits"]
+      summary: "List brand kits (creates the default kit if missing)"
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: brand_kits_create
+      tags: ["Brand kits"]
+      summary: "Create a brand kit {name, colours, fonts, logo_url, email_theme, company_address, footer_text, social}"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  "/brand-kits/{id}":
+    get:
+      operationId: brand_kits_get
+      tags: ["Brand kits"]
+      summary: "Get a brand kit"
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+    put:
+      operationId: brand_kits_update
+      tags: ["Brand kits"]
+      summary: "Update a brand kit (default kit also brands signing pages and transactional email)"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: brand_kits_delete
+      tags: ["Brand kits"]
+      summary: "Delete a non-default brand kit"
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  "/brand-kits/{id}/default":
+    post:
+      operationId: brand_kits_default
+      tags: ["Brand kits"]
+      summary: "Make this kit the default"
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  "/brand-kits/{id}/logo":
+    post:
+      operationId: brand_kits_logo
+      tags: ["Brand kits"]
+      summary: "Upload a PNG/JPEG/GIF logo (multipart: file, max 1 MB)"
+      requestBody:
+        content:
+          multipart/form-data:
+            schema: {"type": "object", "properties": {"file": {"type": "string", "format": "binary"}}}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  "/public/brand-logo/{id}":
+    get:
+      operationId: brand_logo_public
+      tags: ["Brand kits"]
+      summary: "Public logo image used in emails"
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  "/email-themes":
+    get:
+      operationId: email_themes
+      tags: ["Email campaigns"]
+      summary: "Email themes, merge tags and email-safe fonts"
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  "/email-tags":
+    get:
+      operationId: email_tags
+      tags: ["Email campaigns"]
+      summary: "Contact tags with counts (for audiences)"
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  "/email-templates":
+    get:
+      operationId: email_templates_list
+      tags: ["Email campaigns"]
+      summary: "Saved email templates"
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: email_templates_create
+      tags: ["Email campaigns"]
+      summary: "Save an email template {name, subject, preheader, theme, design}"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  "/email-templates/library":
+    get:
+      operationId: email_templates_library
+      tags: ["Email campaigns"]
+      summary: "Six ready designs"
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  "/email-templates/{id}":
+    get:
+      operationId: email_templates_get
+      tags: ["Email campaigns"]
+      summary: "Get a saved template"
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+    put:
+      operationId: email_templates_update
+      tags: ["Email campaigns"]
+      summary: "Update a saved template"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: email_templates_archive
+      tags: ["Email campaigns"]
+      summary: "Archive a saved template"
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  "/email-campaigns":
+    get:
+      operationId: campaigns_list
+      tags: ["Email campaigns"]
+      summary: "List campaigns (?status, ?tag, ?q) with delivery stats"
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: campaigns_create
+      tags: ["Email campaigns"]
+      summary: "Create a campaign {name, library_slug | template_id, document_ids[], tags[]}"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  "/email-campaigns/preview":
+    post:
+      operationId: campaigns_preview
+      tags: ["Email campaigns"]
+      summary: "Render {design, theme, brand_kit_id, subject, preheader, contact_id?} → {html, text}"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  "/email-campaigns/audience/preview":
+    post:
+      operationId: campaigns_audience_preview
+      tags: ["Email campaigns"]
+      summary: "Count who an audience {tags, match, company_ids, contact_ids, all_contacts, consent} reaches"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  "/email-campaigns/{id}":
+    get:
+      operationId: campaigns_get
+      tags: ["Email campaigns"]
+      summary: "Get a campaign"
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+    put:
+      operationId: campaigns_update
+      tags: ["Email campaigns"]
+      summary: "Update a draft campaign"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: campaigns_archive
+      tags: ["Email campaigns"]
+      summary: "Archive a campaign"
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  "/email-campaigns/{id}/duplicate":
+    post:
+      operationId: campaigns_duplicate
+      tags: ["Email campaigns"]
+      summary: "Duplicate a campaign as a draft"
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  "/email-campaigns/{id}/test":
+    post:
+      operationId: campaigns_test
+      tags: ["Email campaigns"]
+      summary: "Send a test {emails: [1..5]} (no tracking)"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  "/email-campaigns/{id}/schedule":
+    post:
+      operationId: campaigns_schedule
+      tags: ["Email campaigns"]
+      summary: "Schedule {send_at: RFC 3339, timezone}"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  "/email-campaigns/{id}/send":
+    post:
+      operationId: campaigns_send
+      tags: ["Email campaigns"]
+      summary: "Send now (validated: subject, postal address, documents, audience, consent)"
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  "/email-campaigns/{id}/cancel":
+    post:
+      operationId: campaigns_cancel
+      tags: ["Email campaigns"]
+      summary: "Cancel a schedule (back to draft) or stop a send in progress"
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  "/email-campaigns/{id}/report":
+    get:
+      operationId: campaigns_report
+      tags: ["Email campaigns"]
+      summary: "Delivery, open, click and unsubscribe rates, top links, hourly timeline"
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  "/email-campaigns/{id}/recipients":
+    get:
+      operationId: campaigns_recipients
+      tags: ["Email campaigns"]
+      summary: "Recipients (?status=sent|opened|clicked|skipped|failed, ?limit, ?offset)"
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  "/email-campaigns/{id}/recipients.csv":
+    get:
+      operationId: campaigns_recipients_csv
+      tags: ["Email campaigns"]
+      summary: "Recipients as CSV"
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  "/email-suppressions":
+    get:
+      operationId: suppressions_list
+      tags: ["Email campaigns"]
+      summary: "Suppressed addresses (unsubscribed, bounced, manual)"
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: suppressions_add
+      tags: ["Email campaigns"]
+      summary: "Suppress an address {email}"
+      requestBody:
+        content:
+          application/json:
+            schema: {"type": "object"}
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  "/email-suppressions/{email}":
+    delete:
+      operationId: suppressions_remove
+      tags: ["Email campaigns"]
+      summary: "Lift a manual suppression (unsubscribes cannot be lifted)"
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  "/documents/{id}/campaigns":
+    get:
+      operationId: document_campaigns
+      tags: ["Email campaigns"]
+      summary: "Campaigns that share this document"
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  "/public/t/o/{file}":
+    get:
+      operationId: track_open
+      tags: ["Email campaigns"]
+      summary: "Open-tracking pixel (public)"
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  "/public/t/c/{token}":
+    get:
+      operationId: track_click
+      tags: ["Email campaigns"]
+      summary: "Signed click redirect (?u, ?s) (public)"
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  "/public/unsubscribe/{token}":
+    get:
+      operationId: unsubscribe_page
+      tags: ["Email campaigns"]
+      summary: "Unsubscribe confirmation page (public)"
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: unsubscribe
+      tags: ["Email campaigns"]
+      summary: "Unsubscribe; accepts RFC 8058 List-Unsubscribe=One-Click (public)"
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  "/public/campaign-doc/{token}/{doc}":
+    get:
+      operationId: campaign_document
+      tags: ["Email campaigns"]
+      summary: "A document shared in a campaign, as PDF (public, per-recipient link)"
+      responses:
+        '200': {description: OK}
+        '201': {description: Created}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
 components:
   securitySchemes:
     bearer: {type: http, scheme: bearer, description: 'API key wd_live_…'}

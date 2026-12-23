@@ -1,9 +1,9 @@
 # Dependency licence inventory
 
-Generated 2026-12-12 by `scripts/gen-licenses.py` from the resolved dependency graphs (Rust: `cargo metadata`, shipped normal/build dependencies only; frontend: `pnpm licenses list --prod`; collab-server and mcp-server: installed packages). Licence strings are as declared by each package.
+Generated 2026-12-21 by `scripts/gen-licenses.py` from the resolved dependency graphs (Rust: `cargo metadata`, shipped normal/build dependencies only; frontend: `pnpm licenses list --prod`; collab-server and mcp-server: installed packages). Licence strings are as declared by each package.
 
 - Rust crates shipped: **410**
-- JavaScript packages: **173** (frontend production deps, collab-server, mcp-server)
+- JavaScript packages: **200** (frontend production deps, collab-server, mcp-server)
 
 ## Items needing attention (copyleft, weak copyleft, unknown)
 
@@ -55,11 +55,11 @@ No AGPL, SSPL or BUSL licensed code is included.
 
 | Licence | JS packages |
 |---|---|
-| MIT | 142 |
+| MIT | 168 |
 | ISC | 12 |
 | Apache-2.0 | 6 |
+| BSD-3-Clause | 4 |
 | BSD-2-Clause | 4 |
-| BSD-3-Clause | 3 |
 | 0BSD | 1 |
 | LGPL-3.0-or-later | 1 |
 | CC-BY-4.0 | 1 |
@@ -486,8 +486,8 @@ No AGPL, SSPL or BUSL licensed code is included.
 
 | Component | Package | Version | Licence |
 |---|---|---|---|
-| collab-server | @hocuspocus/common | 4.10.0 | MIT |
-| collab-server | @hocuspocus/provider | 4.10.0 | MIT |
+| collab-server | @hocuspocus/common | 4.11.0 | MIT |
+| collab-server | @hocuspocus/provider | 4.11.0 | MIT |
 | collab-server | @hocuspocus/server | 4.9.0 | MIT |
 | collab-server | @lifeomic/attempt | 3.1.0 | MIT |
 | collab-server | async-mutex | 0.5.0 | MIT |
@@ -501,7 +501,7 @@ No AGPL, SSPL or BUSL licensed code is included.
 | collab-server | prosemirror-transform | 1.12.8 | MIT |
 | collab-server | prosemirror-view | 1.44.1 | MIT |
 | collab-server | tslib | 2.9.1 | 0BSD |
-| collab-server | ws | 8.23.2 | MIT |
+| collab-server | ws | 8.23.4 | MIT |
 | collab-server | y-prosemirror | 1.3.7 | MIT |
 | collab-server | y-protocols | 1.0.7 | MIT |
 | collab-server | yjs | 13.6.33 | MIT |
@@ -521,51 +521,64 @@ No AGPL, SSPL or BUSL licensed code is included.
 | frontend | @next/safe-image-optimization-linux-arm64-gnu | 0.0.5 | MIT |
 | frontend | @next/swc-linux-arm64-gnu | 16.5.0 | MIT |
 | frontend | @swc/helpers | 0.5.24 | Apache-2.0 |
-| frontend | @tiptap/core | 3.35.1 | MIT |
-| frontend | @tiptap/extension-blockquote | 3.35.1 | MIT |
-| frontend | @tiptap/extension-bold | 3.35.1 | MIT |
-| frontend | @tiptap/extension-bubble-menu | 3.35.1 | MIT |
-| frontend | @tiptap/extension-bullet-list | 3.35.1 | MIT |
-| frontend | @tiptap/extension-code | 3.35.1 | MIT |
-| frontend | @tiptap/extension-code-block | 3.35.1 | MIT |
-| frontend | @tiptap/extension-collaboration | 3.35.1 | MIT |
-| frontend | @tiptap/extension-collaboration-caret | 3.35.1 | MIT |
-| frontend | @tiptap/extension-color | 3.35.1 | MIT |
-| frontend | @tiptap/extension-document | 3.35.1 | MIT |
-| frontend | @tiptap/extension-drag-handle | 3.35.1 | MIT |
-| frontend | @tiptap/extension-drag-handle-react | 3.35.1 | MIT |
-| frontend | @tiptap/extension-dropcursor | 3.35.1 | MIT |
-| frontend | @tiptap/extension-file-handler | 3.35.1 | MIT |
-| frontend | @tiptap/extension-floating-menu | 3.35.1 | MIT |
-| frontend | @tiptap/extension-gapcursor | 3.35.1 | MIT |
-| frontend | @tiptap/extension-hard-break | 3.35.1 | MIT |
-| frontend | @tiptap/extension-heading | 3.35.1 | MIT |
-| frontend | @tiptap/extension-highlight | 3.35.1 | MIT |
-| frontend | @tiptap/extension-horizontal-rule | 3.35.1 | MIT |
-| frontend | @tiptap/extension-image | 3.35.1 | MIT |
-| frontend | @tiptap/extension-italic | 3.35.1 | MIT |
-| frontend | @tiptap/extension-link | 3.35.1 | MIT |
-| frontend | @tiptap/extension-list | 3.35.1 | MIT |
-| frontend | @tiptap/extension-list-item | 3.35.1 | MIT |
-| frontend | @tiptap/extension-list-keymap | 3.35.1 | MIT |
-| frontend | @tiptap/extension-node-range | 3.35.1 | MIT |
-| frontend | @tiptap/extension-ordered-list | 3.35.1 | MIT |
-| frontend | @tiptap/extension-paragraph | 3.35.1 | MIT |
-| frontend | @tiptap/extension-placeholder | 3.35.1 | MIT |
-| frontend | @tiptap/extension-strike | 3.35.1 | MIT |
-| frontend | @tiptap/extension-subscript | 3.35.1 | MIT |
-| frontend | @tiptap/extension-superscript | 3.35.1 | MIT |
-| frontend | @tiptap/extension-table | 3.35.1 | MIT |
-| frontend | @tiptap/extension-text | 3.35.1 | MIT |
-| frontend | @tiptap/extension-text-align | 3.35.1 | MIT |
-| frontend | @tiptap/extension-text-style | 3.35.1 | MIT |
-| frontend | @tiptap/extension-typography | 3.35.1 | MIT |
-| frontend | @tiptap/extension-underline | 3.35.1 | MIT |
-| frontend | @tiptap/extensions | 3.35.1 | MIT |
-| frontend | @tiptap/pm | 3.35.1 | MIT |
-| frontend | @tiptap/react | 3.35.1 | MIT |
-| frontend | @tiptap/starter-kit | 3.35.1 | MIT |
-| frontend | @tiptap/suggestion | 3.35.1 | MIT |
+| frontend | @tiptap/core | 3.35.2 | MIT |
+| frontend | @tiptap/extension-audio | 3.35.3 | MIT |
+| frontend | @tiptap/extension-blockquote | 3.35.2 | MIT |
+| frontend | @tiptap/extension-bold | 3.35.2 | MIT |
+| frontend | @tiptap/extension-bubble-menu | 3.35.2 | MIT |
+| frontend | @tiptap/extension-bullet-list | 3.35.2 | MIT |
+| frontend | @tiptap/extension-code | 3.35.2 | MIT |
+| frontend | @tiptap/extension-code-block | 3.35.2 | MIT |
+| frontend | @tiptap/extension-code-block-lowlight | 3.35.2 | MIT |
+| frontend | @tiptap/extension-collaboration | 3.35.2 | MIT |
+| frontend | @tiptap/extension-collaboration-caret | 3.35.2 | MIT |
+| frontend | @tiptap/extension-color | 3.35.2 | MIT |
+| frontend | @tiptap/extension-details | 3.35.2 | MIT |
+| frontend | @tiptap/extension-document | 3.35.2 | MIT |
+| frontend | @tiptap/extension-drag-handle | 3.35.2 | MIT |
+| frontend | @tiptap/extension-drag-handle-react | 3.35.2 | MIT |
+| frontend | @tiptap/extension-dropcursor | 3.35.2 | MIT |
+| frontend | @tiptap/extension-emoji | 3.35.2 | MIT |
+| frontend | @tiptap/extension-file-handler | 3.35.2 | MIT |
+| frontend | @tiptap/extension-floating-menu | 3.35.2 | MIT |
+| frontend | @tiptap/extension-gapcursor | 3.35.2 | MIT |
+| frontend | @tiptap/extension-hard-break | 3.35.2 | MIT |
+| frontend | @tiptap/extension-heading | 3.35.2 | MIT |
+| frontend | @tiptap/extension-highlight | 3.35.2 | MIT |
+| frontend | @tiptap/extension-horizontal-rule | 3.35.2 | MIT |
+| frontend | @tiptap/extension-image | 3.35.2 | MIT |
+| frontend | @tiptap/extension-invisible-characters | 3.35.2 | MIT |
+| frontend | @tiptap/extension-italic | 3.35.2 | MIT |
+| frontend | @tiptap/extension-link | 3.35.2 | MIT |
+| frontend | @tiptap/extension-list | 3.35.2 | MIT |
+| frontend | @tiptap/extension-list-item | 3.35.2 | MIT |
+| frontend | @tiptap/extension-list-keymap | 3.35.2 | MIT |
+| frontend | @tiptap/extension-mathematics | 3.35.2 | MIT |
+| frontend | @tiptap/extension-mention | 3.35.2 | MIT |
+| frontend | @tiptap/extension-node-range | 3.35.2 | MIT |
+| frontend | @tiptap/extension-ordered-list | 3.35.2 | MIT |
+| frontend | @tiptap/extension-paragraph | 3.35.2 | MIT |
+| frontend | @tiptap/extension-placeholder | 3.35.2 | MIT |
+| frontend | @tiptap/extension-ruby-text | 3.35.3 | MIT |
+| frontend | @tiptap/extension-strike | 3.35.2 | MIT |
+| frontend | @tiptap/extension-subscript | 3.35.2 | MIT |
+| frontend | @tiptap/extension-superscript | 3.35.2 | MIT |
+| frontend | @tiptap/extension-table | 3.35.2 | MIT |
+| frontend | @tiptap/extension-table-of-contents | 3.35.2 | MIT |
+| frontend | @tiptap/extension-text | 3.35.2 | MIT |
+| frontend | @tiptap/extension-text-align | 3.35.2 | MIT |
+| frontend | @tiptap/extension-text-style | 3.35.2 | MIT |
+| frontend | @tiptap/extension-twitch | 3.35.3 | MIT |
+| frontend | @tiptap/extension-typography | 3.35.2 | MIT |
+| frontend | @tiptap/extension-underline | 3.35.2 | MIT |
+| frontend | @tiptap/extension-unique-id | 3.35.2 | MIT |
+| frontend | @tiptap/extension-youtube | 3.35.2 | MIT |
+| frontend | @tiptap/extensions | 3.35.2 | MIT |
+| frontend | @tiptap/markdown | 3.35.3 | MIT |
+| frontend | @tiptap/pm | 3.35.2 | MIT |
+| frontend | @tiptap/react | 3.35.2 | MIT |
+| frontend | @tiptap/starter-kit | 3.35.2 | MIT |
+| frontend | @tiptap/suggestion | 3.35.2 | MIT |
 | frontend | @tiptap/y-tiptap | 3.3.1 | MIT |
 | frontend | @types/d3-color | 3.1.3 | MIT |
 | frontend | @types/d3-drag | 3.0.7 | MIT |
@@ -573,9 +586,11 @@ No AGPL, SSPL or BUSL licensed code is included.
 | frontend | @types/d3-selection | 3.0.14 | MIT |
 | frontend | @types/d3-transition | 3.0.9 | MIT |
 | frontend | @types/d3-zoom | 3.0.9 | MIT |
+| frontend | @types/hast | 3.0.5 | MIT |
 | frontend | @types/node | 26.6.11 | MIT |
 | frontend | @types/react | 19.3.3 | MIT |
 | frontend | @types/react-dom | 19.3.0 | MIT |
+| frontend | @types/unist | 3.0.3 | MIT |
 | frontend | @types/use-sync-external-store | 0.0.6 | MIT |
 | frontend | @xmldom/xmldom | 0.8.15 | MIT |
 | frontend | @xyflow/react | 12.12.1 | MIT |
@@ -586,6 +601,7 @@ No AGPL, SSPL or BUSL licensed code is included.
 | frontend | caniuse-lite | 1.0.30001829 | CC-BY-4.0 |
 | frontend | classcat | 5.0.5 | MIT |
 | frontend | client-only | 0.0.1 | MIT |
+| frontend | commander | 8.3.0 | MIT |
 | frontend | core-util-is | 1.0.3 | MIT |
 | frontend | csstype | 3.2.4 | MIT |
 | frontend | d3-color | 3.1.1 | ISC |
@@ -597,23 +613,33 @@ No AGPL, SSPL or BUSL licensed code is included.
 | frontend | d3-timer | 3.0.2 | ISC |
 | frontend | d3-transition | 3.0.2 | ISC |
 | frontend | d3-zoom | 3.0.1 | ISC |
+| frontend | dequal | 2.0.3 | MIT |
 | frontend | detect-libc | 2.1.2 | Apache-2.0 |
+| frontend | devlop | 1.1.0 | MIT |
 | frontend | dingbat-to-unicode | 1.0.2 | BSD-2-Clause |
 | frontend | docx | 9.16.2 | MIT |
 | frontend | duck | 0.1.12 | BSD |
+| frontend | emoji-regex | 10.6.0 | MIT |
+| frontend | emojibase | 18.0.0 | MIT |
+| frontend | emojibase-data | 17.0.0 | MIT |
 | frontend | fast-equals | 5.4.7 | MIT |
 | frontend | fflate | 0.8.3 | MIT |
+| frontend | highlight.js | 11.11.2 | BSD-3-Clause |
 | frontend | immediate | 3.0.6 | MIT |
 | frontend | inherits | 2.0.4 | ISC |
+| frontend | is-emoji-supported | 0.0.5 | MIT |
 | frontend | isarray | 1.0.0 | MIT |
 | frontend | isomorphic.js | 0.2.5 | MIT |
 | frontend | jszip | 3.10.2 | (MIT OR GPL-3.0-or-later) |
+| frontend | katex | 0.16.47 | MIT |
 | frontend | lib0 | 0.2.120 | MIT |
 | frontend | lie | 3.3.0 | MIT |
 | frontend | linkifyjs | 4.4.0 | MIT |
 | frontend | lop | 0.4.2 | BSD-2-Clause |
+| frontend | lowlight | 3.3.0 | MIT |
 | frontend | lucide-react | 1.87.0 | ISC |
 | frontend | mammoth | 1.13.0 | BSD-2-Clause |
+| frontend | marked | 17.0.6 | MIT |
 | frontend | nanoid | 3.3.20 | MIT |
 | frontend | nanoid | 6.0.2 | MIT |
 | frontend | next | 16.5.0 | MIT |
@@ -654,8 +680,13 @@ No AGPL, SSPL or BUSL licensed code is included.
 | frontend | undici-types | 8.9.0 | MIT |
 | frontend | use-sync-external-store | 1.7.0 | MIT |
 | frontend | util-deprecate | 1.0.2 | MIT |
+| frontend | uuid | 14.0.3 | MIT |
 | frontend | w3c-keyname | 2.2.8 | MIT |
 | frontend | xmlbuilder | 10.1.1 | MIT |
 | frontend | y-protocols | 1.0.7 | MIT |
 | frontend | yjs | 13.6.33 | MIT |
 | frontend | zustand | 4.5.7 | MIT |
+
+## Design patterns adapted (no code vendored)
+
+- **Cerberus** responsive email patterns (MIT, © Ted Goas, https://github.com/emailmonday/Cerberus) were adapted in `backend/src/emailrender.rs`: table layout, hidden preheader, fluid-hybrid columns and bulletproof buttons. The themes and copy are our own.
