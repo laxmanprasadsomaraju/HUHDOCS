@@ -130,7 +130,7 @@ export const DocEditor = forwardRef<EditorHandle, { content: any; editable: bool
   return <div className="doc-editor">
     {editable && <Toolbar editor={editor} onFind={() => setFindOpen(o => !o)} suggesting={!!props.suggesting} onSuggesting={props.onSuggestingChange} />}
     {findOpen && <FindBar editor={editor} onClose={() => setFindOpen(false)} />}
-    {editable && <DragHandle editor={editor}><div className="drag-handle" title="Drag to move · click for options" aria-label="Drag block"><GripVertical size={14} /></div></DragHandle>}
+    {editable && <DragHandle editor={editor}><div className="blk-grip" style={{ zoom: zoom ? 1 / zoom : 1 }} title="Drag to move · click for options" aria-label="Drag block"><GripVertical size={14} /></div></DragHandle>}
     {editable && <BubbleMenu editor={editor} shouldShow={({ editor: e, state }) => !state.selection.empty && !e.isActive("image") && !e.isActive("table") && e.isEditable} options={{ placement: "top" }}>
       <div className="bubble" role="toolbar" aria-label="Selection formatting">
         <B label="Bold" on={editor.isActive("bold")} cmd={() => editor.chain().focus().toggleBold().run()}><Bold /></B>

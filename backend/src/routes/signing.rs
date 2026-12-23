@@ -39,7 +39,8 @@ async fn set_recipients(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid
     // Upsert by email: recipients that stay keep their id (and the fields placed for them).
     let kind: String = sqlx::query_scalar("SELECT kind FROM documents WHERE id=$1").bind(id).fetch_one(&mut *tx).await?;
     let keep: Vec<String> = list.iter().filter_map(|r| s(r, "email").map(|e| e.to_lowercase())).collect();
-    sqlx::query("DELETE FROM recipients WHERE document_id=$1 AND org_id=$2 AND NOT (email = ANY($3))").bind(id).bind(a.org_id).bind(&keep).execute(&mut *tx).await?;
+    let keep_ids: Vec<Uuid> = list.iter().filter_map(|r| s(r, "id").and_then(|x| Uuid::parse_str(&x).ok())).collect();
+    sqlx::query("DELETE FROM recipients WHERE document_id=$1 AND org_id=$2 AND NOT (email = ANY($3) OR id = ANY($4))").bind(id).bind(a.org_id).bind(&keep).bind(&keep_ids).execute(&mut *tx).await?;
     let mut ids = vec![];
     for (i, r) in list.iter().enumerate() {
         let email = req_s(r, "email")?.to_lowercase();
@@ -49,7 +50,12 @@ async fn set_recipients(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid
         let code_hash = match (auth_method.as_str(), s(r, "access_code")) { ("access_code", Some(c)) if c.len() >= 4 => Some(hash_password(&c)?), ("access_code", _) => return Err(AppError::BadRequest("access_code (≥4 chars) required".into())), _ => None };
         let contact = s(r, "contact_id").map(|c| parse_uuid(&c)).transpose()?;
         let deadline: Option<chrono::DateTime<chrono::Utc>> = s(r, "deadline").map(|d| d.parse()).transpose().map_err(|_| AppError::BadRequest("deadline must be RFC 3339".into()))?;
-        let existing: Option<Uuid> = sqlx::query_scalar("SELECT id FROM recipients WHERE document_id=$1 AND org_id=$2 AND email=$3").bind(id).bind(a.org_id).bind(&email).fetch_optional(&mut *tx).await?;
+        // Match by id first (a party whose email changes keeps its id and placed fields), then by email.
+        let by_id: Option<Uuid> = match s(r, "id").and_then(|x| Uuid::parse_str(&x).ok()) {
+            Some(rid) => sqlx::query_scalar("SELECT id FROM recipients WHERE id=$1 AND document_id=$2 AND org_id=$3").bind(rid).bind(id).bind(a.org_id).fetch_optional(&mut *tx).await?,
+            None => None };
+        if let Some(rid) = by_id { sqlx::query("UPDATE recipients SET email=$2 WHERE id=$1").bind(rid).bind(&email).execute(&mut *tx).await.map_err(|e| match e { sqlx::Error::Database(d) if d.is_unique_violation() => AppError::BadRequest(format!("{email} is already a party on this document")), o => o.into() })?; }
+        let existing: Option<Uuid> = match by_id { Some(x) => Some(x), None => sqlx::query_scalar("SELECT id FROM recipients WHERE document_id=$1 AND org_id=$2 AND email=$3").bind(id).bind(a.org_id).bind(&email).fetch_optional(&mut *tx).await? };
         if let Some(rid) = existing {
             sqlx::query("UPDATE recipients SET name=$2, role=$3, signing_order=$4, auth_method=$5, access_code_hash=coalesce($6, access_code_hash), deadline=$7, contact_id=(SELECT id FROM contacts WHERE id=$8 AND org_id=$9), phone=$10 WHERE id=$1")
                 .bind(rid).bind(req_s(r, "name")?).bind(s(r, "role").unwrap_or_else(|| "signer".into())).bind(r.get("signing_order").and_then(|x| x.as_i64()).unwrap_or(i as i64 + 1) as i32)
@@ -120,6 +126,8 @@ async fn send(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>, Json(b)
     }
     let signers: i64 = sqlx::query_scalar("SELECT count(*) FROM recipients WHERE document_id=$1 AND org_id=$2 AND role IN ('signer','approver')").bind(id).bind(a.org_id).fetch_one(&st.pool).await?;
     if signers == 0 { return Err(AppError::BadRequest("add at least one signer before sending".into())); }
+    let placeholders: Vec<String> = sqlx::query_scalar("SELECT name FROM recipients WHERE document_id=$1 AND email LIKE '%@role.invalid' ORDER BY signing_order").bind(id).fetch_all(&st.pool).await?;
+    if !placeholders.is_empty() { return Err(AppError::BadRequest(format!("enter an email address for: {}", placeholders.join(", ")))); }
     let sms: Vec<(String, Option<String>)> = sqlx::query_as("SELECT name, phone FROM recipients WHERE document_id=$1 AND org_id=$2 AND auth_method='sms_otp'").bind(id).bind(a.org_id).fetch_all(&st.pool).await?;
     if !sms.is_empty() && !crate::sms::available() { return Err(AppError::BadRequest("SMS verification is not configured on this server (SMS_PROVIDER); choose another authentication method".into())); }
     if let Some((n, _)) = sms.iter().find(|(_, p)| !p.as_deref().map(crate::sms::valid_e164).unwrap_or(false)) { return Err(AppError::BadRequest(format!("{n} needs a mobile number in E.164 format (+353…) for SMS verification"))); }
@@ -228,12 +236,14 @@ async fn open(State(st): State<AppState>, headers: HeaderMap, Path(token): Path<
         activity(&st.pool, c.org, Some(c.doc), Some(c.rid), "viewed").await?;
         crate::worker::emit(&st.pool, c.org, "document.viewed", json!({"document_id": c.doc, "recipient": c.email})).await?;
     }
-    let fields: Value = sqlx::query_scalar(&list_sql("SELECT id, kind, label, required, options, page, x::float8 AS x, y::float8 AS y, w::float8 AS w, h::float8 AS h, group_name, option_value, max_length, font_size::float8 AS font_size FROM signature_fields WHERE recipient_id=$1 ORDER BY page NULLS FIRST, sort, kind='signature' DESC")).bind(c.rid).fetch_one(&st.pool).await?;
+    let fields: Value = sqlx::query_scalar(&list_sql("SELECT id, kind, label, required, options, page, x::float8 AS x, y::float8 AS y, w::float8 AS w, h::float8 AS h, group_name, option_value, max_length, font_size::float8 AS font_size, mask FROM signature_fields WHERE recipient_id=$1 ORDER BY page NULLS FIRST, sort, kind='signature' DESC")).bind(c.rid).fetch_one(&st.pool).await?;
     let (doc_kind, pdf_pages): (String, Option<Value>) = sqlx::query_as("SELECT kind, pdf_pages FROM documents WHERE id=$1").bind(c.doc).fetch_one(&st.pool).await?;
+    // Boxes of other parties' tag-covering fields: blanked in this signer's view (no labels or values leak).
+    let masks: Value = sqlx::query_scalar(&list_sql("SELECT page, x::float8 AS x, y::float8 AS y, w::float8 AS w, h::float8 AS h FROM signature_fields WHERE document_id=$1 AND recipient_id<>$2 AND mask AND page IS NOT NULL")).bind(c.doc).bind(c.rid).fetch_one(&st.pool).await?;
     let html = super::documents::doc_html(&st, c.org, &title, &content, &vars, &page, None).await?;
     Ok(Json(json!({
         "title": title, "organization": org_name, "brand_color": brand, "signature_level": level, "document_hash": hash,
-        "recipient": {"name": c.name, "email": c.email, "status": c.rstatus}, "fields": fields, "html": html, "kind": doc_kind, "pdf_pages": pdf_pages,
+        "recipient": {"name": c.name, "email": c.email, "status": c.rstatus}, "fields": fields, "masks": masks, "html": html, "kind": doc_kind, "pdf_pages": pdf_pages,
         "blocks": render::to_plain_text(&content, vars.as_object().unwrap_or(&Map::new())),
         "consent_text": "I agree to use electronic records and signatures for this document. I understand that my electronic signature is legally binding to the same extent as a handwritten signature where permitted by law (e.g. eIDAS Regulation (EU) No 910/2014, ESIGN Act). I may request a paper copy or withdraw consent by contacting the sender before signing."
     })))
@@ -324,6 +334,9 @@ async fn complete(State(st): State<AppState>, headers: HeaderMap, Path(token): P
             _ => provided.get(&fid.to_string()).and_then(|x| match x { Value::String(s) => Some(s.clone()), Value::Bool(b) => Some(b.to_string()), _ => None }).filter(|s| !s.is_empty()),
         };
         if kind == "dropdown" { if let Some(val) = &v { if !options.contains(val) { return Err(AppError::BadRequest(format!("'{label}': invalid option"))); } } }
+        if kind == "number" { if let Some(val) = &v { if val.trim().replace(',', "").parse::<f64>().map(|n| !n.is_finite()).unwrap_or(true) { return Err(AppError::BadRequest(format!("'{label}' must be a number"))); } } }
+        if kind == "phone" { if let Some(val) = &v { let digits = val.chars().filter(|c| c.is_ascii_digit()).count(); if digits < 6 || digits > 15 || !val.chars().all(|c| c.is_ascii_digit() || " +-().".contains(c)) { return Err(AppError::BadRequest(format!("'{label}' must be a phone number"))); } } }
+        if kind == "image" { if let Some(val) = &v { valid_signature("uploaded", val).map_err(|_| AppError::BadRequest(format!("'{label}' must be a PNG or JPEG image under 500 KB")))?; } }
         if kind == "checkbox" && *required && v.as_deref() != Some("true") { return Err(AppError::BadRequest(format!("'{label}' must be checked"))); }
         if kind == "text" { if let (Some(val), Some(m)) = (&v, max_len) { if val.chars().count() > *m as usize { return Err(AppError::BadRequest(format!("'{label}' is longer than {m} characters"))); } } }
         if *required && v.is_none() && kind != "radio" { return Err(AppError::BadRequest(format!("required field '{}' is missing", if label.is_empty() { kind } else { label }))); }
@@ -343,8 +356,8 @@ async fn complete(State(st): State<AppState>, headers: HeaderMap, Path(token): P
     if remaining == 0 {
         // Render the signed PDF inline when the renderer is healthy; otherwise hand it to the
         // durable job queue (retries with backoff) so the signer is never left waiting or failed.
-        match tokio::time::timeout(std::time::Duration::from_secs(25), finalize(&st, c.org, c.doc)).await {
-            Ok(Ok(())) => return Ok(Json(json!({"status": "completed"}))),
+        match tokio::time::timeout(std::time::Duration::from_secs(25), finalize_links(&st, c.org, c.doc)).await {
+            Ok(Ok(links)) => return Ok(Json(json!({"status": "completed", "download_url": links.get(&c.rid).map(|t| format!("/api/v1/public/completed/{t}"))}))),
             Ok(Err(e)) => tracing::warn!(error=%e, "finalize failed; queued for retry"),
             Err(_) => tracing::warn!("finalize timed out; queued for retry"),
         }
@@ -359,9 +372,13 @@ async fn complete(State(st): State<AppState>, headers: HeaderMap, Path(token): P
 
 /// Completion: render the frozen revision + certificate into the signed PDF, store it,
 /// record its SHA-256, and distribute short-lived download links.
-pub async fn finalize(st: &AppState, org: Uuid, doc: Uuid) -> AppResult<()> {
+pub async fn finalize(st: &AppState, org: Uuid, doc: Uuid) -> AppResult<()> { finalize_links(st, org, doc).await.map(|_| ()) }
+
+/// Finalises the document and returns each recipient's download token (also emailed), so the
+/// signer who completes it can download straight away.
+pub async fn finalize_links(st: &AppState, org: Uuid, doc: Uuid) -> AppResult<std::collections::HashMap<Uuid, String>> {
     let d = super::documents::load_doc(st, org, doc).await?;
-    if d["status"] == "completed" { return Ok(()); } // idempotent: a retried job after success is a no-op
+    if d["status"] == "completed" { return Ok(Default::default()); } // idempotent: a retried job after success is a no-op
     let rev = d["frozen_revision"].as_i64().unwrap_or(1) as i32;
     let (content, vars): (Value, Value) = sqlx::query_as("SELECT content, variables FROM document_versions WHERE document_id=$1 AND revision=$2 AND immutable").bind(doc).bind(rev).fetch_one(&st.pool).await?;
     let mut full = content.clone();
@@ -389,14 +406,15 @@ pub async fn finalize(st: &AppState, org: Uuid, doc: Uuid) -> AppResult<()> {
     super::documents::set_status(st, org, doc, "completed", "system", json!({"signed_pdf_sha256": pdf_hash, "document_hash": d["frozen_hash"]})).await?;
     activity(&st.pool, org, Some(doc), None, "completed").await?;
     let recips: Vec<(Uuid, String, String)> = sqlx::query_as("SELECT id, name, email FROM recipients WHERE document_id=$1").bind(doc).fetch_all(&st.pool).await?;
+    let mut links = std::collections::HashMap::new();
     for (rid, name, email) in recips {
-        let t = random_token(48);
+        let t = random_token(48); links.insert(rid, t.clone());
         sqlx::query("UPDATE recipients SET token_hash=$2, token_expires_at=now() + interval '7 days' WHERE id=$1").bind(rid).bind(sha256_hex(format!("dl:{t}").as_bytes())).execute(&st.pool).await?;
         super::email(&st.pool, Some(org), &email, &format!("Completed: “{}”", d["title"].as_str().unwrap_or("")), &format!("Hi {name},\n\nAll parties have signed. Download your copy (valid 7 days): {}/api/v1/public/completed/{t}", st.cfg.public_app_url)).await?;
     }
     if let Some(o) = d["owner_id"].as_str().and_then(|o| Uuid::parse_str(o).ok()) { notify(&st.pool, org, Some(o), "Document completed", d["title"].as_str().unwrap_or(""), Some(&format!("/documents/{doc}"))).await?; }
     crate::worker::emit(&st.pool, org, "document.completed", json!({"document_id": doc})).await?;
-    Ok(())
+    Ok(links)
 }
 
 async fn certificate_nodes(st: &AppState, org: Uuid, doc: Uuid, d: &Value) -> AppResult<Vec<Value>> {

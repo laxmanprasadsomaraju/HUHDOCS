@@ -41,7 +41,8 @@ impl PageInfo {
 pub enum Value { Text(String), Signature { typed: Option<String>, png: Option<Vec<u8>> }, Check(bool) }
 
 #[derive(Debug, Clone)]
-pub struct Stamp { pub page: u32, pub x: f64, pub y: f64, pub w: f64, pub h: f64, pub kind: String, pub value: Value, pub font_size: f64 }
+pub struct Stamp { pub page: u32, pub x: f64, pub y: f64, pub w: f64, pub h: f64, pub kind: String, pub value: Value, pub font_size: f64, /// paint the box white first (hides {{tag}} text)
+    pub mask: bool }
 
 fn num(o: &Object) -> Option<f64> { match o { Object::Integer(i) => Some(*i as f64), Object::Real(r) => Some(*r), _ => None } }
 
@@ -133,9 +134,10 @@ pub fn stamp(pdf: &[u8], stamps: &[Stamp]) -> Result<Vec<u8>, String> {
             let (bw, bh) = (s.w * dw, s.h * dh);
             let m = info.field_matrix(s.x, s.y, s.h);
             ops.push_str(&format!("q {:.6} {:.6} {:.6} {:.6} {:.4} {:.4} cm\n", m[0], m[1], m[2], m[3], m[4], m[5]));
+            if s.mask { ops.push_str(&format!("q 1 1 1 rg 0 0 {:.3} {:.3} re f Q\n", bw, bh)); }
             match &s.value {
                 Value::Check(on) => {
-                    let side = bw.min(bh); let ox = (bw - side) / 2.0; let oy = (bh - side) / 2.0;
+                    let side = bw.min(bh); let ox = if s.mask { 0.0 } else { (bw - side) / 2.0 }; let oy = (bh - side) / 2.0; // masked (tag) boxes: tick at the start, like the tag
                     if s.kind == "radio" {
                         let (cx, cy, r) = (ox + side / 2.0, oy + side / 2.0, side * 0.42); let k = 0.5523 * r;
                         let circle = |r: f64, k: f64| format!("{:.3} {:.3} m {:.3} {:.3} {:.3} {:.3} {:.3} {:.3} c {:.3} {:.3} {:.3} {:.3} {:.3} {:.3} c {:.3} {:.3} {:.3} {:.3} {:.3} {:.3} c {:.3} {:.3} {:.3} {:.3} {:.3} {:.3} c ",
@@ -157,6 +159,7 @@ pub fn stamp(pdf: &[u8], stamps: &[Stamp]) -> Result<Vec<u8>, String> {
                     let t = typed.clone().unwrap_or_default(); let size = fit(&t, bw * 0.95, bh, bh * 0.75);
                     ops.push_str(&format!("BT /WDSign {:.2} Tf 0.05 0.12 0.35 rg {:.3} {:.3} Td {} Tj ET\n", size, 2.0, (bh - size * 0.7) / 2.0, pdf_string(&t)));
                 }
+                Value::Text(t) if t.is_empty() => {}
                 Value::Text(t) => {
                     let size = fit(t, bw, bh, s.font_size);
                     ops.push_str(&format!("BT /WDHelv {:.2} Tf 0.08 0.08 0.08 rg {:.3} {:.3} Td {} Tj ET\n", size, 1.5, (bh - size * 0.72) / 2.0, pdf_string(t)));
@@ -202,12 +205,46 @@ pub fn append(base: &[u8], extra: &[u8]) -> Result<Vec<u8>, String> {
     let root = a.get_dictionary_mut(a_pages).map_err(|e| e.to_string())?;
     let mut kids = root.get(b"Kids").and_then(|k| k.as_array()).cloned().unwrap_or_default();
     kids.extend(b_pages.iter().map(|p| Object::Reference(*p)));
-    let n = kids.len() as i64; root.set("Kids", kids); root.set("Count", n);
+    // /Count is the number of leaf pages under this node, not the number of kids: base PDFs often
+    // have nested /Pages nodes, so add the appended pages to the existing total.
+    let before = root.get(b"Count").ok().and_then(num).map(|c| c as i64).unwrap_or(0);
+    let n = before + b_pages.len() as i64; root.set("Kids", kids); root.set("Count", n);
     let mut out = Vec::new(); a.save_to(&mut out).map_err(|e| e.to_string())?; Ok(out)
 }
 
 /// Builds a fixture PDF (used by tests and the accuracy check) with the given (width, height, rotate) pages, each with a marker
 /// rectangle at a known displayed position (fractions 0.25,0.40 size 0.30x0.05).
+#[cfg(test)]
+mod append_tests {
+    use super::*;
+    #[test]
+    fn mask_paints_white_box_even_without_a_value() {
+        let src = sample_pdf(&[(612.0, 792.0, 0)]);
+        let out = stamp(&src, &[Stamp { page: 1, x: 0.1, y: 0.1, w: 0.3, h: 0.03, kind: "text".into(), value: Value::Text(String::new()), font_size: 11.0, mask: true }]).unwrap();
+        let d = load(&out).unwrap(); let pid = *d.get_pages().values().next().unwrap();
+        let content = String::from_utf8_lossy(&d.get_page_content(pid)).to_string();
+        assert!(content.contains("1 1 1 rg"), "mask fill missing");
+        assert!(!content.contains("NaN"));
+    }
+    #[test]
+    fn append_keeps_leaf_count_for_nested_page_trees() {
+        // Base: root /Pages -> one intermediate /Pages node holding 3 pages.
+        let base = sample_pdf(&[(612.0, 792.0, 0), (612.0, 792.0, 0), (612.0, 792.0, 0)]);
+        let mut d = load(&base).unwrap();
+        let root_id = d.catalog().unwrap().get(b"Pages").unwrap().as_reference().unwrap();
+        let kids = d.get_dictionary(root_id).unwrap().get(b"Kids").unwrap().as_array().unwrap().clone();
+        let mid = d.add_object(dictionary! { "Type" => "Pages", "Parent" => root_id, "Kids" => kids.clone(), "Count" => 3 });
+        for k in &kids { if let Ok(pd) = d.get_dictionary_mut(k.as_reference().unwrap()) { pd.set("Parent", mid); } }
+        if let Ok(r) = d.get_dictionary_mut(root_id) { r.set("Kids", vec![Object::Reference(mid)]); r.set("Count", 3); }
+        let mut nested = Vec::new(); d.save_to(&mut nested).unwrap();
+        let out = append(&nested, &sample_pdf(&[(612.0, 792.0, 0), (612.0, 792.0, 0)])).unwrap();
+        let o = load(&out).unwrap();
+        let rid = o.catalog().unwrap().get(b"Pages").unwrap().as_reference().unwrap();
+        assert_eq!(o.get_dictionary(rid).unwrap().get(b"Count").unwrap().as_i64().unwrap(), 5);
+        assert_eq!(o.get_pages().len(), 5);
+    }
+}
+
 pub fn sample_pdf(pages: &[(f64, f64, i64)]) -> Vec<u8> { sample_pdf_with_crop(&pages.iter().map(|p| (p.0, p.1, p.2, None)).collect::<Vec<_>>()) }
 /// Same, with an optional CropBox per page.
 pub fn sample_pdf_with_crop(pages: &[(f64, f64, i64, Option<[f64; 4]>)]) -> Vec<u8> {
@@ -255,7 +292,7 @@ pub mod tests {
     #[test] fn stamp_rejects_garbage_and_keeps_pages() {
         assert!(stamp(b"not a pdf", &[]).is_err());
         let src = sample_pdf(&[(595.0, 842.0, 0), (612.0, 792.0, 90)]);
-        let out = stamp(&src, &[Stamp { page: 2, x: 0.25, y: 0.4, w: 0.3, h: 0.05, kind: "text".into(), value: Value::Text("Hello (world)".into()), font_size: 11.0 }]).unwrap();
+        let out = stamp(&src, &[Stamp { page: 2, x: 0.25, y: 0.4, w: 0.3, h: 0.05, kind: "text".into(), value: Value::Text("Hello (world)".into()), font_size: 11.0, mask: false }]).unwrap();
         assert_eq!(inspect(&out).unwrap().len(), 2);
     }
 }

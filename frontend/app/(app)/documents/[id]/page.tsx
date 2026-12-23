@@ -17,7 +17,7 @@ export const pendingAnchor: { current: { text: string; from: number; to: number 
 
 export default function DocumentPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params); const router = useRouter(); const toast = useToast();
-  const { data: doc, error, reload, setData } = useApi<any>(`/documents/${id}`);
+  const { data: doc, error, reload, setData } = useApi<any>(`/documents/${id}`); const [pdfSide, setPdfSide] = useState(false);
   const [tab, setTab] = useState("vars"); const [saving, setSaving] = useState<"idle" | "saving" | "saved" | "conflict">("idle");
   const [modal, setModal] = useState<string | null>(null); const [recovery, setRecovery] = useState<any>(null);
   const [outline, setOutline] = useState<Outline>([]); const [stats, setStats] = useState({ words: 0, characters: 0 }); const [zoom, setZoom] = useState(1);
@@ -56,6 +56,7 @@ export default function DocumentPage({ params }: { params: Promise<{ id: string 
         {doc.status === "awaiting_approval" && <><button className="btn sm" onClick={() => act(() => api(`/documents/${id}/approval-decision`, { body: { decision: "rejected" } }), "Sent back to draft")}>Reject</button><button className="btn sm primary" onClick={() => act(() => api(`/documents/${id}/approval-decision`, { body: { decision: "approved" } }), "Approved")}>Approve</button></>}
         {["sent", "viewed", "partially_signed"].includes(doc.status) && <><button className="btn sm" onClick={() => act(() => api(`/documents/${id}/remind`, { body: {} }), "Reminders sent")}><Bell /> Remind</button><button className="btn sm danger" onClick={() => act(() => api(`/documents/${id}/transition`, { body: { to: "voided" } }), "Document voided")}><Ban /> Void</button></>}
         {doc.status === "completed" && <button className="btn sm" onClick={() => setModal("verify")}><ShieldCheck /> Verify integrity</button>}
+        {doc.kind === "pdf" && <button className={`btn sm ${pdfSide ? "on" : ""}`} aria-pressed={pdfSide} onClick={() => setPdfSide(v => !v)} data-testid="toggle-signing-settings"><Users /> Signers, comments & history</button>}
         <button className="btn sm" onClick={async () => { const d: any = await api(`/documents/${id}/duplicate`, { body: {} }); router.push(`/documents/${d.id}`); }}><Copy /> Duplicate</button>
         <a className="btn sm" href={`/api/v1/documents/${id}/export.pdf`} onClick={() => flush()}><Download /> PDF</a>
         {doc.kind !== "pdf" && <button className="btn sm" title="Download as Word" onClick={async () => { await flush(); const b = await exportDocx(doc.title, ed.current?.editor?.getJSON() || doc.content, doc.page_settings || {}, doc.variables || {}); const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `${doc.title}.docx`; a.click(); }}><FileDown /> DOCX</button>}
@@ -64,19 +65,25 @@ export default function DocumentPage({ params }: { params: Promise<{ id: string 
               for (const c of r.comments) await api(`/documents/${id}/comments`, { body: { body: `Word comment from ${c.author}: ${c.text}`, anchor_text: c.anchor || undefined } }).catch(() => {});
               toast([`Imported`, r.trackedChanges ? `${r.trackedChanges} tracked change(s) kept as suggestions` : "", r.comments.length ? `${r.comments.length} comment(s)` : "", r.header || r.footer ? "header/footer" : "", r.messages.length ? `${r.messages.length} note(s)` : ""].filter(Boolean).join(" · ")); } catch (er: any) { toast(er.message, true); } e.target.value = ""; }} /></label>}
         {doc.kind !== "pdf" && <button className="btn sm" onClick={() => window.open(`/api/v1/documents/${id}/export.html`, "_blank")}><Eye /> Print preview</button>}
-        {(doc.status === "draft" || doc.status === "approved") && <button className="btn sm primary" onClick={() => { flush(); setModal("send"); }}><Send /> Send for signature</button>}
+        {(doc.status === "draft" || doc.status === "approved") && <button className="btn sm primary" onClick={async () => { await flush(); await (window as any).__wdFlushFields?.(); setModal("send"); }}><Send /> Send for signature</button>}
       </div>
     </div>
     {recovery && <div className="notice row" style={{ borderRadius: 0 }}><AlertTriangle size={14} /> Unsaved changes from {ago(new Date(recovery.at).toISOString())} were recovered from this browser.
       <button className="btn sm" onClick={() => { ed.current?.editor?.commands.setContent(recovery.content); queue({ content: recovery.content }); setRecovery(null); }}>Restore</button><button className="btn sm ghost" onClick={() => { localStorage.removeItem(`wd-draft-${id}`); setRecovery(null); }}>Discard</button></div>}
-    {doc.kind === "pdf" ? <div className="pdf-layout">
-      <PdfFieldEditor docId={id} editable={["draft", "approved", "awaiting_approval"].includes(doc.status)} recipients={doc.recipients || []} />
-      <aside className="editor-side pdf-side-tabs">
+    {doc.kind === "pdf" ? <div className={`pdf-layout ${pdfSide ? "with-side" : ""}`}>
+      <PdfFieldEditor docId={id} editable={["draft", "approved", "awaiting_approval"].includes(doc.status)} recipients={doc.recipients || []}
+        onAddParty={async (name, email) => { const cur = recipientRows(doc);
+          const em = (email || `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "party"}-${Math.random().toString(36).slice(2, 8)}@role.invalid`).toLowerCase();
+          if (cur.some((r: any) => r.email.toLowerCase() === em)) throw new Error("That email is already a party on this document");
+          await api(`/documents/${id}/recipients`, { body: { signing_mode: doc.signing_mode, recipients: [...cur, { name, email: em, role: "signer", signing_order: cur.length + 1, auth_method: "email_link" }] } });
+          const fresh: any = await api(`/documents/${id}`); setData(fresh); return fresh.recipients.find((r: any) => r.email === em)?.id; }}
+        onRenameParty={async (rid, name) => { const cur = recipientRows(doc).map((r: any) => r.id === rid ? { ...r, name } : r); await api(`/documents/${id}/recipients`, { body: { signing_mode: doc.signing_mode, recipients: cur } }); setData(await api(`/documents/${id}`)); }} />
+      {pdfSide && <aside className="editor-side pdf-side-tabs">
         <div className="seg mb-16" style={{ width: "100%" }}>{[["people", "Signers"], ["chat", "Comments"], ["hist", "History"]].map(([k, l]) => <button key={k} className={tab === k || (k === "people" && !["chat", "hist"].includes(tab)) ? "on" : ""} style={{ flex: 1 }} onClick={() => setTab(k)}>{l}</button>)}</div>
-        {!["chat", "hist"].includes(tab) && <RecipientsPanel doc={doc} reload={reload} />}
+        {!["chat", "hist"].includes(tab) && <RecipientsPanel key={(doc.recipients || []).map((r: any) => r.id + r.status).join()} doc={doc} reload={reload} />}
         {tab === "chat" && <CommentsPanel id={id} />}
         {tab === "hist" && <HistoryPanel id={id} editable={false} onRestore={() => reload()} />}
-      </aside>
+      </aside>}
     </div> :
     <div className="editor-layout">
       <aside className="editor-rail">
@@ -266,15 +273,37 @@ function HistoryPanel({ id, editable, onRestore }: { id: string; editable: boole
 
 function SendModal({ doc, onClose, onSent }: { doc: any; onClose: () => void; onSent: () => void }) {
   const [msg, setMsg] = useState(`Hi,\n\nPlease review and sign “${doc.title}”.\n\nThank you.`); const [days, setDays] = useState(30); const [res, setRes] = useState<any>(null); const [err, setErr] = useState<string | null>(null);
-  const send = async () => { try { setRes(await api(`/documents/${doc.id}/send`, { body: { message: msg, expires_in_days: days } })); } catch (e: any) { setErr(e.message); } };
-  return <Modal title="Send for signature" onClose={res ? onSent : onClose} footer={res ? <button className="btn primary" onClick={onSent}>Done</button> : <><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" onClick={send}><Send size={14} /> Send</button></>}>
-    {res ? <div><div className="row mb-8" style={{ color: "var(--ok)" }}><CheckCircle2 size={16} /> <strong>Sent. The exact revision {res.frozen_revision} is now frozen.</strong></div><div className="small muted mb-8">Document SHA-256</div><div className="mono small mb-16" style={{ wordBreak: "break-all" }}>{res.document_hash}</div>
-      {res.links.map((l: any) => <div key={l.email} className="small mb-8"><strong>{l.email}</strong><div className="mono tiny" style={{ wordBreak: "break-all" }}><a href={l.url} target="_blank" style={{ color: "var(--accent)" }}>{l.url}</a></div></div>)}<div className="hint">Links were also emailed. In development, see Settings → Mailbox.</div></div> : <>
+  const [rows, setRows] = useState<any[]>(() => recipientRows(doc).map((r: any) => ({ ...r, email: r.email.endsWith("@role.invalid") ? "" : r.email })));
+  const [ordered, setOrdered] = useState(doc.signing_mode !== "parallel"); const [showMsg, setShowMsg] = useState(false); const [busy, setBusy] = useState(false);
+  const okEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim());
+  const ready = rows.length > 0 && rows.every(r => r.name.trim() && okEmail(r.email));
+  const send = async () => {
+    setBusy(true); setErr(null);
+    try {
+      const mode = ordered ? "sequential" : "parallel";
+      await api(`/documents/${doc.id}/recipients`, { body: { signing_mode: mode, recipients: rows.map((r, i) => ({ ...r, email: r.email.trim().toLowerCase(), name: r.name.trim(), signing_order: ordered ? i + 1 : 1 })) } });
+      setRes(await api(`/documents/${doc.id}/send`, { body: { message: msg, expires_in_days: days } }));
+    } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
+  };
+  const copy = async (url: string, b: HTMLButtonElement) => { try { await navigator.clipboard.writeText(url); } catch { const t = document.createElement("textarea"); t.value = url; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); } b.textContent = "Copied"; setTimeout(() => { b.textContent = "Copy link"; }, 1500); };
+  return <Modal title={res ? "Sent for signature" : "Send for signature"} onClose={res ? onSent : onClose} footer={res ? <button className="btn primary" onClick={onSent}>Done</button> : <><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!ready || busy} onClick={send} data-testid="send-now"><Send size={14} /> {busy ? "Sending…" : "Send"}</button></>}>
+    {res ? <div><div className="row mb-8" style={{ color: "var(--ok)" }}><CheckCircle2 size={16} /> <strong>Sent. Revision {res.frozen_revision} is frozen for signing.</strong></div>
+      <div className="small muted mb-16">Each party got an email with their own link. You can also copy a link and share it yourself.</div>
+      {res.links.map((l: any) => <div key={l.email} className="send-link mb-8"><div className="grow"><strong className="small">{l.email}</strong><div className="mono tiny ellipsis"><a href={l.url} target="_blank" rel="noreferrer" style={{ color: "var(--accent)" }}>{l.url}</a></div></div>
+        <button className="btn sm" data-testid="copy-link" onClick={e => copy(l.url, e.currentTarget)}>Copy link</button>
+        <a className="btn sm ghost" href={l.url} target="_blank" rel="noreferrer">Sign now</a></div>)}
+      <details className="mt-8"><summary className="tiny faint">Document SHA-256</summary><div className="mono tiny" style={{ wordBreak: "break-all" }}>{res.document_hash}</div></details></div> : <>
       {err && <div className="error-box mb-16">{err}</div>}
-      <div className="small muted mb-16">{doc.recipients.length} recipient(s) · {doc.signing_mode === "sequential" ? "in signing order" : "in any order"} · {doc.signature_level}</div>
-      {doc.recipients.length === 0 && <div className="notice mb-16">Add recipients in the Signers tab first.</div>}
-      <Field label="Message"><textarea className="textarea" rows={5} value={msg} onChange={e => setMsg(e.target.value)} /></Field>
-      <Field label="Expires after (days)"><input className="input" type="number" value={days} onChange={e => setDays(+e.target.value)} /></Field></>}
+      {rows.length === 0 ? <div className="notice mb-16">{doc.kind === "pdf" ? "Place at least one field first — parties are created as you place fields." : "Add recipients in the Signers tab first."}</div> :
+        <div className="send-grid mb-8">{rows.map((r, i) => <div key={r.id || i} className="field">
+          <label className="label" htmlFor={`em-${i}`}>{ordered && rows.length > 1 ? `${i + 1}. ` : ""}{r.name}{r.role !== "signer" ? ` (${r.role})` : ""}</label>
+          <input id={`em-${i}`} className="input" type="email" placeholder="Email" value={r.email} autoFocus={i === 0 && !r.email} aria-invalid={!!r.email && !okEmail(r.email)}
+            onChange={e => setRows(rows.map((x, j) => j === i ? { ...x, email: e.target.value } : x))} />
+          {r.email.trim() !== "" && !okEmail(r.email) && <div className="tiny" style={{ color: "var(--bad)" }}>Enter a valid email</div>}</div>)}</div>}
+      {rows.length > 1 && <label className="check small mb-8"><input type="checkbox" checked={ordered} onChange={e => setOrdered(e.target.checked)} /> Keep signing order (each party gets their link after the previous one signs)</label>}
+      <div className="row between mb-8"><span className="small muted">{doc.signature_level}</span><button className="btn xs ghost" style={{ textDecoration: "underline" }} onClick={() => setShowMsg(v => !v)}>{showMsg ? "Hide message" : "Edit message"}</button></div>
+      {showMsg && <><Field label="Message"><textarea className="textarea" rows={5} value={msg} onChange={e => setMsg(e.target.value)} /></Field>
+        <Field label="Link expires after (days)"><input className="input" type="number" min={1} max={365} value={days} onChange={e => setDays(+e.target.value)} /></Field></>}</>}
   </Modal>;
 }
 
@@ -287,4 +316,9 @@ function VerifyModal({ id, onClose }: { id: string; onClose: () => void }) {
     {cert && <><div className="divider" /><div className="small muted">Signed revision {cert.document.frozen_revision} · SHA-256</div><div className="mono tiny mb-16" style={{ wordBreak: "break-all" }}>{cert.document.document_hash}</div>
       <table className="t"><thead><tr><th>Signer</th><th>Auth</th><th>Method</th><th>Signed</th></tr></thead><tbody>{cert.recipients.map((r: any) => <tr key={r.email}><td>{r.name}<div className="tiny muted">{r.email}</div></td><td className="small">{r.auth_method}</td><td className="small">{r.signature_method || "—"}</td><td className="small">{fmtDateTime(r.signed_at)}</td></tr>)}</tbody></table></>}
   </>}</Modal>;
+}
+
+/** Recipients in the shape POST /documents/{id}/recipients accepts; ids keep placed fields when an email changes. */
+function recipientRows(doc: any) {
+  return (doc.recipients || []).map((r: any) => ({ id: r.id, name: r.name, email: r.email, role: r.role, signing_order: r.signing_order, auth_method: r.auth_method, ...(r.phone ? { phone: r.phone } : {}), ...(r.contact_id ? { contact_id: r.contact_id } : {}) }));
 }

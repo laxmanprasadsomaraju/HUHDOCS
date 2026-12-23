@@ -47,3 +47,31 @@ Documents & templates (create, get, update, list, search, versions, comments, ex
 * `mcp-server/test.mjs`: **22/22 passed** (protocol, schemas, UUID validation, confirm gates, dashboards validated server-side, migration preview is a dry run, CRUD round trips).
 * `mcp-server/agent-e2e.mjs`: **passed** — an agent session built a proposal from business requirements: company + contact → quote priced by `cpq-1.1.0` → approval by a separate manager key → proposal document → internal approval → send with explicit confirm → recipient signature (**simulated recipient** via the public signing API; the agent never signs for a customer) → integrity verification + certificate. Report: `evidence/14-mcp/agent-e2e-report.json`.
 * `mcp-server/test-http.mjs`: **6/6 passed** — health, missing key → 401, foreign Origin → 403, batched initialize + tools/list, a tool call executed with the caller's own key, an invalid key rejected by the API.
+
+## PDF signing flow tools (0.4.0)
+
+An agent can run the whole uploaded-PDF signing flow:
+
+| Tool | What it does |
+|---|---|
+| `upload_pdf` | Create a document from a PDF/DOCX. `path` (stdio only) or `base64` + `filename`; optional `title`. |
+| `add_party` | Add a signer (or approver/viewer/cc) without touching existing parties; returns recipients with ids. |
+| `list_pdf_fields` | Fields plus page sizes in points. Coordinates are fractions of the displayed page, origin top-left. |
+| `set_pdf_fields` | Replace all fields (kinds: signature, initials, date, name, email, text, number, phone, checkbox, radio, dropdown, image; optional `mask`). |
+| `auto_place_signature_fields` | Adds signature + full name + date blocks for every signer at the bottom of a page (default last page), keeping existing fields. |
+| `send_document` | Sends for signature — requires `confirm: true` after the user agrees. |
+| `get_signing_status` | Per-recipient status (pending / viewed / signed / declined). |
+| `download_signed_pdf` | Signed PDF with certificate (`save_to` over stdio, base64 otherwise). |
+
+Typical agent run: `upload_pdf` → `add_party` ×N → `auto_place_signature_fields` (or `set_pdf_fields`) → ask the user → `send_document {confirm:true}` → `get_signing_status` → `download_signed_pdf`.
+
+## Text tags in PDFs
+
+Put tags in the source document (Word, Google Docs, a generator) and press **Auto-detect** in the field editor:
+
+```
+{{Signature;role=Client}}   {{Start date;type=date}}   {{Plan;type=select;options=Basic|Pro}}
+{{Budget;type=number}}      {{Accept terms;type=checkbox;required=false}}   {{Initials}}
+```
+
+`type` is inferred from the name when omitted (Signature, Initials, Date, Name, Email, Phone…). `role` matches a party by name or email; otherwise the selected party is used. Tag fields have **Cover what's underneath** on, so the tag text is painted white in the signed PDF and hidden in the signer's view. Auto-detect also finds labels such as `Signature:`, `Date: ______`, `Phone:` and bare underscore lines.

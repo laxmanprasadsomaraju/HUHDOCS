@@ -10,8 +10,8 @@ pub fn routes() -> Router<AppState> {
         .route("/public/sign/{token}/source.pdf", get(public_source))
 }
 
-pub const KINDS: [&str; 9] = ["signature", "initials", "date", "text", "checkbox", "radio", "dropdown", "name", "email"];
-const FIELD_COLS: &str = "id, recipient_id, kind, label, required, options, page, x::float8 AS x, y::float8 AS y, w::float8 AS w, h::float8 AS h, group_name, option_value, default_value, max_length, font_size::float8 AS font_size, value, filled_at";
+pub const KINDS: [&str; 12] = ["signature", "initials", "date", "text", "checkbox", "radio", "dropdown", "name", "email", "number", "phone", "image"];
+const FIELD_COLS: &str = "id, recipient_id, kind, label, required, options, page, x::float8 AS x, y::float8 AS y, w::float8 AS w, h::float8 AS h, group_name, option_value, default_value, max_length, font_size::float8 AS font_size, value, filled_at, mask";
 
 fn pdf_response(bytes: Vec<u8>) -> axum::response::Response {
     ([(header::CONTENT_TYPE, "application/pdf"), (header::CACHE_CONTROL, "private, no-store"), (header::HeaderName::from_static("x-content-type-options"), "nosniff")], bytes).into_response()
@@ -49,7 +49,7 @@ async fn list_fields(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>) 
 /// Validated, normalised field geometry and settings.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FieldIn { pub recipient: Uuid, pub kind: String, pub label: String, pub required: bool, pub options: Vec<String>, pub page: i32, pub x: f64, pub y: f64, pub w: f64, pub h: f64,
-    pub group: Option<String>, pub option_value: Option<String>, pub default_value: Option<String>, pub max_length: Option<i32>, pub font_size: f64 }
+    pub group: Option<String>, pub option_value: Option<String>, pub default_value: Option<String>, pub max_length: Option<i32>, pub font_size: f64, pub mask: bool }
 
 pub fn validate_field(f: &Value, pages: usize) -> Result<FieldIn, String> {
     let g = |k: &str| f.get(k).and_then(|v| v.as_f64()).ok_or(format!("field.{k} must be a number"));
@@ -70,7 +70,7 @@ pub fn validate_field(f: &Value, pages: usize) -> Result<FieldIn, String> {
     let recipient = f.get("recipient_id").and_then(|v| v.as_str()).and_then(|s| Uuid::parse_str(s).ok()).ok_or("field.recipient_id required")?;
     Ok(FieldIn { recipient, kind: kind.into(), label: text("label", 120).unwrap_or_else(|| kind.into()), required: f.get("required").and_then(|v| v.as_bool()).unwrap_or(true), options,
         page, x: r(x), y: r(y), w: r(w.min(1.0 - x)), h: r(h.min(1.0 - y)), group, option_value, default_value: text("default_value", 500),
-        max_length: f.get("max_length").and_then(|v| v.as_i64()).map(|n| n.clamp(1, 2000) as i32), font_size: f.get("font_size").and_then(|v| v.as_f64()).unwrap_or(11.0).clamp(6.0, 24.0) })
+        max_length: f.get("max_length").and_then(|v| v.as_i64()).map(|n| n.clamp(1, 2000) as i32), font_size: f.get("font_size").and_then(|v| v.as_f64()).unwrap_or(11.0).clamp(6.0, 24.0), mask: f.get("mask").and_then(|v| v.as_bool()).unwrap_or(false) })
 }
 
 async fn put_fields(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>, Json(b): Json<Value>) -> AppResult<Json<Value>> {
@@ -92,10 +92,10 @@ async fn put_fields(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>, J
     let mut tx = st.pool.begin().await?;
     sqlx::query("DELETE FROM signature_fields WHERE document_id=$1 AND org_id=$2").bind(id).bind(a.org_id).execute(&mut *tx).await?;
     for (i, f) in parsed.iter().enumerate() {
-        sqlx::query("INSERT INTO signature_fields (org_id, document_id, recipient_id, kind, label, required, options, page, x, y, w, h, group_name, option_value, default_value, max_length, font_size, sort)
-                     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::float8,$10::float8,$11::float8,$12::float8,$13,$14,$15,$16,$17::float8,$18)")
+        sqlx::query("INSERT INTO signature_fields (org_id, document_id, recipient_id, kind, label, required, options, page, x, y, w, h, group_name, option_value, default_value, max_length, font_size, sort, mask)
+                     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::float8,$10::float8,$11::float8,$12::float8,$13,$14,$15,$16,$17::float8,$18,$19)")
             .bind(a.org_id).bind(id).bind(f.recipient).bind(&f.kind).bind(&f.label).bind(f.required).bind(&f.options).bind(f.page).bind(f.x).bind(f.y).bind(f.w).bind(f.h)
-            .bind(&f.group).bind(&f.option_value).bind(&f.default_value).bind(f.max_length).bind(f.font_size).bind(i as i32).execute(&mut *tx).await?;
+            .bind(&f.group).bind(&f.option_value).bind(&f.default_value).bind(f.max_length).bind(f.font_size).bind(i as i32).bind(f.mask).execute(&mut *tx).await?;
     }
     crate::audit::record(&mut tx, a.org_id, Some(id), &a.actor(), "document.fields_updated", json!({"fields": parsed.len()}), crate::audit::Ctx { ip: None, ua: None }).await?;
     tx.commit().await?;
@@ -120,24 +120,26 @@ fn decode_image(data_url: &str) -> Option<Vec<u8>> {
 pub async fn flatten(st: &AppState, org: Uuid, doc: Uuid) -> AppResult<Vec<u8>> {
     let key = source_key(st, org, doc).await?;
     let src = super::documents::read_object(st, org, &key).await?;
-    let rows: Vec<(String, i32, f64, f64, f64, f64, Option<String>, Option<String>, f64, String, String, Option<chrono::DateTime<chrono::Utc>>, Option<String>)> = sqlx::query_as(
-        "SELECT f.kind, f.page, f.x::float8, f.y::float8, f.w::float8, f.h::float8, f.value, f.signature_method, f.font_size::float8, r.name, r.email, r.signed_at, f.option_value
+    let rows: Vec<(String, i32, f64, f64, f64, f64, Option<String>, Option<String>, f64, String, String, Option<chrono::DateTime<chrono::Utc>>, Option<String>, bool)> = sqlx::query_as(
+        "SELECT f.kind, f.page, f.x::float8, f.y::float8, f.w::float8, f.h::float8, f.value, f.signature_method, f.font_size::float8, r.name, r.email, r.signed_at, f.option_value, f.mask
          FROM signature_fields f JOIN recipients r ON r.id=f.recipient_id WHERE f.document_id=$1 AND f.page IS NOT NULL ORDER BY f.page, f.sort").bind(doc).fetch_all(&st.pool).await?;
     let mut stamps = vec![];
-    for (kind, page, x, y, w, h, value, method, fs, name, email, signed_at, _opt) in rows {
+    for (kind, page, x, y, w, h, value, method, fs, name, email, signed_at, _opt, mask) in rows {
         let v = match kind.as_str() {
             "signature" | "initials" => match (method.as_deref(), value) {
                 (Some("drawn") | Some("uploaded"), Some(v)) => pdffields::Value::Signature { typed: None, png: decode_image(&v) },
                 (_, Some(v)) => pdffields::Value::Signature { typed: Some(v), png: None },
+                _ if mask => pdffields::Value::Text(String::new()),
                 _ => continue,
             },
+            "image" => match value.as_deref().and_then(decode_image) { Some(png) => pdffields::Value::Signature { typed: None, png: Some(png) }, None if mask => pdffields::Value::Text(String::new()), None => continue },
             "checkbox" | "radio" => pdffields::Value::Check(value.as_deref() == Some("true")),
             "name" => pdffields::Value::Text(name),
             "email" => pdffields::Value::Text(email),
-            "date" => match value.or(signed_at.map(|d| d.format("%Y-%m-%d").to_string())) { Some(v) => pdffields::Value::Text(v), None => continue },
-            _ => match value { Some(v) if !v.is_empty() => pdffields::Value::Text(v), _ => continue },
+            "date" => match value.or(signed_at.map(|d| d.format("%Y-%m-%d").to_string())) { Some(v) => pdffields::Value::Text(v), None if mask => pdffields::Value::Text(String::new()), None => continue },
+            _ => match value { Some(v) if !v.is_empty() => pdffields::Value::Text(v), _ if mask => pdffields::Value::Text(String::new()), _ => continue },
         };
-        stamps.push(pdffields::Stamp { page: page as u32, x, y, w, h, kind, value: v, font_size: fs });
+        stamps.push(pdffields::Stamp { page: page as u32, x, y, w, h, kind, value: v, font_size: fs, mask });
     }
     pdffields::stamp(&src, &stamps).map_err(|e| AppError::Other(anyhow::anyhow!(e)))
 }

@@ -11,3 +11,4 @@ frontend/playwright-report/
 .runtime/
 *.log.tmp
 backups/
+frontend/public/pdf.worker.min.mjs

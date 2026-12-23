@@ -66,7 +66,7 @@ test.describe("PDF field editor", () => {
     const xs = await texts.evaluateAll(els => els.map(e => (e as HTMLElement).style.left)); expect(xs[0]).toBe(xs[1]);
     await page.screenshot({ path: `${EV}/editor-fields-placed.png` });
     // 8. save and verify persistence (API + reload)
-    await page.getByRole("button", { name: /Save fields/ }).click(); await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+    await expect(page.getByTestId("fields-save-state")).toHaveText("All changes saved", { timeout: 10_000 });
     const saved = (await api("GET", `/documents/${id}/fields`)).body.items as any[];
     expect(saved.length).toBe(7); expect(saved.filter(f => f.kind === "signature").length).toBe(2);
     const t1 = saved.find(f => f.kind === "text" && f.page === 1)!; expect(Math.abs(t1.x - g4.x)).toBeLessThan(0.0001);
@@ -116,7 +116,7 @@ test.describe("PDF field editor", () => {
     const { id } = await uploadPdf(page);
     await api("POST", `/documents/${id}/recipients`, { recipients: [{ name: "Lock Test", email: `lock-${Date.now()}@client.example` }] });
     await page.goto(`/documents/${id}`); await expect(page.getByTestId("pdf-editor")).toBeVisible();
-    await expect(page.getByTestId("tool-signature")).toBeEnabled(); await page.getByTestId("tool-signature").click(); await page.getByRole("button", { name: /Save fields/ }).click(); await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+    await expect(page.getByTestId("tool-signature")).toBeEnabled(); await page.getByTestId("tool-signature").click(); await page.getByTestId("pdf-page-1").click({ position: { x: 200, y: 200 } }); await expect(page.getByTestId("pdf-field")).toHaveCount(1); await expect(page.getByTestId("fields-save-state")).toHaveText("All changes saved", { timeout: 10_000 });
     expect((await api("POST", `/documents/${id}/send`, {})).status).toBe(200);
     await page.reload(); await expect(page.getByTestId("tool-text")).toBeDisabled();
     expect((await api("PUT", `/documents/${id}/fields`, { fields: [] })).status).toBe(409);

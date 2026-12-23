@@ -454,7 +454,7 @@ async fn export_html(State(st): State<AppState>, a: Auth, Path(id): Path<Uuid>) 
     a.require("read")?;
     let d = load_doc(&st, a.org_id, id).await?;
     let html = doc_html(&st, a.org_id, d["title"].as_str().unwrap_or(""), &d["content"], &d["variables"], &d["page_settings"], None).await?;
-    Ok(([(header::CONTENT_TYPE, "text/html; charset=utf-8"), (header::CONTENT_SECURITY_POLICY, "default-src 'none'; style-src 'unsafe-inline'; img-src data: https:")], html))
+    Ok(([(header::CONTENT_TYPE, "text/html; charset=utf-8"), (header::CONTENT_SECURITY_POLICY, "default-src 'none'; style-src 'unsafe-inline'; img-src data: https:; frame-ancestors 'none'")], html))
 }
 
 /// Used by the collaboration server (Hocuspocus) to authorise a websocket connection:

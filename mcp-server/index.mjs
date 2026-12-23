@@ -7,7 +7,7 @@ import readline from "node:readline";
 
 const API = (process.env.WIGMORE_API_URL || "http://localhost:8080").replace(/\/$/, "") + "/api/v1";
 const KEY = process.env.WIGMORE_API_KEY || "";
-const VERSION = "0.3.0";
+const VERSION = "0.4.0";
 
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
@@ -33,8 +33,68 @@ const ids = a => { for (const [k, v] of Object.entries(a || {})) if ((k === "id"
 const page = { limit: { type: "integer", minimum: 1, maximum: 200, description: "Page size" }, offset: { type: "integer", minimum: 0, description: "Rows to skip" } };
 const needConfirm = a => { if (a.confirm !== true) throw new Error("This action has external or irreversible effects. Ask the user, then call again with confirm: true."); };
 
+
+// ---- PDF signing flow (upload → parties → fields → send → status → signed PDF) ----
+async function callRaw(method, path, body, headersExtra = {}) {
+  const key = als.getStore()?.key || KEY;
+  if (!key) throw new Error("WIGMORE_API_KEY is not set. Create one in Wigmore Doc → Developer Centre → API keys.");
+  const headers = { authorization: `Bearer ${key}`, "user-agent": `wigmore-mcp/${VERSION}`, ...headersExtra };
+  if (method !== "GET") headers["idempotency-key"] = als.getStore()?.idem || randomUUID();
+  const r = await fetch(API + path, { method, headers, body });
+  if (!r.ok) { const t = await r.text(); throw new Error(`${method} ${path} → HTTP ${r.status}: ${t.slice(0, 400)}`); }
+  return r;
+}
+const PDF_KINDS = ["signature", "initials", "date", "name", "email", "text", "number", "phone", "checkbox", "radio", "dropdown", "image"];
+/** Recipients in the shape POST /documents/{id}/recipients accepts (ids survive because the API upserts by email). */
+const recipientsBody = d => (d.recipients || []).map(r => ({ name: r.name, email: r.email, role: r.role, signing_order: r.signing_order, auth_method: r.auth_method, ...(r.phone ? { phone: r.phone } : {}), ...(r.contact_id ? { contact_id: r.contact_id } : {}) }));
+/** Default sizes in PDF points, mirrored from the web editor. */
+const PDF_SIZE = { signature: [180, 46], initials: [64, 40], text: [160, 22], date: [110, 22], name: [160, 22], email: [190, 22], checkbox: [16, 16], radio: [16, 16], dropdown: [140, 22], number: [100, 22], phone: [130, 22], image: [140, 90] };
+
 // Each tool: description, inputSchema, run(args), annotations
+const FIELD_SCHEMA = { type: "object", properties: { recipient_id: str("Signer id (from get_document recipients)"), kind: str("Field type", { enum: PDF_KINDS }), label: str("Name shown to the signer"), page: { type: "integer", minimum: 1 }, x: { type: "number", minimum: 0, maximum: 1, description: "Left edge, fraction of page width (0 = left)" }, y: { type: "number", minimum: 0, maximum: 1, description: "Top edge, fraction of page height (0 = top)" }, w: { type: "number", minimum: 0.004, maximum: 1 }, h: { type: "number", minimum: 0.004, maximum: 1 }, required: { type: "boolean" }, options: { type: "array", items: { type: "string" }, description: "Dropdown options" }, group_name: str("Radio group"), option_value: str("Radio value"), font_size: { type: "number" } }, required: ["recipient_id", "kind", "page", "x", "y", "w", "h"] };
 const TOOLS = {
+  upload_pdf: { d: "Upload a PDF (or .docx) to create a document ready for field placement. Give `path` (local file, stdio transport only) or `base64` plus `filename`. Returns the new document id.",
+    s: obj({ path: str("Absolute path of a local PDF (stdio only)"), base64: str("File content, base64"), filename: str("File name, e.g. contract.pdf"), title: str("Optional document title") }),
+    run: async a => {
+      let bytes, name = a.filename || "document.pdf";
+      if (a.path) { if (als.getStore()) throw new Error("path is only allowed over stdio; send base64 over HTTP"); const fs = await import("node:fs/promises"); const pth = await import("node:path"); if (!/\.(pdf|docx)$/i.test(a.path)) throw new Error("Only .pdf or .docx files"); bytes = await fs.readFile(a.path); name = a.filename || pth.basename(a.path); }
+      else if (a.base64) bytes = Buffer.from(a.base64, "base64"); else throw new Error("Give path or base64");
+      if (bytes.length > 50 * 1024 * 1024) throw new Error("File is larger than 50 MB");
+      const fd = new FormData(); fd.append("file", new Blob([bytes], { type: /\.docx$/i.test(name) ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document" : "application/pdf" }), name);
+      const doc = await (await callRaw("POST", "/documents/upload", fd)).json();
+      if (a.title && doc.id) await call("PUT", `/documents/${doc.id}`, { title: a.title });
+      return doc;
+    } },
+  add_party: { d: "Add a signer (party) to a draft document without removing existing ones. Returns the updated recipients with their ids.",
+    s: obj({ id: str("Document id"), name: str("Full name"), email: str("Email"), role: str("signer|approver|viewer|cc (default signer)"), auth_method: str("email_link|email_otp|access_code|sms_otp (default email_link)") }, ["id", "name", "email"]),
+    run: async a => { ids(a); const d = await call("GET", `/documents/${a.id}`); const cur = recipientsBody(d);
+      if (cur.some(r => r.email.toLowerCase() === a.email.toLowerCase())) throw new Error(`${a.email} is already on this document`);
+      await call("POST", `/documents/${a.id}/recipients`, { signing_mode: d.signing_mode, recipients: [...cur, { name: a.name, email: a.email, role: a.role || "signer", signing_order: cur.length + 1, auth_method: a.auth_method || "email_link" }] });
+      return (await call("GET", `/documents/${a.id}`)).recipients; } },
+  list_pdf_fields: { d: "List the fields placed on an uploaded PDF and the page sizes (points). Coordinates are fractions of the page, origin top-left.", s: obj({ id: str("Document id") }, ["id"]), ro: true, run: a => { ids(a); return call("GET", `/documents/${a.id}/fields`); } },
+  set_pdf_fields: { d: "Replace ALL fields on an uploaded PDF. Coordinates are fractions (0–1) of the displayed page, origin top-left. Call list_pdf_fields first and include existing fields you want to keep.",
+    s: obj({ id: str("Document id"), fields: { type: "array", maxItems: 500, items: FIELD_SCHEMA } }, ["id", "fields"]),
+    run: a => { ids(a); return call("PUT", `/documents/${a.id}/fields`, { fields: a.fields.map(f => ({ label: f.label || f.kind, required: f.required ?? f.kind !== "checkbox", options: f.options || [], font_size: f.font_size || 11, ...f })) }); } },
+  auto_place_signature_fields: { d: "Add a signature, full-name and date field for every signer in a block at the bottom of a page (default: last page), keeping existing fields. Good default when the PDF has no marked places.",
+    s: obj({ id: str("Document id"), page: { type: "integer", minimum: 1, description: "Page (default last)" }, include: { type: "array", items: { type: "string", enum: ["signature", "name", "date", "initials", "email"] }, description: "Default signature, name, date" } }, ["id"]),
+    run: async a => { ids(a); const d = await call("GET", `/documents/${a.id}`); if (d.kind !== "pdf") throw new Error("Only for uploaded PDFs; use signature blocks in the editor for other documents");
+      const signers = (d.recipients || []).filter(r => r.role === "signer"); if (!signers.length) throw new Error("Add a signer first (add_party)");
+      const cur = await call("GET", `/documents/${a.id}/fields`); const pages = cur.pages || []; const n = a.page || pages.length; const ps = pages[n - 1]; if (!ps) throw new Error(`page ${n} does not exist`);
+      const pw = ps.w || ps.width || 595, ph = ps.h || ps.height || 842; const kinds = a.include?.length ? a.include : ["signature", "name", "date"];
+      const cols = Math.min(signers.length, 2), colW = 0.84 / cols; const rowH = kinds.reduce((t, k) => t + PDF_SIZE[k][1] / ph + 0.012, 0) + 0.02;
+      const rows = Math.ceil(signers.length / cols); const top = Math.max(0.05, 0.95 - rows * rowH);
+      const add = []; signers.forEach((s, i) => { let y = top + Math.floor(i / cols) * rowH; const x = 0.08 + (i % cols) * colW;
+        for (const k of kinds) { const [w, h] = PDF_SIZE[k]; add.push({ recipient_id: s.id, kind: k, label: k === "signature" ? `Signature — ${s.name}` : k === "name" ? "Full name" : k === "date" ? "Date signed" : k === "initials" ? "Initials" : "Email", required: true, options: [], font_size: 11, page: n, x, y, w: Math.min(w / pw, colW - 0.02), h: h / ph }); y += h / ph + 0.012; } });
+      const keep = (cur.items || []).filter(f => f.page).map(({ value, filled_at, signature_method, ...f }) => f);
+      return call("PUT", `/documents/${a.id}/fields`, { fields: [...keep, ...add] }); } },
+  get_signing_status: { d: "Who has signed, viewed or is pending on a document, with the document status.", s: obj({ id: str("Document id") }, ["id"]), ro: true,
+    run: async a => { ids(a); const d = await call("GET", `/documents/${a.id}`); return { status: d.status, signing_mode: d.signing_mode, recipients: (d.recipients || []).map(r => ({ id: r.id, name: r.name, email: r.email, role: r.role, status: r.status, signed_at: r.signed_at, decline_reason: r.decline_reason })) }; } },
+  download_signed_pdf: { d: "Download a document's PDF (the signed PDF with certificate once completed). Saves to `save_to` over stdio, otherwise returns base64.",
+    s: obj({ id: str("Document id"), save_to: str("Absolute path to write (stdio only)") }, ["id"]), ro: true,
+    run: async a => { ids(a); const r = await callRaw("GET", `/documents/${a.id}/export.pdf`); const b = Buffer.from(await r.arrayBuffer());
+      if (a.save_to) { if (als.getStore()) throw new Error("save_to is only allowed over stdio"); if (!/\.pdf$/i.test(a.save_to)) throw new Error("save_to must end in .pdf"); const fs = await import("node:fs/promises"); await fs.writeFile(a.save_to, b); return { saved: a.save_to, bytes: b.length }; }
+      return { bytes: b.length, base64: b.toString("base64") }; } },
+
   search: { d: "Search documents, contacts, companies, quotes and contracts in the organisation.", s: obj({ q: str("Search text") }, ["q"]), ro: true, run: a => call("GET", `/search${q({ q: a.q })}`) },
   whoami: { d: "Show the organisation and user the API key acts as.", s: obj({}), ro: true, run: () => call("GET", "/auth/me") },
   home_summary: { d: "Dashboard summary: drafts, awaiting signature, approvals, pipeline.", s: obj({}), ro: true, run: () => call("GET", "/home") },

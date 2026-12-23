@@ -34,23 +34,25 @@ services:
     image: valkey/valkey:8-alpine
     profiles: ["valkey"]   # optional: jobs use the PostgreSQL SKIP LOCKED queue in this build
   minio:
-    image: minio/minio:latest
-    command: server /data --console-address ":9001"
+    image: cgr.dev/chainguard/minio:latest
+    command: ["server", "/data", "--console-address", ":9001"]
     environment: { MINIO_ROOT_USER: "${MINIO_ROOT_USER:-wigmore}", MINIO_ROOT_PASSWORD: "${MINIO_ROOT_PASSWORD:-wigmore-dev-secret}" }
     ports: ["9001:9001"]
     volumes: [minio:/data]
-    healthcheck: { test: ["CMD", "mc", "ready", "local"], interval: 5s, retries: 20 }
     restart: unless-stopped
   minio-init:
-    image: minio/mc:latest
-    depends_on: { minio: { condition: service_healthy } }
-    entrypoint: ["sh", "-c", "mc alias set w http://minio:9000 $${MINIO_ROOT_USER:-wigmore} $${MINIO_ROOT_PASSWORD:-wigmore-dev-secret} && mc mb -p w/wigmore && mc anonymous set none w/wigmore"]
+    image: cgr.dev/chainguard/minio-client:latest
+    depends_on: { minio: { condition: service_started } }
+    restart: on-failure
+    environment: { MC_HOST_w: "http://${MINIO_ROOT_USER:-wigmore}:${MINIO_ROOT_PASSWORD:-wigmore-dev-secret}@minio:9000" }
+    entrypoint: ["mc", "mb", "--ignore-existing", "w/wigmore"]
   gotenberg:
     image: gotenberg/gotenberg:8
     command: ["gotenberg", "--chromium-disable-javascript=true", "--chromium-allow-list=file:///tmp/.*", "--chromium-auto-start=true", "--chromium-start-timeout=60s", "--api-timeout=90s"]
     restart: unless-stopped
   clamav:
     image: clamav/clamav:stable
+    platform: linux/amd64
     healthcheck: { test: ["CMD", "clamdcheck.sh"], interval: 30s, retries: 20, start_period: 180s }
     restart: unless-stopped
   mailpit:
