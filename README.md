@@ -1,4 +1,4 @@
-# Wigmore Doc (working name) — Huhbyte AI
+# Huhbyte AI
 
 Multi-tenant document automation: editor, templates, e-signature, CPQ, CLM, deal rooms, forms, workflows, reports, AI gateway, MCP server for Claude.
 
